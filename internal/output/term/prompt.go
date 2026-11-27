@@ -13,13 +13,26 @@ import (
 	"github.com/chzyer/readline"
 )
 
+const CtrlR = '\x12'
+
+// PromptAction binds a shortcut that can replace the editable value without submitting it.
+type PromptAction struct {
+	key   rune
+	value string
+}
+
+// ValuePromptAction replaces the input before the next keystroke is processed.
+func ValuePromptAction(key rune, value string) PromptAction {
+	return PromptAction{key: key, value: value}
+}
+
 type Prompt struct {
-	Prefix       string
-	Initial      string
-	Validate     func(input string) bool
-	Content      []string
-	Hint         func(input string, showValidationError bool) string
-	RestoreValue *string
+	Prefix   string
+	Initial  string
+	Validate func(input string) bool
+	Content  []string
+	Hint     func(input string, showValidationError bool) string
+	Actions  []PromptAction
 }
 
 func ReadPrompt(
@@ -87,10 +100,12 @@ func ReadPrompt(
 	})
 	editor.Config.FuncFilterInputRune = func(key rune) (rune, bool) {
 		showValidationError = false
-		if key == readline.CharBckSearch && prompt.RestoreValue != nil {
-			currentInput = *prompt.RestoreValue
-			editor.Operation.SetBuffer(currentInput)
-			return readline.CharBell, true // Let readline advance without entering reverse search.
+		for _, action := range prompt.Actions {
+			if action.key == key {
+				currentInput = action.value
+				editor.Operation.SetBuffer(currentInput)
+				return readline.CharBell, true // Consume the shortcut without triggering readline's own binding.
+			}
 		}
 		if (key == readline.CharEnter || key == readline.CharCtrlJ) && prompt.Validate != nil {
 			showValidationError = !prompt.Validate(currentInput)

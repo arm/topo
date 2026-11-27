@@ -77,11 +77,10 @@ func TestReadPrompt(t *testing.T) {
 	t.Run("Ctrl+R replaces the input without submitting", func(t *testing.T) {
 		initial := "sour"
 		restoreValue := "sweet"
-		ctrlR := "\x12"
 		inputAfterCtrlR := "yellow"
 		enter := "\r"
-		terminal := newTestPTY(t, initial+ctrlR+inputAfterCtrlR+enter)
-		prompt := term.Prompt{RestoreValue: new(restoreValue)}
+		terminal := newTestPTY(t, initial+string(term.CtrlR)+inputAfterCtrlR+enter)
+		prompt := term.Prompt{Actions: []term.PromptAction{term.ValuePromptAction(term.CtrlR, restoreValue)}}
 
 		got, err := term.ReadPrompt(terminal, terminal, prompt)
 

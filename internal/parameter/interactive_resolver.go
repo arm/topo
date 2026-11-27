@@ -57,6 +57,10 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 		validate := func(input string) bool {
 			return parameter.AssertSatisfiedBy(valueFromInput(input)) == nil
 		}
+		var actions []term.PromptAction
+		if detectedValue != nil {
+			actions = append(actions, term.ValuePromptAction(term.CtrlR, *detectedValue))
+		}
 		value, err := r.readPrompt(term.Prompt{
 			Validate: validate,
 			Content:  formatParameterPromptContent(parameter, i+1, len(parameters), detectedValue, r.palette),
@@ -66,9 +70,9 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 					parameter, validate(input), showValidationError, offerDetectedValue, r.palette,
 				)
 			},
-			Initial:      initial,
-			Prefix:       "   " + r.palette.Color(term.Magenta, ">") + " ",
-			RestoreValue: detectedValue,
+			Initial: initial,
+			Prefix:  "   " + r.palette.Color(term.Magenta, ">") + " ",
+			Actions: actions,
 		})
 		if err != nil {
 			return nil, err
