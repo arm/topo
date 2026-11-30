@@ -72,8 +72,16 @@ func ReadPrompt(
 		err = errors.Join(err, output.Close(), editor.Close())
 	}()
 
+	for row := range prompt.Content {
+		if _, err := fmt.Fprint(outputFile, prompt.Content[row]+lineBreak); err != nil {
+			return "", err
+		}
+	}
+	return readPromptInput(editor, prompt)
+}
+
+func readPromptInput(editor *readline.Instance, prompt Prompt) (string, error) {
 	var errorMsg string
-	var writeErr error
 	currentInput := prompt.Initial
 
 	if prompt.Hint != nil || prompt.Validate != nil {
@@ -103,13 +111,7 @@ func ReadPrompt(
 		return key, true
 	}
 
-	for row := range prompt.Content {
-		if _, writeErr = fmt.Fprint(outputFile, prompt.Content[row]+lineBreak); writeErr != nil {
-			return "", writeErr
-		}
-	}
-	value, err := editor.ReadlineWithDefault(prompt.Initial)
-	return value, errors.Join(err, writeErr)
+	return editor.ReadlineWithDefault(prompt.Initial)
 }
 
 const (
