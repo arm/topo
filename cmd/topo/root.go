@@ -66,7 +66,7 @@ func addComposeFileFlag(cmd *cobra.Command) {
 	)
 }
 
-func resolveComposeFilePath(cmd *cobra.Command) (string, error) {
+func resolveDefaultComposeFilePath(cmd *cobra.Command) (string, error) {
 	flag := cmd.Flag(composeFileFlag)
 	if flag == nil {
 		panic(fmt.Sprintf("internal error: compose file flag not registered: %s", composeFileFlag))
@@ -81,7 +81,7 @@ func resolveComposeFilePath(cmd *cobra.Command) (string, error) {
 
 func resolveComposeFilePaths(cmd *cobra.Command) ([]string, error) {
 	if !cmd.Flags().Changed(composeFileFlag) {
-		path, err := resolveComposeFilePath(cmd)
+		path, err := resolveDefaultComposeFilePath(cmd)
 		if err != nil {
 			return nil, err
 		}
