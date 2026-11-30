@@ -150,7 +150,13 @@ x-topo:
 		t.Setenv("TOPO_TEST_GREETING", "")
 		require.NoError(t, os.Unsetenv("TOPO_TEST_GREETING"))
 		directory := t.TempDir()
-		contents := "services:\n  app:\n    image: alpine\n    environment: {GREETING: '${TOPO_TEST_GREETING}'}\nx-topo:\n  parameters: {TOPO_TEST_GREETING: {}}\n"
+		contents := `services:
+  app:
+    image: alpine
+    environment: {GREETING: '${TOPO_TEST_GREETING}'}
+x-topo:
+  parameters: {TOPO_TEST_GREETING: {}}
+`
 		composeFile := testutil.RequireWriteComposeFile(t, directory, contents)
 		testutil.RequireWriteFile(t, filepath.Join(directory, ".env"), "TOPO_TEST_GREETING=default\n")
 		testutil.RequireWriteFile(t, filepath.Join(directory, ".env.topo"), "TOPO_TEST_GREETING=configured\n")
@@ -168,7 +174,13 @@ x-topo:
 		t.Setenv("TOPO_TEST_GREETING", "")
 		require.NoError(t, os.Unsetenv("TOPO_TEST_GREETING"))
 		baseDirectory, overrideDirectory := t.TempDir(), t.TempDir()
-		contents := "services:\n  app:\n    image: alpine\n    environment: {GREETING: '${TOPO_TEST_GREETING}'}\nx-topo:\n  parameters: {TOPO_TEST_GREETING: {}}\n"
+		contents := `services:
+  app:
+    image: alpine
+    environment: {GREETING: '${TOPO_TEST_GREETING}'}
+x-topo:
+  parameters: {TOPO_TEST_GREETING: {}}
+`
 		base := testutil.RequireWriteComposeFile(t, baseDirectory, contents)
 		override := testutil.RequireWriteComposeFile(t, overrideDirectory, "services: {}\n")
 		testutil.RequireWriteFile(t, filepath.Join(baseDirectory, ".env"), "TOPO_TEST_GREETING=base\n")
@@ -283,8 +295,14 @@ x-topo:
 	})
 
 	t.Run("collects parameter declarations from every Compose file", func(t *testing.T) {
-		base := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    FIRST: {description: First parameter}\n")
-		override := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    SECOND: {description: Second parameter}\n")
+		base := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    FIRST: {description: First parameter}
+`)
+		override := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    SECOND: {description: Second parameter}
+`)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
