@@ -310,10 +310,37 @@ Platforms: linux/amd64, linux/arm/v7`
 	})
 }
 
+func TestNewDependencyOnDockerCLI(t *testing.T) {
+	t.Run("fails when the docker command invokes Podman", func(t *testing.T) {
+		r := &runner.Fake{
+			Binaries: []string{"docker"},
+			Commands: map[string]runner.FakeResult{
+				"docker --version": {Output: "podman version 6.1.4\n"},
+			},
+		}
+		dependency := health.NewDependencyOnDockerCLI(r)
+
+		got := dependency.Check(context.Background())
+
+		want := health.DependencyCheckResult{
+			Failure: &health.DependencyCheckFailure{
+				Severity: health.SeverityError,
+				Message:  "Docker CLI is aliased to Podman",
+				Fix: &health.Fix{
+					Description: "Install Docker or select Podman with --engine podman.",
+				},
+			},
+		}
+		assert.Equal(t, want, got)
+	})
+}
+
 func TestRemoteprocDependency(t *testing.T) {
+	const probe = `sh -c 'LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name'`
+
 	t.Run("fails when no remoteproc devices are found", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{
-			"grep -H . /sys/class/remoteproc/*/name": {},
+			probe: {},
 		}}
 		dependency := health.NewDependencyOnRemoteproc(r)
 
@@ -330,7 +357,7 @@ func TestRemoteprocDependency(t *testing.T) {
 
 	t.Run("fails when remoteproc probe fails", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{
-			"grep -H . /sys/class/remoteproc/*/name": {Err: runner.ErrTimeout},
+			probe: {Err: runner.ErrTimeout},
 		}}
 		dependency := health.NewDependencyOnRemoteproc(r)
 
@@ -347,7 +374,7 @@ func TestRemoteprocDependency(t *testing.T) {
 
 	t.Run("reports remoteproc device names", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{
-			"grep -H . /sys/class/remoteproc/*/name": {Output: `/sys/class/remoteproc/remoteproc0/name:m4_0
+			probe: {Output: `/sys/class/remoteproc/remoteproc0/name:m4_0
 /sys/class/remoteproc/remoteproc1/name:m4_1
 `},
 		}}
