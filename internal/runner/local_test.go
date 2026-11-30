@@ -60,25 +60,27 @@ func TestLocal(t *testing.T) {
 		})
 	})
 
-	t.Run("RunShell returns stdout and stderr separately", func(t *testing.T) {
-		r := runner.NewLocal()
+	t.Run("RunShell", func(t *testing.T) {
+		t.Run("returns stdout and stderr separately", func(t *testing.T) {
+			r := runner.NewLocal()
 
-		stdout, stderr, err := r.RunShell(context.Background(), "echo stdout-output; echo stderr-output >&2")
+			stdout, stderr, err := r.RunShell(context.Background(), "echo stdout-output; echo stderr-output >&2")
 
-		assert.NoError(t, err)
-		assert.Equal(t, "stdout-output\n", stdout)
-		assert.Equal(t, "stderr-output\n", stderr)
-	})
+			assert.NoError(t, err)
+			assert.Equal(t, "stdout-output\n", stdout)
+			assert.Equal(t, "stderr-output\n", stderr)
+		})
 
-	t.Run("RunShell returns an error when sh is unavailable", func(t *testing.T) {
-		t.Setenv("PATH", t.TempDir())
-		r := runner.NewLocal()
+		t.Run("returns an error when sh is unavailable", func(t *testing.T) {
+			t.Setenv("PATH", t.TempDir())
+			r := runner.NewLocal()
 
-		stdout, stderr, err := r.RunShell(t.Context(), "exit 0")
+			stdout, stderr, err := r.RunShell(t.Context(), "exit 0")
 
-		require.ErrorIs(t, err, exec.ErrNotFound)
-		assert.Empty(t, stdout)
-		assert.Empty(t, stderr)
+			require.ErrorIs(t, err, exec.ErrNotFound)
+			assert.Empty(t, stdout)
+			assert.Empty(t, stderr)
+		})
 	})
 
 	t.Run("RunWithStdin", func(t *testing.T) {
