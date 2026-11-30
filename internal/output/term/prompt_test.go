@@ -3,10 +3,13 @@
 package term_test
 
 import (
+	"bufio"
+	"context"
 	"errors"
 	"io"
 	"os"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -81,18 +84,129 @@ func TestReadPrompt(t *testing.T) {
 		assert.Equal(t, []string{"", "value is required", ""}, slices.Compact(errorsShown))
 	})
 
-	t.Run("Ctrl+R replaces the input without submitting", func(t *testing.T) {
-		initial := "sour"
-		restoreValue := "sweet"
-		inputAfterCtrlR := "yellow"
-		enter := "\r"
-		terminal := newTestPTY(t, initial+string(term.CtrlR)+inputAfterCtrlR+enter)
-		prompt := term.Prompt{Actions: []term.PromptAction{term.ValuePromptAction(term.CtrlR, restoreValue)}}
+	t.Run("foreground actions", func(t *testing.T) {
+		t.Run("replaces the input without submitting", func(t *testing.T) {
+			initial := "sour"
+			restoreValue := "sweet"
+			inputAfterAction := "yellow"
+			enter := "\r"
+			terminal := newTestPTY(t, initial+string(term.CtrlR)+inputAfterAction+enter)
+			prompt := term.Prompt{Actions: []term.PromptAction{term.NewForegroundAction(term.CtrlR, restoreValue)}}
 
-		got, err := term.ReadPrompt(terminal, terminal, prompt)
+			got, err := term.ReadPrompt(terminal, terminal, prompt)
 
-		require.NoError(t, err)
-		assert.Equal(t, restoreValue+inputAfterCtrlR, got)
+			require.NoError(t, err)
+			assert.Equal(t, restoreValue+inputAfterAction, got)
+		})
+	})
+
+	t.Run("background actions", func(t *testing.T) {
+		const actionShortcut = '\x14' // Ctrl+T
+
+		t.Run("background action fills the prompt without submitting", func(t *testing.T) {
+			var readerDone chan error
+			// Register before opening so cleanup closes the PTY before waiting for its reader.
+			t.Cleanup(func() {
+				if readerDone != nil {
+					assert.NoError(t, <-readerDone)
+				}
+			})
+			master, terminal := openTestPTY(t)
+			readerDone = make(chan error, 1)
+			choose := func(context.Context) (string, error) { return "I am your father", nil }
+			prompt := term.Prompt{
+				Initial: "original",
+				Actions: []term.PromptAction{term.NewBackgroundAction(actionShortcut, choose)},
+			}
+			go func() {
+				output := bufio.NewReader(master)
+				if err := waitForPTYOutput(output, "I am your father"); err != nil {
+					readerDone <- err
+					return
+				}
+				if _, err := io.WriteString(master, " Luke!\r"); err != nil {
+					readerDone <- err
+					return
+				}
+				readerDone <- drainPTYOutput(output)
+			}()
+			_, err := io.WriteString(master, string(actionShortcut))
+			require.NoError(t, err)
+
+			got, err := term.ReadPrompt(terminal, terminal, prompt)
+
+			require.NoError(t, err)
+			assert.Equal(t, "I am your father Luke!", got)
+		})
+
+		t.Run("shows feedback when a background action is already running", func(t *testing.T) {
+			terminal := newTestPTY(t, strings.Repeat(string(actionShortcut), 2)+"\x03")
+			shown := make(chan struct{}, 1)
+			choose := func(ctx context.Context) (string, error) {
+				<-ctx.Done()
+				return "", ctx.Err()
+			}
+			prompt := term.Prompt{
+				Actions: []term.PromptAction{term.NewBackgroundAction(actionShortcut, choose)},
+				Hint: func(_, errorMsg string) string {
+					if errorMsg == "Action already running" {
+						select {
+						case shown <- struct{}{}:
+						default:
+						}
+					}
+					return errorMsg
+				},
+			}
+
+			_, err := term.ReadPrompt(terminal, terminal, prompt)
+
+			require.ErrorIs(t, err, readline.ErrInterrupt)
+			assert.Len(t, shown, 1)
+		})
+
+		t.Run("Enter submits edits and discards the late result", func(t *testing.T) {
+			terminal := newTestPTY(t, "!"+string(actionShortcut)+"typed\r")
+			cancellation := make(chan error, 1)
+			action := term.NewBackgroundAction(actionShortcut, func(ctx context.Context) (string, error) {
+				<-ctx.Done()
+				cancellation <- ctx.Err()
+				return "discard this", nil
+			})
+			prompt := term.Prompt{Initial: "original", Actions: []term.PromptAction{action}}
+
+			got, err := term.ReadPrompt(terminal, terminal, prompt)
+
+			require.NoError(t, err)
+			assert.Equal(t, "original!typed", got)
+			select {
+			case err := <-cancellation:
+				assert.ErrorIs(t, err, context.Canceled)
+			case <-time.After(5 * time.Second):
+				t.Fatal("background action did not observe cancellation")
+			}
+		})
+
+		t.Run("Ctrl+C interrupts the prompt and cancels the action", func(t *testing.T) {
+			terminal := newTestPTY(t, string(actionShortcut)+"\x03")
+			cancellation := make(chan error, 1)
+			action := term.NewBackgroundAction(actionShortcut, func(ctx context.Context) (string, error) {
+				<-ctx.Done()
+				cancellation <- ctx.Err()
+				return "discard this", nil
+			})
+			prompt := term.Prompt{Actions: []term.PromptAction{action}}
+
+			_, err := term.ReadPrompt(terminal, terminal, prompt)
+
+			require.ErrorIs(t, err, readline.ErrInterrupt)
+			select {
+			case err := <-cancellation:
+				assert.ErrorIs(t, err, context.Canceled)
+			case <-time.After(5 * time.Second):
+				t.Fatal("background action did not observe cancellation")
+			}
+		})
 	})
 
 	t.Run("returns an interrupt on cancellation", func(t *testing.T) {
@@ -105,11 +219,52 @@ func TestReadPrompt(t *testing.T) {
 	})
 }
 
+func waitForPTYOutput(output *bufio.Reader, want string) error {
+	if want == "" {
+		return nil
+	}
+	window := make([]byte, len(want))
+	for {
+		next, err := output.ReadByte()
+		if err != nil {
+			return err
+		}
+		copy(window, window[1:])
+		window[len(window)-1] = next
+		if string(window) == want {
+			return nil
+		}
+	}
+}
+
+func drainPTYOutput(output io.Reader) error {
+	_, err := io.Copy(io.Discard, output)
+	if errors.Is(err, syscall.EIO) || errors.Is(err, os.ErrClosed) {
+		return nil
+	}
+	return err
+}
+
 func newTestPTY(t *testing.T, keys string) *os.File {
+	t.Helper()
+	var readerDone chan error
+	t.Cleanup(func() {
+		if readerDone != nil {
+			assert.NoError(t, <-readerDone)
+		}
+	})
+	master, terminal := openTestPTY(t)
+	readerDone = make(chan error, 1)
+	go func() { readerDone <- drainPTYOutput(master) }()
+	_, err := io.WriteString(master, keys)
+	require.NoError(t, err)
+	return terminal
+}
+
+func openTestPTY(t *testing.T) (*os.File, *os.File) {
 	t.Helper()
 	testPty, testTty, err := pty.Open()
 	require.NoError(t, err)
-	done := make(chan error, 1)
 	closeFiles := func() {
 		for _, file := range []*os.File{testTty, testPty} {
 			if err := file.Close(); !errors.Is(err, os.ErrClosed) {
@@ -124,22 +279,10 @@ func newTestPTY(t *testing.T, keys string) *os.File {
 	t.Cleanup(func() {
 		timeout.Stop()
 		closeFiles()
-		assert.NoError(t, <-done)
 	})
 	// Queue keys without canonical buffering or Ctrl+C generating a signal.
 	_, err = readline.MakeRaw(int(testTty.Fd()))
 	require.NoError(t, err)
-	go func() {
-		if _, err := io.WriteString(testPty, keys); err != nil {
-			done <- err
-			return
-		}
-		_, err := io.Copy(io.Discard, testPty)
-		if errors.Is(err, syscall.EIO) || errors.Is(err, os.ErrClosed) {
-			err = nil
-		}
-		done <- err
-	}()
 	require.NoError(t, pty.Setsize(testTty, &pty.Winsize{Rows: 24, Cols: 80}))
-	return testTty
+	return testPty, testTty
 }

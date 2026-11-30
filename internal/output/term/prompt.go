@@ -2,12 +2,14 @@ package term
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 
 	"github.com/chzyer/readline"
@@ -81,36 +83,76 @@ func ReadPrompt(
 }
 
 func readPromptInput(editor *readline.Instance, prompt Prompt) (string, error) {
-	var errorMsg string
-	currentInput := prompt.Initial
+	var input atomic.Value
+	input.Store(prompt.Initial)
+	var errorMsg atomic.Value
+	errorMsg.Store("")
+	editor.Config.SetPainter(promptPainter{prompt, editor.Config.FuncGetWidth, &errorMsg, &input})
 
-	if prompt.Hint != nil || prompt.Validate != nil {
-		editor.Config.SetPainter(promptPainter{prompt, editor.Config.FuncGetWidth, &errorMsg})
-	}
-	editor.Config.SetListener(func(line []rune, _ int, key rune) ([]rune, int, bool) {
-		if key != 0 {
-			currentInput = string(line)
+	// Serialize action completion with shortcut handling, especially the Enter
+	// that validates the buffer and hands it to readline for submission.
+	var promptUpdateLock sync.Mutex
+	var cancelBackgroundAction context.CancelFunc
+	defer func() {
+		promptUpdateLock.Lock()
+		if cancelBackgroundAction != nil {
+			cancelBackgroundAction()
 		}
-		return nil, 0, false
-	})
+		promptUpdateLock.Unlock()
+	}()
+
 	editor.Config.FuncFilterInputRune = func(key rune) (rune, bool) {
-		errorMsg = ""
+		promptUpdateLock.Lock()
+		defer promptUpdateLock.Unlock()
+		errorMsg.Store("")
 		for _, action := range prompt.Actions {
-			if action.key == key {
-				currentInput = action.value
-				editor.Operation.SetBuffer(currentInput)
-				return readline.CharBell, true // Consume the shortcut without triggering readline's own binding.
+			if action.key != key {
+				continue
 			}
+			switch action.kind {
+			case foregroundAction:
+				editor.Operation.SetBuffer(action.value)
+			case backgroundAction:
+				if cancelBackgroundAction != nil {
+					errorMsg.Store("Action already running")
+					editor.Refresh()
+					break
+				}
+				ctx, cancel := context.WithCancel(context.Background())
+				cancelBackgroundAction = cancel
+				go func() {
+					value, err := action.valueFn(ctx)
+					promptUpdateLock.Lock()
+					defer promptUpdateLock.Unlock()
+					if ctx.Err() != nil {
+						return
+					}
+					cancel()
+					cancelBackgroundAction = nil
+					if err != nil {
+						errorMsg.Store("Action failed: " + err.Error())
+						editor.Refresh()
+						return
+					}
+					errorMsg.Store("")
+					editor.Operation.SetBuffer(value)
+				}()
+			}
+			return readline.CharBell, true
 		}
-		if (key == readline.CharEnter || key == readline.CharCtrlJ) && prompt.Validate != nil {
-			if err := prompt.Validate(currentInput); err != nil {
-				errorMsg = err.Error()
-				return key, false
+		if key == readline.CharEnter || key == readline.CharCtrlJ {
+			if prompt.Validate != nil {
+				if err := prompt.Validate(input.Load().(string)); err != nil {
+					errorMsg.Store(err.Error())
+					return key, false
+				}
+			}
+			if cancelBackgroundAction != nil {
+				cancelBackgroundAction()
 			}
 		}
 		return key, true
 	}
-
 	return editor.ReadlineWithDefault(prompt.Initial)
 }
 
@@ -170,15 +212,17 @@ func (w *promptOutput) Close() error {
 type promptPainter struct {
 	prompt   Prompt
 	width    func() int
-	errorMsg *string
+	errorMsg *atomic.Value
+	input    *atomic.Value
 }
 
 func (p promptPainter) Paint(line []rune, _ int) []rune {
+	p.input.Store(string(line))
 	width := p.width()
 	if width < 1 || strings.HasSuffix(string(line), lineFeed) {
 		return line
 	}
-	hint := *p.errorMsg
+	hint := p.errorMsg.Load().(string)
 	if p.prompt.Hint != nil {
 		hint = p.prompt.Hint(string(line), hint)
 	} else if hint == "" {

@@ -62,7 +62,7 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 		}
 		var actions []term.PromptAction
 		if detectedValue != nil {
-			actions = append(actions, term.ValuePromptAction(term.CtrlR, *detectedValue))
+			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
 		value, err := r.readPrompt(term.Prompt{
 			Validate: validate,
