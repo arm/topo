@@ -51,7 +51,7 @@ interactive prompts.`,
 			return nil
 		}
 
-		envFiles, err := collectComposeEnvironmentFiles(cmd, composeFiles)
+		envFiles, err := getEnvFiles(cmd)
 		if err != nil {
 			return err
 		}

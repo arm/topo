@@ -43,11 +43,10 @@ func TestScope(t *testing.T) {
 		overrideEnv := filepath.Join(overrideDir, ".env.topo")
 		testutil.RequireWriteFile(t, baseEnv, "GREETING=hello\n")
 		testutil.RequireWriteFile(t, overrideEnv, "GREETING=override\n")
-		scope := project.Scope{ComposeFiles: []string{base, override}}
 
-		got, err := scope.CollectEnvironmentFiles()
+		got, err := project.BuildScope([]string{base, override}, "", nil)
 
 		require.NoError(t, err)
-		require.Equal(t, []string{baseEnv, overrideEnv}, got)
+		require.Equal(t, []string{baseEnv, overrideEnv}, got.EnvFiles)
 	})
 }

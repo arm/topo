@@ -35,10 +35,7 @@ func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
 		return parameters, nil
 	}
 
-	environmentFiles, err := scope.CollectEnvironmentFiles()
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve environment files: %w", err)
-	}
+	environmentFiles := scope.EnvFiles
 	currentValues, err := env.CurrentValues(environmentFiles)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load current environment values: %w", err)

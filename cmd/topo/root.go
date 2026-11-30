@@ -14,7 +14,6 @@ import (
 	"github.com/arm/topo/internal/output/logger"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter"
-	"github.com/arm/topo/internal/project"
 	"github.com/arm/topo/internal/version"
 	"github.com/spf13/cobra"
 )
@@ -231,35 +230,22 @@ func addEnvFileFlag(cmd *cobra.Command) {
 	)
 }
 
-func collectComposeEnvironmentFiles(cmd *cobra.Command, composeFiles []string) ([]string, error) {
-	scope := project.Scope{ComposeFiles: composeFiles}
-	if cmd.Flags().Changed(envFileFlag) {
-		files, err := getEnvFiles(cmd, composeFiles[0])
-		if err != nil {
-			return nil, err
-		}
-		scope.EnvFiles = files
+func getEnvFiles(cmd *cobra.Command) ([]string, error) {
+	if !cmd.Flags().Changed(envFileFlag) {
+		return nil, nil
 	}
-	return scope.CollectEnvironmentFiles()
-}
 
-func getEnvFiles(cmd *cobra.Command, composeFilePath string) ([]string, error) {
 	envFiles, err := cmd.Flags().GetStringArray(envFileFlag)
 	if err != nil {
 		panic(fmt.Sprintf("internal error: env-file flag not registered: %v", err))
 	}
 
-	root := filepath.Dir(composeFilePath)
-	skipMissing := true
-	if cmd.Flag(envFileFlag).Changed {
-		skipMissing = false
-		root, err = os.Getwd()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get current working directory: %w", err)
-		}
+	root, err := os.Getwd()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get current working directory: %w", err)
 	}
 
-	return env.ResolveFiles(root, envFiles, skipMissing)
+	return env.ResolveFiles(root, envFiles, false)
 }
 
 const migrateToEnvFlag = "migrate-to-env"

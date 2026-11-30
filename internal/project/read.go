@@ -44,10 +44,7 @@ func PullableServices(scope Scope) ([]string, error) {
 
 func Read(scope Scope) (*types.Project, error) {
 	composeFiles := scope.ComposeFiles
-	environmentFiles, err := scope.CollectEnvironmentFiles()
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve environment files: %w", err)
-	}
+	environmentFiles := scope.EnvFiles
 	ctx := context.Background()
 	options, err := cli.NewProjectOptions(
 		composeFiles,

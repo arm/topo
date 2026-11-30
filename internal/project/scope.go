@@ -12,7 +12,15 @@ type Scope struct {
 	EnvFiles     []string
 }
 
-func BuildScope(composeFiles []string, target string, envFiles []string) (Scope, error) {
+func BuildScope(composeFiles []string, target string, explicitEnvFiles []string) (Scope, error) {
+	envFiles := explicitEnvFiles
+	if envFiles == nil {
+		var err error
+		envFiles, err = collectEnvFiles(composeFiles)
+		if err != nil {
+			return Scope{}, err
+		}
+	}
 	targetEnv := []string{}
 	if target != "" {
 		var err error
@@ -24,13 +32,6 @@ func BuildScope(composeFiles []string, target string, envFiles []string) (Scope,
 
 	scope := Scope{ComposeFiles: composeFiles, Env: targetEnv, EnvFiles: envFiles}
 	return scope, nil
-}
-
-func (scope Scope) CollectEnvironmentFiles() ([]string, error) {
-	if len(scope.EnvFiles) > 0 {
-		return scope.EnvFiles, nil
-	}
-	return collectEnvFiles(scope.ComposeFiles)
 }
 
 func collectEnvFiles(composeFiles []string) ([]string, error) {

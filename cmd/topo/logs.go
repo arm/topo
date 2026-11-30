@@ -44,7 +44,7 @@ Log output is text, including when --output json is set.`,
 		if err != nil {
 			return err
 		}
-		envFiles, err := collectComposeEnvironmentFiles(cmd, composeFiles)
+		envFiles, err := getEnvFiles(cmd)
 		if err != nil {
 			return err
 		}

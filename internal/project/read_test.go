@@ -306,7 +306,9 @@ services:
 		testutil.RequireWriteFile(t, filepath.Join(baseDirectory, ".env"), "TOPO_TEST_IMAGE=alpine:3.20\n")
 		testutil.RequireWriteFile(t, filepath.Join(overrideDirectory, ".env"), "TOPO_TEST_IMAGE=alpine:3.21\n")
 
-		got, err := project.Read(project.Scope{ComposeFiles: []string{base, override}})
+		scope, err := project.BuildScope([]string{base, override}, "", nil)
+		require.NoError(t, err)
+		got, err := project.Read(scope)
 
 		require.NoError(t, err)
 		require.Contains(t, got.Services, "app")

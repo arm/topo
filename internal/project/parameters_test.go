@@ -155,7 +155,9 @@ x-topo:
 		testutil.RequireWriteFile(t, filepath.Join(directory, ".env"), "TOPO_TEST_GREETING=default\n")
 		testutil.RequireWriteFile(t, filepath.Join(directory, ".env.topo"), "TOPO_TEST_GREETING=configured\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{composeFile}})
+		scope, err := project.BuildScope([]string{composeFile}, "", nil)
+		require.NoError(t, err)
+		got, err := project.LoadParameters(scope)
 
 		require.NoError(t, err)
 		require.Len(t, got, 1)
@@ -172,7 +174,9 @@ x-topo:
 		testutil.RequireWriteFile(t, filepath.Join(baseDirectory, ".env"), "TOPO_TEST_GREETING=base\n")
 		testutil.RequireWriteFile(t, filepath.Join(overrideDirectory, ".env"), "TOPO_TEST_GREETING=override\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
+		scope, err := project.BuildScope([]string{base, override}, "", nil)
+		require.NoError(t, err)
+		got, err := project.LoadParameters(scope)
 
 		require.NoError(t, err)
 		require.Len(t, got, 1)
