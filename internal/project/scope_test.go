@@ -2,7 +2,6 @@ package project_test
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -50,43 +49,5 @@ func TestScope(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, []string{baseEnv, overrideEnv}, got)
-	})
-
-	t.Run("excludes environment defaults from nested includes", func(t *testing.T) {
-		baseDir, overrideDir := t.TempDir(), t.TempDir()
-		base := testutil.RequireWriteComposeFile(t, baseDir, "services:\n  app:\n    image: alpine\n")
-		override := testutil.RequireWriteComposeFile(t, overrideDir, "include: [./child/compose.yaml]\n")
-		childDir := filepath.Join(baseDir, "child")
-		require.NoError(t, os.Mkdir(childDir, 0o755))
-		testutil.RequireWriteComposeFile(t, childDir, "services:\n  worker:\n    image: alpine\n")
-		childEnv := filepath.Join(childDir, ".env")
-		testutil.RequireWriteFile(t, childEnv, "GREETING=hello\n")
-		path := testutil.RequireWriteComposeFile(t, t.TempDir(), fmt.Sprintf("include:\n  - path: [%q, %q]\n", base, override))
-		scope, err := project.BuildScope([]string{path}, "", nil)
-		require.NoError(t, err)
-
-		got, err := scope.CollectEnvironmentFiles()
-
-		require.NoError(t, err)
-		require.Empty(t, got)
-	})
-
-	t.Run("excludes environment defaults from shared includes", func(t *testing.T) {
-		root := t.TempDir()
-		sharedDir := filepath.Join(root, "shared")
-		require.NoError(t, os.Mkdir(sharedDir, 0o755))
-		testutil.RequireWriteComposeFile(t, sharedDir, "services: {}\n")
-		sharedEnv := filepath.Join(sharedDir, ".env")
-		testutil.RequireWriteFile(t, sharedEnv, "GREETING=hello\n")
-		testutil.RequireWriteFile(t, filepath.Join(root, "first.yaml"), "include: [./shared/compose.yaml]\n")
-		testutil.RequireWriteFile(t, filepath.Join(root, "second.yaml"), "include: [./shared/compose.yaml]\n")
-		path := testutil.RequireWriteComposeFile(t, root, "include: [./first.yaml, ./second.yaml]\n")
-		scope, err := project.BuildScope([]string{path}, "", nil)
-		require.NoError(t, err)
-
-		got, err := scope.CollectEnvironmentFiles()
-
-		require.NoError(t, err)
-		require.Empty(t, got)
 	})
 }

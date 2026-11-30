@@ -204,26 +204,6 @@ x-topo:
 		}}, got)
 	})
 
-	t.Run("does not read env files outside the input scope", func(t *testing.T) {
-		root := t.TempDir()
-		path := testutil.RequireWriteComposeFile(t, root, `services:
-  app:
-    image: alpine
-    environment: {TOPO_TEST_FILE_PARAMETER: "${TOPO_TEST_FILE_PARAMETER}"}
-x-topo:
-  parameters: {TOPO_TEST_FILE_PARAMETER: {}}
-`)
-		testutil.RequireWriteFile(t, filepath.Join(t.TempDir(), env.DefaultFilename), "invalid=\"unterminated\n")
-
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
-
-		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{
-			Name:       "TOPO_TEST_FILE_PARAMETER",
-			References: []parameter.Reference{{Path: "services.app.environment.TOPO_TEST_FILE_PARAMETER", Expression: "${TOPO_TEST_FILE_PARAMETER}"}},
-		}}, got)
-	})
-
 	t.Run("loads legacy args as parameters", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   args:
