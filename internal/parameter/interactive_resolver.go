@@ -54,8 +54,11 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 			}
 			return contentfulStringOrNil(input)
 		}
-		validate := func(input string) bool {
-			return parameter.AssertSatisfiedBy(valueFromInput(input)) == nil
+		validate := func(input string) error {
+			if err := parameter.AssertSatisfiedBy(valueFromInput(input)); err != nil {
+				return fmt.Errorf("%s is required, enter a value to continue", parameter.Name)
+			}
+			return nil
 		}
 		var actions []term.PromptAction
 		if detectedValue != nil {
@@ -64,11 +67,10 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 		value, err := r.readPrompt(term.Prompt{
 			Validate: validate,
 			Content:  formatParameterPromptContent(parameter, i+1, len(parameters), detectedValue, r.palette),
-			Hint: func(input string, showValidationError bool) string {
+			Hint: func(input, errorMsg string) string {
 				offerDetectedValue := detectedValue != nil && input != *detectedValue
-				return formatParameterPromptHint(
-					parameter, validate(input), showValidationError, offerDetectedValue, r.palette,
-				)
+				canSubmit := errorMsg == "" && validate(input) == nil
+				return formatParameterPromptHint(errorMsg, canSubmit, offerDetectedValue, r.palette)
 			},
 			Initial: initial,
 			Prefix:  "   " + r.palette.Color(term.Magenta, ">") + " ",
@@ -122,15 +124,16 @@ func formatParameterPromptContent(
 }
 
 func formatParameterPromptHint(
-	parameter Parameter, canSubmit, showValidationError, offerDetectedValue bool, palette term.Palette,
+	errorMsg string, canSubmit, offerDetectedValue bool, palette term.Palette,
 ) string {
-	message := "Enter a value to continue"
-	if canSubmit {
-		message = "Press Enter to continue"
-	}
-	message = palette.Color(term.Dim, message)
-	if showValidationError {
-		message = fmt.Sprintf("%s %s is required, enter a value to continue", palette.Color(term.Red, "✗"), parameter.Name)
+	var message string
+	switch {
+	case errorMsg != "":
+		message = palette.Color(term.Red, "✗") + " " + errorMsg
+	case canSubmit:
+		message = palette.Color(term.Dim, "Press Enter to continue")
+	default:
+		message = palette.Color(term.Dim, "Enter a value to continue")
 	}
 	if offerDetectedValue {
 		message += palette.Color(term.Dim, " · Ctrl+R to use detected value")
