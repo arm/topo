@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestBuildScope(t *testing.T) {
+func TestScope(t *testing.T) {
 	t.Run("sets target env vars", func(t *testing.T) {
 		target := "ssh://user@hostname:8080"
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), "services: {}\n")
@@ -39,13 +39,13 @@ func TestBuildScope(t *testing.T) {
 	t.Run("reports missing files", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "missing.yaml")
 
-		got, err := project.BuildScope([]string{path}, "", nil)
+		got, err := project.Read(project.Scope{ComposeFiles: []string{path}})
 
 		require.ErrorIs(t, err, os.ErrNotExist)
-		require.Equal(t, project.Scope{}, got)
+		require.Nil(t, got)
 	})
 
-	t.Run("collects environment files in include path list order", func(t *testing.T) {
+	t.Run("collects environment files in Compose file order", func(t *testing.T) {
 		baseDir, overrideDir := t.TempDir(), t.TempDir()
 		base := testutil.RequireWriteComposeFile(t, baseDir, "services:\n  app:\n    image: alpine\n")
 		override := testutil.RequireWriteComposeFile(t, overrideDir, "services:\n  app:\n    command: [echo, override]\n")
@@ -53,24 +53,24 @@ func TestBuildScope(t *testing.T) {
 		overrideEnv := filepath.Join(overrideDir, ".env.topo")
 		testutil.RequireWriteFile(t, baseEnv, "GREETING=hello\n")
 		testutil.RequireWriteFile(t, overrideEnv, "GREETING=override\n")
-		path := testutil.RequireWriteComposeFile(t, t.TempDir(), fmt.Sprintf("include:\n  - path: [%q, %q]\n", base, override))
+		scope := project.Scope{ComposeFiles: []string{base, override}}
 
-		got, err := project.BuildScope([]string{path}, "", nil)
+		got, err := scope.CollectEnvironmentFiles()
 
 		require.NoError(t, err)
-		require.Equal(t, []string{baseEnv, overrideEnv}, got.EnvFiles)
+		require.Equal(t, []string{baseEnv, overrideEnv}, got)
 	})
 
 	t.Run("reports invalid YAML", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo: [")
 
-		got, err := project.BuildScope([]string{path}, "", nil)
+		got, err := project.Read(project.Scope{ComposeFiles: []string{path}})
 
 		require.Error(t, err)
-		require.Equal(t, project.Scope{}, got)
+		require.Nil(t, got)
 	})
 
-	t.Run("resolves nested includes in an override relative to the first file in the path list", func(t *testing.T) {
+	t.Run("excludes environment defaults from nested includes", func(t *testing.T) {
 		baseDir, overrideDir := t.TempDir(), t.TempDir()
 		base := testutil.RequireWriteComposeFile(t, baseDir, "services:\n  app:\n    image: alpine\n")
 		override := testutil.RequireWriteComposeFile(t, overrideDir, "include: [./child/compose.yaml]\n")
@@ -80,14 +80,16 @@ func TestBuildScope(t *testing.T) {
 		childEnv := filepath.Join(childDir, ".env")
 		testutil.RequireWriteFile(t, childEnv, "GREETING=hello\n")
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), fmt.Sprintf("include:\n  - path: [%q, %q]\n", base, override))
+		scope, err := project.BuildScope([]string{path}, "", nil)
+		require.NoError(t, err)
 
-		got, err := project.BuildScope([]string{path}, "", nil)
+		got, err := scope.CollectEnvironmentFiles()
 
 		require.NoError(t, err)
-		require.Equal(t, []string{childEnv}, got.EnvFiles)
+		require.Empty(t, got)
 	})
 
-	t.Run("accepts a shared include and collects its environment files once", func(t *testing.T) {
+	t.Run("excludes environment defaults from shared includes", func(t *testing.T) {
 		root := t.TempDir()
 		sharedDir := filepath.Join(root, "shared")
 		require.NoError(t, os.Mkdir(sharedDir, 0o755))
@@ -97,11 +99,13 @@ func TestBuildScope(t *testing.T) {
 		testutil.RequireWriteFile(t, filepath.Join(root, "first.yaml"), "include: [./shared/compose.yaml]\n")
 		testutil.RequireWriteFile(t, filepath.Join(root, "second.yaml"), "include: [./shared/compose.yaml]\n")
 		path := testutil.RequireWriteComposeFile(t, root, "include: [./first.yaml, ./second.yaml]\n")
+		scope, err := project.BuildScope([]string{path}, "", nil)
+		require.NoError(t, err)
 
-		got, err := project.BuildScope([]string{path}, "", nil)
+		got, err := scope.CollectEnvironmentFiles()
 
 		require.NoError(t, err)
-		require.Equal(t, []string{sharedEnv}, got.EnvFiles)
+		require.Empty(t, got)
 	})
 
 	t.Run("rejects an include cycle between two files", func(t *testing.T) {
@@ -109,9 +113,9 @@ func TestBuildScope(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, root, "include: [./child.yaml]\n")
 		testutil.RequireWriteFile(t, filepath.Join(root, "child.yaml"), "include: [./compose.yaml]\n")
 
-		got, err := project.BuildScope([]string{path}, "", nil)
+		got, err := project.Read(project.Scope{ComposeFiles: []string{path}})
 
 		require.ErrorContains(t, err, "include cycle")
-		require.Equal(t, project.Scope{}, got)
+		require.Nil(t, got)
 	})
 }

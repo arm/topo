@@ -115,7 +115,7 @@ x-topo:
 		}}, got)
 	})
 
-	t.Run("loads current values from .env beside an included Compose file", func(t *testing.T) {
+	t.Run("excludes current values from .env beside an included Compose file", func(t *testing.T) {
 		t.Setenv("TOPO_TEST_FILE_PARAMETER", "")
 		require.NoError(t, os.Unsetenv("TOPO_TEST_FILE_PARAMETER"))
 		includeFolder := t.TempDir()
@@ -141,9 +141,8 @@ x-topo:
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
-			Name:          "TOPO_TEST_FILE_PARAMETER",
-			ExistingValue: new("value_from_sibling"),
-			References:    []parameter.Reference{{Path: "services.app.environment.TOPO_TEST_FILE_PARAMETER", Expression: "${TOPO_TEST_FILE_PARAMETER}"}},
+			Name:       "TOPO_TEST_FILE_PARAMETER",
+			References: []parameter.Reference{{Path: "services.app.environment.TOPO_TEST_FILE_PARAMETER", Expression: "${TOPO_TEST_FILE_PARAMETER}"}},
 		}}, got)
 	})
 

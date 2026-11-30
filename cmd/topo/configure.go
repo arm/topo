@@ -51,14 +51,10 @@ interactive prompts.`,
 			return nil
 		}
 
-		envFiles, err := getEnvFiles(cmd, composeFilePath)
+		envFiles, err := collectComposeEnvironmentFiles(cmd, composeFiles)
 		if err != nil {
 			return err
 		}
-		if !cmd.Flags().Changed(envFileFlag) {
-			envFiles = nil
-		}
-
 		usesLiteralBuildArgs, err := migrate.UsesLiteralBuildArgConfiguration(composeFilePath)
 		if err != nil {
 			return err
