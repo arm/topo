@@ -13,19 +13,6 @@ import (
 	"github.com/chzyer/readline"
 )
 
-const CtrlR = '\x12'
-
-// PromptAction binds a shortcut that can replace the editable value without submitting it.
-type PromptAction struct {
-	key   rune
-	value string
-}
-
-// ValuePromptAction replaces the input before the next keystroke is processed.
-func ValuePromptAction(key rune, value string) PromptAction {
-	return PromptAction{key: key, value: value}
-}
-
 type Prompt struct {
 	Prefix   string
 	Initial  string
