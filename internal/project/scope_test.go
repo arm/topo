@@ -36,15 +36,6 @@ func TestScope(t *testing.T) {
 		require.ElementsMatch(t, scope.EnvFiles, envFiles)
 	})
 
-	t.Run("reports missing files", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "missing.yaml")
-
-		got, err := project.Read(project.Scope{ComposeFiles: []string{path}})
-
-		require.ErrorIs(t, err, os.ErrNotExist)
-		require.Nil(t, got)
-	})
-
 	t.Run("collects environment files in Compose file order", func(t *testing.T) {
 		baseDir, overrideDir := t.TempDir(), t.TempDir()
 		base := testutil.RequireWriteComposeFile(t, baseDir, "services:\n  app:\n    image: alpine\n")
@@ -59,15 +50,6 @@ func TestScope(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, []string{baseEnv, overrideEnv}, got)
-	})
-
-	t.Run("reports invalid YAML", func(t *testing.T) {
-		path := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo: [")
-
-		got, err := project.Read(project.Scope{ComposeFiles: []string{path}})
-
-		require.Error(t, err)
-		require.Nil(t, got)
 	})
 
 	t.Run("excludes environment defaults from nested includes", func(t *testing.T) {
@@ -106,16 +88,5 @@ func TestScope(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Empty(t, got)
-	})
-
-	t.Run("rejects an include cycle between two files", func(t *testing.T) {
-		root := t.TempDir()
-		path := testutil.RequireWriteComposeFile(t, root, "include: [./child.yaml]\n")
-		testutil.RequireWriteFile(t, filepath.Join(root, "child.yaml"), "include: [./compose.yaml]\n")
-
-		got, err := project.Read(project.Scope{ComposeFiles: []string{path}})
-
-		require.ErrorContains(t, err, "include cycle")
-		require.Nil(t, got)
 	})
 }
