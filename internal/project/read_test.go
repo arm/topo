@@ -271,26 +271,6 @@ services:
 		require.Equal(t, composeProject.Name, projectName)
 	})
 
-	t.Run("explicit environment files exclude adjacent defaults even for unspecified values", func(t *testing.T) {
-		t.Setenv("TOPO_TEST_IMAGE", "")
-		require.NoError(t, os.Unsetenv("TOPO_TEST_IMAGE"))
-		directory := t.TempDir()
-		composeFile := testutil.RequireWriteComposeFile(t, directory, `services:
-  app:
-    image: ${TOPO_TEST_IMAGE:-alpine:latest}
-`)
-		testutil.RequireWriteFile(t, filepath.Join(directory, ".env"), "TOPO_TEST_IMAGE=alpine:3.20\n")
-		testutil.RequireWriteFile(t, filepath.Join(directory, ".env.topo"), "TOPO_TEST_IMAGE=alpine:3.21\n")
-		explicitEnvironment := filepath.Join(t.TempDir(), "custom.env")
-		testutil.RequireWriteFile(t, explicitEnvironment, "")
-
-		got, err := project.Read(project.Scope{ComposeFiles: []string{composeFile}, EnvFiles: []string{explicitEnvironment}})
-
-		require.NoError(t, err)
-		require.Contains(t, got.Services, "app")
-		assert.Equal(t, "alpine:latest", got.Services["app"].Image)
-	})
-
 	t.Run("merges Compose files and interpolates with the later file environment", func(t *testing.T) {
 		t.Setenv("TOPO_TEST_IMAGE", "")
 		require.NoError(t, os.Unsetenv("TOPO_TEST_IMAGE"))

@@ -35,6 +35,23 @@ func TestScope(t *testing.T) {
 		require.ElementsMatch(t, scope.EnvFiles, envFiles)
 	})
 
+	t.Run("explicit environment files take priority over adjacent defaults", func(t *testing.T) {
+		directory := t.TempDir()
+		composeFile := testutil.RequireWriteComposeFile(t, directory, "services: {}\n")
+		testutil.RequireWriteFile(t, filepath.Join(directory, ".env"), "GREETING=default\n")
+		testutil.RequireWriteFile(t, filepath.Join(directory, ".env.topo"), "GREETING=configured\n")
+		explicitDirectory := t.TempDir()
+		explicitFiles := []string{filepath.Join(explicitDirectory, "first.env"), filepath.Join(explicitDirectory, "second.env")}
+		for _, path := range explicitFiles {
+			testutil.RequireWriteFile(t, path, "")
+		}
+
+		got, err := project.BuildScope([]string{composeFile}, "", explicitFiles)
+
+		require.NoError(t, err)
+		require.Equal(t, explicitFiles, got.EnvFiles)
+	})
+
 	t.Run("collects environment files in Compose file order", func(t *testing.T) {
 		baseDir, overrideDir := t.TempDir(), t.TempDir()
 		base := testutil.RequireWriteComposeFile(t, baseDir, "services:\n  app:\n    image: alpine\n")
