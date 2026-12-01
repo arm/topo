@@ -1,24 +1,47 @@
 package project
 
 import (
+	"path/filepath"
+
 	"github.com/arm/topo/internal/env"
 )
 
 type Scope struct {
-	ComposeFile string
-	Env         []string
-	EnvFiles    []string
+	ComposeFiles []string
+	Env          []string
+	EnvFiles     []string
 }
 
-func BuildScope(composeFile string, target string, envFiles []string) (Scope, error) {
-	targetEnv, err := env.ResolveTargetEnv(target)
-	if err != nil {
-		return Scope{}, err
+func BuildScope(composeFiles []string, target string, explicitEnvFiles []string) (Scope, error) {
+	envFiles := explicitEnvFiles
+	if envFiles == nil {
+		var err error
+		envFiles, err = collectEnvFiles(composeFiles)
+		if err != nil {
+			return Scope{}, err
+		}
+	}
+	targetEnv := []string{}
+	if target != "" {
+		var err error
+		targetEnv, err = env.ResolveTargetEnv(target)
+		if err != nil {
+			return Scope{}, err
+		}
 	}
 
-	return Scope{
-		ComposeFile: composeFile,
-		Env:         targetEnv,
-		EnvFiles:    envFiles,
-	}, nil
+	scope := Scope{ComposeFiles: composeFiles, Env: targetEnv, EnvFiles: envFiles}
+	return scope, nil
+}
+
+func collectEnvFiles(composeFiles []string) ([]string, error) {
+	var environmentFiles []string
+	for _, composeFile := range composeFiles {
+		paths, err := env.ResolveFiles(filepath.Dir(composeFile), env.DefaultFilenames, true)
+		if err != nil {
+			return nil, err
+		}
+		environmentFiles = append(environmentFiles, paths...)
+	}
+	return environmentFiles, nil
 }

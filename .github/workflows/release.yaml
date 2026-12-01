@@ -226,13 +226,13 @@ jobs:
         run: ./docs/scripts/generate-docs-config.sh
 
       - name: AWS GitHub OIDC Login
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: arn:aws:iam::930800959236:role/Proj-GHA-topo-s3-upload
           aws-region: eu-west-1
 
       - name: Publish docs site
-        uses: ARM-software/docs-action/publish@v0.6.0
+        uses: ARM-software/docs-action/publish@v0.9.0
         with:
           docs-root: docs
           site-id: topo
