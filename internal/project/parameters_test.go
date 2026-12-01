@@ -133,10 +133,7 @@ x-topo:
 		includeSiblingEnv := filepath.Join(includeFolder, ".env")
 		testutil.RequireWriteFile(t, includeSiblingEnv, "TOPO_TEST_FILE_PARAMETER=value_from_sibling\n")
 
-		scope, err := project.BuildScope([]string{path}, "", nil)
-		require.NoError(t, err)
-
-		got, err := project.LoadParameters(scope)
+		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{

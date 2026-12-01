@@ -43,14 +43,12 @@ func PullableServices(scope Scope) ([]string, error) {
 }
 
 func Read(scope Scope) (*types.Project, error) {
-	composeFiles := scope.ComposeFiles
-	environmentFiles := scope.EnvFiles
 	ctx := context.Background()
 	options, err := cli.NewProjectOptions(
-		composeFiles,
+		scope.ComposeFiles,
 		cli.WithResolvedPaths(false),
 		cli.WithNormalization(false),
-		cli.WithEnvFiles(environmentFiles...),
+		cli.WithEnvFiles(scope.EnvFiles...),
 		cli.WithEnv(scope.Env),
 	)
 	if err != nil {
