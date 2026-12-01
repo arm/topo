@@ -18,6 +18,12 @@ import (
 
 const TestSshTarget = "test-target"
 
+func RequireUnsetenv(t testing.TB, key string) {
+	t.Helper()
+	t.Setenv(key, "") // Register cleanup to restore the original value.
+	require.NoError(t, os.Unsetenv(key))
+}
+
 func RequireDocker(t testing.TB) {
 	t.Helper()
 	if _, err := exec.LookPath("docker"); err != nil {

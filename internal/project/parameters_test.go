@@ -116,8 +116,7 @@ x-topo:
 	})
 
 	t.Run("excludes current values from .env beside an included Compose file", func(t *testing.T) {
-		t.Setenv("TOPO_TEST_FILE_PARAMETER", "")
-		require.NoError(t, os.Unsetenv("TOPO_TEST_FILE_PARAMETER"))
+		testutil.RequireUnsetenv(t, "TOPO_TEST_FILE_PARAMETER")
 		includeFolder := t.TempDir()
 		baseFolder := t.TempDir()
 		includeComposeFile := testutil.RequireWriteComposeFile(t, includeFolder, `services:
@@ -147,8 +146,7 @@ x-topo:
 	})
 
 	t.Run("adjacent .env.topo overrides .env", func(t *testing.T) {
-		t.Setenv("TOPO_TEST_GREETING", "")
-		require.NoError(t, os.Unsetenv("TOPO_TEST_GREETING"))
+		testutil.RequireUnsetenv(t, "TOPO_TEST_GREETING")
 		directory := t.TempDir()
 		contents := `services:
   app:
@@ -171,8 +169,7 @@ x-topo:
 	})
 
 	t.Run("later Compose file environment overrides earlier files", func(t *testing.T) {
-		t.Setenv("TOPO_TEST_GREETING", "")
-		require.NoError(t, os.Unsetenv("TOPO_TEST_GREETING"))
+		testutil.RequireUnsetenv(t, "TOPO_TEST_GREETING")
 		baseDirectory, overrideDirectory := t.TempDir(), t.TempDir()
 		contents := `services:
   app:
@@ -318,8 +315,7 @@ x-topo:
 	})
 
 	t.Run("later Compose files override duplicate parameter declarations", func(t *testing.T) {
-		t.Setenv("TOPO_TEST_PARAMETER", "")
-		require.NoError(t, os.Unsetenv("TOPO_TEST_PARAMETER"))
+		testutil.RequireUnsetenv(t, "TOPO_TEST_PARAMETER")
 		base := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    TOPO_TEST_PARAMETER: {description: Original}\n")
 		override := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    TOPO_TEST_PARAMETER: {description: Updated}\n")
 

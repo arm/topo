@@ -2,7 +2,6 @@ package project_test
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -272,8 +271,7 @@ services:
 	})
 
 	t.Run("merges Compose files and interpolates with the merged environment", func(t *testing.T) {
-		t.Setenv("TOPO_TEST_IMAGE", "")
-		require.NoError(t, os.Unsetenv("TOPO_TEST_IMAGE"))
+		testutil.RequireUnsetenv(t, "TOPO_TEST_IMAGE")
 		baseDirectory, overrideDirectory := t.TempDir(), t.TempDir()
 		base := testutil.RequireWriteComposeFile(t, baseDirectory, `services:
   app:
