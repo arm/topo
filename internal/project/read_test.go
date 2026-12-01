@@ -271,7 +271,7 @@ services:
 		require.Equal(t, composeProject.Name, projectName)
 	})
 
-	t.Run("merges Compose files and interpolates with the later file environment", func(t *testing.T) {
+	t.Run("merges Compose files and interpolates with the merged environment", func(t *testing.T) {
 		t.Setenv("TOPO_TEST_IMAGE", "")
 		require.NoError(t, os.Unsetenv("TOPO_TEST_IMAGE"))
 		baseDirectory, overrideDirectory := t.TempDir(), t.TempDir()
