@@ -95,8 +95,8 @@ func TestInteractiveResolver(t *testing.T) {
 		_, err := resolver.Resolve(parameters)
 
 		require.NoError(t, err)
-		assert.True(t, prompt.Validate(""))
-		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint("", false))
+		assert.NoError(t, prompt.Validate(""))
+		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint("", ""))
 	})
 
 	t.Run("rejects missing required input", func(t *testing.T) {
@@ -109,10 +109,14 @@ func TestInteractiveResolver(t *testing.T) {
 		_, err := resolver.Resolve(parameters)
 
 		require.NoError(t, err)
-		assert.False(t, prompt.Validate(""))
-		assert.Equal(t, "   Enter a value to continue · Ctrl+C to cancel", prompt.Hint("", false))
-		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint("value", false))
-		assert.Equal(t, "   ✗ REQUIRED is required, enter a value to continue · Ctrl+C to cancel", prompt.Hint("", true))
+		validationErr := prompt.Validate("")
+		require.EqualError(t, validationErr, "REQUIRED is required, enter a value to continue")
+		assert.Equal(t, "   Enter a value to continue · Ctrl+C to cancel", prompt.Hint("", ""))
+		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint("value", ""))
+		assert.Equal(t,
+			"   ✗ REQUIRED is required, enter a value to continue · Ctrl+C to cancel",
+			prompt.Hint("", validationErr.Error()),
+		)
 	})
 
 	t.Run("shows the detected value above editable input", func(t *testing.T) {
@@ -135,7 +139,7 @@ func TestInteractiveResolver(t *testing.T) {
 			"   i Detected on target: aarch64",
 		}, prompt.Content)
 		assert.Equal(t, "aarch64", prompt.Initial)
-		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint("aarch64", false))
+		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint("aarch64", ""))
 	})
 
 	t.Run("keeps an existing env value while showing the detected alternative", func(t *testing.T) {
@@ -150,7 +154,7 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Empty(t, got)
 		assert.Equal(t, "arm64", prompt.Initial)
 		assert.Contains(t, prompt.Content, "   i Detected on target: aarch64")
-		assert.Equal(t, new("aarch64"), prompt.RestoreValue)
+		assert.Equal(t, []term.PromptAction{term.ValuePromptAction(term.CtrlR, "aarch64")}, prompt.Actions)
 	})
 
 	t.Run("offers Ctrl+R only when the input differs from the detected value", func(t *testing.T) {
@@ -162,8 +166,8 @@ func TestInteractiveResolver(t *testing.T) {
 		_, err := resolver.Resolve(parameters)
 		require.NoError(t, err)
 
-		hintForExistingValue := prompt.Hint("arm64", false)
-		hintForDetectedValue := prompt.Hint("aarch64", false)
+		hintForExistingValue := prompt.Hint("arm64", "")
+		hintForDetectedValue := prompt.Hint("aarch64", "")
 
 		assert.Equal(t, "   Press Enter to continue · Ctrl+R to use detected value · Ctrl+C to cancel", hintForExistingValue)
 		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", hintForDetectedValue)
@@ -190,7 +194,7 @@ func TestInteractiveResolver(t *testing.T) {
 		got, err := resolver.Resolve(parameters)
 
 		require.NoError(t, err)
-		assert.True(t, prompt.Validate(""))
+		assert.NoError(t, prompt.Validate(""))
 		assert.Equal(t, parameter.Changes{"DEVICE_LABEL": new("")}, got)
 	})
 }
