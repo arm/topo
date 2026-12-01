@@ -16,9 +16,9 @@ import (
 type Prompt struct {
 	Prefix   string
 	Initial  string
-	Validate func(input string) bool
+	Validate func(input string) error // A non-nil error blocks submission and is shown in the hint.
 	Content  []string
-	Hint     func(input string, showValidationError bool) string
+	Hint     func(input, errorMsg string) string
 	Actions  []PromptAction
 }
 
@@ -72,12 +72,12 @@ func ReadPrompt(
 		err = errors.Join(err, output.Close(), editor.Close())
 	}()
 
-	var showValidationError bool
+	var errorMsg string
 	var writeErr error
 	currentInput := prompt.Initial
 
-	if prompt.Hint != nil {
-		editor.Config.SetPainter(promptPainter{prompt, editor.Config.FuncGetWidth, &showValidationError})
+	if prompt.Hint != nil || prompt.Validate != nil {
+		editor.Config.SetPainter(promptPainter{prompt, editor.Config.FuncGetWidth, &errorMsg})
 	}
 	editor.Config.SetListener(func(line []rune, _ int, key rune) ([]rune, int, bool) {
 		if key != 0 {
@@ -86,7 +86,7 @@ func ReadPrompt(
 		return nil, 0, false
 	})
 	editor.Config.FuncFilterInputRune = func(key rune) (rune, bool) {
-		showValidationError = false
+		errorMsg = ""
 		for _, action := range prompt.Actions {
 			if action.key == key {
 				currentInput = action.value
@@ -95,9 +95,12 @@ func ReadPrompt(
 			}
 		}
 		if (key == readline.CharEnter || key == readline.CharCtrlJ) && prompt.Validate != nil {
-			showValidationError = !prompt.Validate(currentInput)
+			if err := prompt.Validate(currentInput); err != nil {
+				errorMsg = err.Error()
+				return key, false
+			}
 		}
-		return key, !showValidationError
+		return key, true
 	}
 
 	for row := range prompt.Content {
@@ -163,9 +166,9 @@ func (w *promptOutput) Close() error {
 }
 
 type promptPainter struct {
-	prompt              Prompt
-	width               func() int
-	showValidationError *bool
+	prompt   Prompt
+	width    func() int
+	errorMsg *string
 }
 
 func (p promptPainter) Paint(line []rune, _ int) []rune {
@@ -173,7 +176,12 @@ func (p promptPainter) Paint(line []rune, _ int) []rune {
 	if width < 1 || strings.HasSuffix(string(line), lineFeed) {
 		return line
 	}
-	hint := p.prompt.Hint(string(line), *p.showValidationError)
+	hint := *p.errorMsg
+	if p.prompt.Hint != nil {
+		hint = p.prompt.Hint(string(line), hint)
+	} else if hint == "" {
+		return line
+	}
 
 	runes := readline.Runes{}
 	cells := runes.WidthAll(runes.ColorFilter([]rune(p.prompt.Prefix))) + runes.WidthAll(line)

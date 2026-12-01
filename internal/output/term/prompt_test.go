@@ -19,6 +19,13 @@ import (
 )
 
 func TestReadPrompt(t *testing.T) {
+	requireValue := func(input string) error {
+		if input == "" {
+			return errors.New("value is required")
+		}
+		return nil
+	}
+
 	t.Run("edits a prefilled value", func(t *testing.T) {
 		terminal := newTestPTY(t, "!\r")
 		prompt := term.Prompt{Initial: "hello"}
@@ -31,7 +38,7 @@ func TestReadPrompt(t *testing.T) {
 
 	t.Run("accepts a prefilled required value without editing", func(t *testing.T) {
 		terminal := newTestPTY(t, "\r\x03")
-		prompt := term.Prompt{Initial: "hello", Validate: func(input string) bool { return input != "" }}
+		prompt := term.Prompt{Initial: "hello", Validate: requireValue}
 
 		got, err := term.ReadPrompt(terminal, terminal, prompt)
 
@@ -42,9 +49,9 @@ func TestReadPrompt(t *testing.T) {
 	t.Run("rejects invalid input before accepting a valid value", func(t *testing.T) {
 		terminal := newTestPTY(t, "\rhello\r")
 		var validated []string
-		prompt := term.Prompt{Content: []string{"Value:"}, Validate: func(input string) bool {
+		prompt := term.Prompt{Content: []string{"Value:"}, Validate: func(input string) error {
 			validated = append(validated, input)
-			return input != ""
+			return requireValue(input)
 		}}
 
 		got, err := term.ReadPrompt(terminal, terminal, prompt)
@@ -56,12 +63,12 @@ func TestReadPrompt(t *testing.T) {
 
 	t.Run("shows errors only after invalid Enter and clears them on cursor movement", func(t *testing.T) {
 		terminal := newTestPTY(t, "\r\x1b[Dhello\r")
-		var errorsShown []bool
+		var errorsShown []string
 		prompt := term.Prompt{
-			Validate: func(input string) bool { return input != "" },
-			Hint: func(input string, invalid bool) string {
+			Validate: requireValue,
+			Hint: func(input, errorMsg string) string {
 				if input == "" {
-					errorsShown = append(errorsShown, invalid)
+					errorsShown = append(errorsShown, errorMsg)
 				}
 				return "   Hint"
 			},
@@ -71,7 +78,7 @@ func TestReadPrompt(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "hello", got)
-		assert.Equal(t, []bool{false, true, false}, slices.Compact(errorsShown))
+		assert.Equal(t, []string{"", "value is required", ""}, slices.Compact(errorsShown))
 	})
 
 	t.Run("Ctrl+R replaces the input without submitting", func(t *testing.T) {
