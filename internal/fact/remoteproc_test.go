@@ -53,7 +53,7 @@ func TestRemoteprocProvider(t *testing.T) {
 	})
 
 	t.Run("rejects duplicate device keys", func(t *testing.T) {
-		r := &runner.Fake{Commands: map[string]runner.FakeResult{
+		r := &runner.Fake{Scripts: map[string]runner.FakeResult{
 			probe: {
 				Output: "/sys/class/remoteproc/remoteproc2/name:Cortex M4\n/sys/class/remoteproc/remoteproc2/name:Cortex M55\n",
 			},
