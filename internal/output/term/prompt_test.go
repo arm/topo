@@ -85,18 +85,18 @@ func TestReadPrompt(t *testing.T) {
 	})
 
 	t.Run("foreground actions", func(t *testing.T) {
-		t.Run("replaces the input without submitting", func(t *testing.T) {
+		t.Run("Ctrl+R restores the default value without submitting", func(t *testing.T) {
 			initial := "sour"
-			restoreValue := "sweet"
-			inputAfterAction := "yellow"
+			defaultValue := "sweet"
+			inputAfterCtrlR := "yellow"
 			enter := "\r"
-			terminal := newTestPTY(t, initial+string(term.CtrlR)+inputAfterAction+enter)
-			prompt := term.Prompt{Actions: []term.PromptAction{term.NewForegroundAction(term.CtrlR, restoreValue)}}
+			terminal := newTestPTY(t, initial+string(term.CtrlR)+inputAfterCtrlR+enter)
+			prompt := term.Prompt{Actions: []term.PromptAction{term.NewForegroundAction(term.CtrlR, defaultValue)}}
 
 			got, err := term.ReadPrompt(terminal, terminal, prompt)
 
 			require.NoError(t, err)
-			assert.Equal(t, restoreValue+inputAfterAction, got)
+			assert.Equal(t, defaultValue+inputAfterCtrlR, got)
 		})
 	})
 
