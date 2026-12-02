@@ -1,0 +1,63 @@
+package urlsource
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+)
+
+// Pick starts a callback server, launches the browser, and returns the selected value.
+// The picker receives the callback URL in callback and submits its selection with
+// GET <callback>?value=<URL-encoded selection>.
+func Pick(ctx context.Context, address string) (string, error) {
+	return pick(ctx, address, startLoopbackServer, openBrowser)
+}
+
+type callbackServer interface {
+	CallbackURL() string
+	WaitForValue(context.Context) (string, error)
+	Close() error
+}
+
+type serverStarter func(context.Context) (callbackServer, error)
+type browserLauncher func(context.Context, string) error
+
+func pick(
+	ctx context.Context,
+	destination string,
+	startServer serverStarter,
+	launchBrowser browserLauncher,
+) (string, error) {
+	server, err := startServer(ctx)
+	if err != nil {
+		return "", fmt.Errorf("start server: %w", err)
+	}
+	defer server.Close()
+
+	urlToOpen, err := url.Parse(destination)
+	if err != nil {
+		return "", err
+	}
+
+	q, err := url.ParseQuery(urlToOpen.RawQuery)
+	if err != nil {
+		return "", err
+	}
+	q.Set("callback", server.CallbackURL())
+	urlToOpen.RawQuery = q.Encode()
+
+	ctx, cancel := context.WithCancelCause(ctx)
+
+	go func() {
+		err := launchBrowser(ctx, urlToOpen.String())
+		if err != nil {
+			cancel(err)
+		}
+	}()
+
+	value, err := server.WaitForValue(ctx)
+	if ctx.Err() != nil {
+		return "", context.Cause(ctx)
+	}
+	return value, err
+}

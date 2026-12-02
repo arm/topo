@@ -1,0 +1,125 @@
+package urlsource
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestPick(t *testing.T) {
+	t.Run("returns the value selected in the browser", func(t *testing.T) {
+		wantSelectedValue := "homer"
+		launchBrowser := func(ctx context.Context, urlToOpen string) error {
+			u, err := url.Parse(urlToOpen)
+			if err != nil {
+				return err
+			}
+			callbackURL := u.Query().Get("callback") + "?value=" + wantSelectedValue
+			return httpGET(ctx, callbackURL)
+		}
+
+		got, err := pick(t.Context(), "https://foo-bar", startFakeServer, launchBrowser)
+
+		require.NoError(t, err)
+		assert.Equal(t, wantSelectedValue, got)
+	})
+
+	t.Run("preserves query parameters", func(t *testing.T) {
+		destination := "https://lolcathost:1337?cats=no&dogs=yes"
+		launchBrowser := func(ctx context.Context, urlToOpen string) error {
+			u, err := url.Parse(urlToOpen)
+			if err != nil {
+				return err
+			}
+			q := u.Query()
+			assert.Equal(t, "no", q.Get("cats"))
+			assert.Equal(t, "yes", q.Get("dogs"))
+			return errors.New("I don't care about your callbacks")
+		}
+
+		_, _ = pick(t.Context(), destination, startFakeServer, launchBrowser)
+	})
+
+	t.Run("reports browser launch failures", func(t *testing.T) {
+		wantErr := errors.New("I don't care about your callbacks")
+		errLaunchBrowser := func(ctx context.Context, urlToOpen string) error {
+			return wantErr
+		}
+
+		_, err := pick(t.Context(), "https://example.com", startFakeServer, errLaunchBrowser)
+
+		assert.ErrorIs(t, err, wantErr)
+	})
+
+	t.Run("rejects a malformed query instead of dropping the invalid filter", func(t *testing.T) {
+		address := "https://picker.example/models?format=gguf&filter=%ZZ"
+		noopLaunchBrowser := func(ctx context.Context, urlToOpen string) error {
+			return nil
+		}
+
+		_, err := pick(t.Context(), address, startFakeServer, noopLaunchBrowser)
+
+		assert.ErrorContains(t, err, "%ZZ")
+	})
+
+	t.Run("reports callback server failures", func(t *testing.T) {
+		wantErr := errors.New("callback server stopped")
+		startServer := func(context.Context) (callbackServer, error) {
+			return failingCallbackServer{err: wantErr}, nil
+		}
+		launchBrowser := func(context.Context, string) error { return nil }
+
+		_, err := pick(t.Context(), "https://example.com", startServer, launchBrowser)
+
+		assert.ErrorIs(t, err, wantErr)
+	})
+}
+
+type fakeServer struct {
+	server *httptest.Server
+	values chan string
+}
+
+func startFakeServer(ctx context.Context) (callbackServer, error) {
+	values := make(chan string, 1)
+	f := &fakeServer{values: values}
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		values <- r.URL.Query().Get("value")
+	}
+	f.server = httptest.NewServer(http.HandlerFunc(handler))
+	return f, nil
+}
+
+func (f *fakeServer) CallbackURL() string { return f.server.URL }
+
+func (f *fakeServer) Close() error {
+	if f.server != nil {
+		f.server.Close()
+	}
+	return nil
+}
+
+func (f *fakeServer) WaitForValue(ctx context.Context) (string, error) {
+	select {
+	case value := <-f.values:
+		return value, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+type failingCallbackServer struct {
+	err error
+}
+
+func (s failingCallbackServer) CallbackURL() string { return "http://127.0.0.1/callback" }
+func (s failingCallbackServer) Close() error        { return nil }
+func (s failingCallbackServer) WaitForValue(context.Context) (string, error) {
+	return "", s.err
+}
