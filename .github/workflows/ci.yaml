@@ -219,3 +219,35 @@ jobs:
           SETUP_TEST_SSH: '1'
         run: |
           go test ./... -v -covermode=atomic -coverprofile=coverage.out
+
+      - name: Convert Go coverage to Cobertura XML
+        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
+        run: go run github.com/boumenot/gocover-cobertura@4afa1205ab3b54ae098dd4724c1657aad10f7484 -by-files < coverage.out > coverage.xml # v1.5.0
+
+      - name: Save coverage report
+        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-coverage
+          path: coverage.xml
+          if-no-files-found: error
+
+  upload-coverage:
+    if: github.event_name == 'push'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      code-quality: write
+    steps:
+      - name: Download coverage report
+        uses: actions/download-artifact@v8
+        with:
+          name: go-coverage
+
+      - name: Upload coverage to GitHub Code Quality
+        uses: actions/upload-code-coverage@v1
+        with:
+          file: coverage.xml
+          language: Go
+          label: code-coverage/go
