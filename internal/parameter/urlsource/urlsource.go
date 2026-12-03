@@ -2,6 +2,7 @@ package urlsource
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 )
@@ -19,15 +20,17 @@ type callbackServer interface {
 	Close() error
 }
 
-type serverStarter func(context.Context) (callbackServer, error)
-type browserLauncher func(context.Context, string) error
+type (
+	serverStarter   func(context.Context) (callbackServer, error)
+	browserLauncher func(context.Context, string) error
+)
 
 func pick(
 	ctx context.Context,
 	destination string,
 	startServer serverStarter,
 	launchBrowser browserLauncher,
-) (string, error) {
+) (value string, err error) {
 	urlToOpen, err := url.Parse(destination)
 	if err != nil {
 		return "", err
@@ -44,7 +47,11 @@ func pick(
 	if err != nil {
 		return "", fmt.Errorf("start server: %w", err)
 	}
-	defer server.Close()
+	defer func() {
+		if closeErr := server.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close callback server: %w", closeErr))
+		}
+	}()
 
 	q.Set("callback", server.CallbackURL())
 	urlToOpen.RawQuery = q.Encode()
@@ -58,7 +65,7 @@ func pick(
 		}
 	}()
 
-	value, err := server.WaitForValue(ctx)
+	value, err = server.WaitForValue(ctx)
 	if ctx.Err() != nil {
 		return "", context.Cause(ctx)
 	}

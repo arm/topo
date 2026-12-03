@@ -84,16 +84,18 @@ func TestPick(t *testing.T) {
 		assert.ErrorContains(t, err, "%ZZ")
 	})
 
-	t.Run("reports callback server failures", func(t *testing.T) {
-		wantErr := errors.New("callback server stopped")
+	t.Run("preserves both callback server wait and close errors", func(t *testing.T) {
+		waitErr := errors.New("callback server stopped")
+		closeErr := errors.New("callback server failed to close")
 		startServer := func(context.Context) (callbackServer, error) {
-			return failingCallbackServer{err: wantErr}, nil
+			return failingCallbackServer{waitErr: waitErr, closeErr: closeErr}, nil
 		}
 		launchBrowser := func(context.Context, string) error { return nil }
 
 		_, err := pick(t.Context(), "https://example.com", startServer, launchBrowser)
 
-		assert.ErrorIs(t, err, wantErr)
+		assert.ErrorIs(t, err, waitErr)
+		assert.ErrorIs(t, err, closeErr)
 	})
 }
 
@@ -131,11 +133,12 @@ func (f *fakeServer) WaitForValue(ctx context.Context) (string, error) {
 }
 
 type failingCallbackServer struct {
-	err error
+	waitErr  error
+	closeErr error
 }
 
 func (s failingCallbackServer) CallbackURL() string { return "http://127.0.0.1/callback" }
-func (s failingCallbackServer) Close() error        { return nil }
+func (s failingCallbackServer) Close() error        { return s.closeErr }
 func (s failingCallbackServer) WaitForValue(context.Context) (string, error) {
-	return "", s.err
+	return "", s.waitErr
 }
