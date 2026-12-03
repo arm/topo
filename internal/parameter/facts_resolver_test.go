@@ -31,8 +31,8 @@ func TestFactsResolver(t *testing.T) {
 		}}
 		resolver := parameter.NewFactsResolver(context.Background(), "localhost", map[string]fact.Provider{"example.target.inventory": provider})
 		parameters := []parameter.Parameter{
-			{Name: "FIRST", Source: new("example.target.inventory.slot0.label")},
-			{Name: "SECOND", Source: new("example.target.inventory.slot1.label")},
+			{Name: "FIRST", Source: parameter.FactSource("example.target.inventory.slot0.label")},
+			{Name: "SECOND", Source: parameter.FactSource("example.target.inventory.slot1.label")},
 		}
 
 		got, err := resolver.Resolve(parameters)
@@ -50,7 +50,7 @@ func TestFactsResolver(t *testing.T) {
 		})
 
 		got, err := resolver.Resolve([]parameter.Parameter{
-			{Name: "NAME", Source: new("example.target.inventory.slot0.label")},
+			{Name: "NAME", Source: parameter.FactSource("example.target.inventory.slot0.label")},
 		})
 
 		require.ErrorContains(t, err, "multiple fact providers match source")
@@ -65,8 +65,8 @@ func TestFactsResolver(t *testing.T) {
 		factsResolver := parameter.NewFactsResolver(context.Background(), "localhost", map[string]fact.Provider{"example.target.inventory": provider})
 		resolver := parameter.NewStrictResolverChain(cliResolver, factsResolver)
 		parameters := []parameter.Parameter{
-			{Name: "OVERRIDE", Source: new("example.target.inventory.capacity")},
-			{Name: "REMOVE", Source: new("example.target.inventory.capacity")},
+			{Name: "OVERRIDE", Source: parameter.FactSource("example.target.inventory.capacity")},
+			{Name: "REMOVE", Source: parameter.FactSource("example.target.inventory.capacity")},
 		}
 
 		got, err := resolver.Resolve(parameters)
@@ -80,7 +80,7 @@ func TestFactsResolver(t *testing.T) {
 		provider := &fakeFactsProvider{err: assert.AnError}
 		resolver := parameter.NewFactsResolver(context.Background(), "", map[string]fact.Provider{"example.target.inventory": provider})
 		parameters := []parameter.Parameter{
-			{Name: "VALUE", Source: new("example.target.inventory.capacity")},
+			{Name: "VALUE", Source: parameter.FactSource("example.target.inventory.capacity")},
 		}
 
 		got, err := resolver.Resolve(parameters)
@@ -101,10 +101,23 @@ func TestFactsResolver(t *testing.T) {
 		assert.Zero(t, provider.calls)
 	})
 
+	t.Run("ignores other sources", func(t *testing.T) {
+		resolver := parameter.NewFactsResolver(t.Context(), "localhost", nil)
+		parameters := []parameter.Parameter{{
+			Name:   "MODEL",
+			Source: parameter.URLSource("https://picker.example/models"),
+		}}
+
+		got, err := resolver.Resolve(parameters)
+
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
 	t.Run("reports source and provider errors", func(t *testing.T) {
 		for _, tc := range []struct {
 			name     string
-			source   string
+			source   parameter.FactSource
 			provider fakeFactsProvider
 			want     string
 		}{
@@ -120,7 +133,7 @@ func TestFactsResolver(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				resolver := parameter.NewFactsResolver(context.Background(), "localhost", map[string]fact.Provider{"example.target.inventory": &tc.provider})
 
-				got, err := resolver.Resolve([]parameter.Parameter{{Name: "VALUE", Source: &tc.source}})
+				got, err := resolver.Resolve([]parameter.Parameter{{Name: "VALUE", Source: tc.source}})
 
 				require.ErrorContains(t, err, tc.want)
 				assert.ErrorContains(t, err, "VALUE")

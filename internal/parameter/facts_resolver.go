@@ -72,10 +72,11 @@ type factBinding struct {
 func (r *FactsResolver) parseBindings(parameters []Parameter) ([]factBinding, error) {
 	var bindings []factBinding
 	for _, param := range parameters {
-		if param.Source == nil {
+		source, ok := param.Source.(FactSource)
+		if !ok {
 			continue
 		}
-		binding, err := r.parseBinding(param.Name, *param.Source)
+		binding, err := r.parseBinding(param.Name, string(source))
 		if err != nil {
 			return nil, err
 		}

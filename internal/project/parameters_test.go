@@ -29,9 +29,61 @@ func TestLoadParameters(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
-			{Name: "MEMORY_KIB", Description: "Total target memory in KiB", Example: "1048576", Source: new("builtin.target.memory.total")},
+			{
+				Name:        "MEMORY_KIB",
+				Description: "Total target memory in KiB",
+				Example:     "1048576",
+				Source:      parameter.FactSource("builtin.target.memory.total"),
+			},
 			{Name: "EMPTY"},
 			{Name: "UNSET"},
+		}, got)
+	})
+
+	t.Run("loads a URL as a parameter source", func(t *testing.T) {
+		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    MODEL:
+      source: "url:https://picker.example/models?format=gguf"
+`)
+
+		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+
+		require.NoError(t, err)
+		assert.Equal(t, []parameter.Parameter{{
+			Name:   "MODEL",
+			Source: parameter.URLSource("https://picker.example/models?format=gguf"),
+		}}, got)
+	})
+
+	t.Run("loads a picker address without validating it", func(t *testing.T) {
+		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    MODEL:
+      source: "url:file:///models"
+`)
+
+		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+
+		require.NoError(t, err)
+		assert.Equal(t, []parameter.Parameter{{Name: "MODEL", Source: parameter.URLSource("file:///models")}}, got)
+	})
+
+	t.Run("distinguishes an empty source from an omitted or null source", func(t *testing.T) {
+		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    EMPTY: {source: ""}
+    OMITTED: {}
+    NULL_SOURCE: {source: null}
+`)
+
+		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []parameter.Parameter{
+			{Name: "EMPTY", Source: parameter.FactSource("")},
+			{Name: "OMITTED"},
+			{Name: "NULL_SOURCE"},
 		}, got)
 	})
 
