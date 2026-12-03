@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,6 +29,30 @@ func TestPick(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, wantSelectedValue, got)
+	})
+
+	t.Run("completes the browser response", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		browserResult := make(chan error, 1)
+		launchBrowser := func(ctx context.Context, urlToOpen string) (err error) {
+			defer func() { browserResult <- err }()
+			u, err := url.Parse(urlToOpen)
+			if err != nil {
+				return err
+			}
+			return httpGET(ctx, u.Query().Get("callback")+"?value=homer")
+		}
+
+		_, err := pick(ctx, "https://example.com", startLoopbackServer, launchBrowser)
+
+		require.NoError(t, err)
+		select {
+		case err := <-browserResult:
+			assert.NoError(t, err)
+		case <-ctx.Done():
+			t.Fatal("browser callback did not complete")
+		}
 	})
 
 	t.Run("preserves query parameters", func(t *testing.T) {

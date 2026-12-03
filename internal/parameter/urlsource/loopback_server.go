@@ -3,11 +3,13 @@ package urlsource
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/url"
 	"sync/atomic"
+	"time"
 )
 
 type loopbackServer struct {
@@ -55,7 +57,15 @@ func (s *loopbackServer) WaitForValue(ctx context.Context) (string, error) {
 }
 
 func (s *loopbackServer) Close() error {
-	return s.server.Close()
+	// The selection can reach the terminal before net/http flushes the browser response.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	err := s.server.Shutdown(ctx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return s.server.Close()
+	}
+	return err
 }
 
 func callbackHandler(path string, values chan<- string) http.HandlerFunc {
