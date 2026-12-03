@@ -3,13 +3,13 @@
 package term_test
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"io"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -104,34 +104,20 @@ func TestReadPrompt(t *testing.T) {
 		const actionShortcut = '\x14' // Ctrl+T
 
 		t.Run("background action fills the prompt without submitting", func(t *testing.T) {
-			var readerDone chan error
-			// Register before opening so cleanup closes the PTY before waiting for its reader.
-			t.Cleanup(func() {
-				if readerDone != nil {
-					assert.NoError(t, <-readerDone)
-				}
-			})
-			master, terminal := openTestPTY(t)
-			readerDone = make(chan error, 1)
-			choose := func(context.Context) (string, error) { return "I am your father", nil }
+			const actionValue = "I am your father"
+			terminal, sendKeys := newTestPTYWithInput(t, string(actionShortcut))
+			var submitEdit sync.Once
+			choose := func(context.Context) (string, error) { return actionValue, nil }
 			prompt := term.Prompt{
 				Initial: "original",
 				Actions: []term.PromptAction{term.NewBackgroundAction(actionShortcut, choose)},
+				Hint: func(input, _ string) string {
+					if input == actionValue {
+						submitEdit.Do(func() { assert.NoError(t, sendKeys(" Luke!\r")) })
+					}
+					return ""
+				},
 			}
-			go func() {
-				output := bufio.NewReader(master)
-				if err := waitForPTYOutput(output, "I am your father"); err != nil {
-					readerDone <- err
-					return
-				}
-				if _, err := io.WriteString(master, " Luke!\r"); err != nil {
-					readerDone <- err
-					return
-				}
-				readerDone <- drainPTYOutput(output)
-			}()
-			_, err := io.WriteString(master, string(actionShortcut))
-			require.NoError(t, err)
 
 			got, err := term.ReadPrompt(terminal, terminal, prompt)
 
@@ -219,24 +205,6 @@ func TestReadPrompt(t *testing.T) {
 	})
 }
 
-func waitForPTYOutput(output *bufio.Reader, want string) error {
-	if want == "" {
-		return nil
-	}
-	window := make([]byte, len(want))
-	for {
-		next, err := output.ReadByte()
-		if err != nil {
-			return err
-		}
-		copy(window, window[1:])
-		window[len(window)-1] = next
-		if string(window) == want {
-			return nil
-		}
-	}
-}
-
 func drainPTYOutput(output io.Reader) error {
 	_, err := io.Copy(io.Discard, output)
 	if errors.Is(err, syscall.EIO) || errors.Is(err, os.ErrClosed) {
@@ -247,42 +215,49 @@ func drainPTYOutput(output io.Reader) error {
 
 func newTestPTY(t *testing.T, keys string) *os.File {
 	t.Helper()
-	var readerDone chan error
-	t.Cleanup(func() {
-		if readerDone != nil {
-			assert.NoError(t, <-readerDone)
-		}
-	})
-	master, terminal := openTestPTY(t)
-	readerDone = make(chan error, 1)
-	go func() { readerDone <- drainPTYOutput(master) }()
-	_, err := io.WriteString(master, keys)
-	require.NoError(t, err)
+	terminal, _ := newTestPTYWithInput(t, keys)
 	return terminal
 }
 
-func openTestPTY(t *testing.T) (*os.File, *os.File) {
+func newTestPTYWithInput(t *testing.T, keys string) (*os.File, func(string) error) {
 	t.Helper()
-	testPty, testTty, err := pty.Open()
+	master, terminal, err := pty.Open()
 	require.NoError(t, err)
-	closeFiles := func() {
-		for _, file := range []*os.File{testTty, testPty} {
+	var readerDone chan error
+	t.Cleanup(func() {
+		for _, file := range []*os.File{terminal, master} {
 			if err := file.Close(); !errors.Is(err, os.ErrClosed) {
 				assert.NoError(t, err)
 			}
 		}
+		if readerDone != nil {
+			assert.NoError(t, <-readerDone)
+		}
+	})
+
+	// Queue keys without canonical buffering or Ctrl+C generating a signal.
+	_, err = readline.MakeRaw(int(terminal.Fd()))
+	require.NoError(t, err)
+	require.NoError(t, pty.Setsize(terminal, &pty.Winsize{Rows: 24, Cols: 80}))
+	readerDone = make(chan error, 1)
+	go func() { readerDone <- drainPTYOutput(master) }()
+	sendKeys := func(keys string) error {
+		_, err := io.WriteString(master, keys)
+		return err
 	}
-	timeout := time.AfterFunc(5*time.Second, func() {
+	require.NoError(t, sendKeys(keys))
+
+	watchdogDone := make(chan struct{})
+	watchdog := time.AfterFunc(5*time.Second, func() {
+		defer close(watchdogDone)
 		t.Error("timed out waiting for prompt")
-		closeFiles()
+		// A terminal close alone may not interrupt a pending read on macOS.
+		assert.NoError(t, sendKeys("\x03"))
 	})
 	t.Cleanup(func() {
-		timeout.Stop()
-		closeFiles()
+		if !watchdog.Stop() {
+			<-watchdogDone
+		}
 	})
-	// Queue keys without canonical buffering or Ctrl+C generating a signal.
-	_, err = readline.MakeRaw(int(testTty.Fd()))
-	require.NoError(t, err)
-	require.NoError(t, pty.Setsize(testTty, &pty.Winsize{Rows: 24, Cols: 80}))
-	return testPty, testTty
+	return terminal, sendKeys
 }
