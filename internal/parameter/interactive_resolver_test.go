@@ -154,7 +154,7 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Empty(t, got)
 		assert.Equal(t, "arm64", prompt.Initial)
 		assert.Contains(t, prompt.Content, "   i Detected on target: aarch64")
-		assert.Equal(t, []term.PromptAction{term.ValuePromptAction(term.CtrlR, "aarch64")}, prompt.Actions)
+		assert.Equal(t, []term.PromptAction{term.NewForegroundAction(term.CtrlR, "aarch64")}, prompt.Actions)
 	})
 
 	t.Run("offers Ctrl+R only when the input differs from the detected value", func(t *testing.T) {
