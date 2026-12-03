@@ -3,7 +3,6 @@ package fact
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
@@ -29,10 +28,11 @@ func (CPUProvider) Facts(ctx context.Context, r runner.CommandRunner) (Report, e
 			Label:       "Core count",
 			Description: "Number of cores of this model",
 		}
-		report[prefix+"features"] = Fact{
-			Value:       Value{Type: "string", Text: strings.Join(model.Features, " ")},
-			Label:       "CPU features",
-			Description: "Space-separated feature flags reported for this CPU model",
+		for _, feature := range model.Features {
+			report[prefix+"features."+feature] = Fact{
+				Value: Value{Type: "boolean", Boolean: true},
+				Label: feature,
+			}
 		}
 	}
 	return report, nil

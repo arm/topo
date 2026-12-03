@@ -10,7 +10,7 @@ import (
 )
 
 func TestCPUProvider(t *testing.T) {
-	t.Run("reports each model name, core count and feature list", func(t *testing.T) {
+	t.Run("reports each model name, core count and individual features", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{"lscpu --json": {Output: `{"lscpu":[
    {"field":"Model name:","data":"A"},{"field":"Core(s) per cluster:","data":"2"},{"field":"Cluster(s):","data":"1"},{"field":"Flags:","data":"asimd sve sve2 aes"},
    {"field":"Model name:","data":"B"},{"field":"Cluster(s):","data":"1"},{"field":"Flags:","data":"asimd"}
@@ -20,6 +20,7 @@ func TestCPUProvider(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NoError(t, report.Validate())
+		present := fact.Value{Type: "boolean", Boolean: true}
 		want := fact.Report{
 			"cpu0.name": {
 				Value:       fact.Value{Type: "string", Text: "A"},
@@ -31,11 +32,10 @@ func TestCPUProvider(t *testing.T) {
 				Label:       "Core count",
 				Description: "Number of cores of this model",
 			},
-			"cpu0.features": {
-				Value:       fact.Value{Type: "string", Text: "asimd sve sve2 aes"},
-				Label:       "CPU features",
-				Description: "Space-separated feature flags reported for this CPU model",
-			},
+			"cpu0.features.asimd": {Value: present, Label: "asimd"},
+			"cpu0.features.sve":   {Value: present, Label: "sve"},
+			"cpu0.features.sve2":  {Value: present, Label: "sve2"},
+			"cpu0.features.aes":   {Value: present, Label: "aes"},
 			"cpu1.name": {
 				Value:       fact.Value{Type: "string", Text: "B"},
 				Label:       "CPU model name",
@@ -46,11 +46,7 @@ func TestCPUProvider(t *testing.T) {
 				Label:       "Core count",
 				Description: "Number of cores of this model",
 			},
-			"cpu1.features": {
-				Value:       fact.Value{Type: "string", Text: "asimd"},
-				Label:       "CPU features",
-				Description: "Space-separated feature flags reported for this CPU model",
-			},
+			"cpu1.features.asimd": {Value: present, Label: "asimd"},
 		}
 		assert.Equal(t, want, report)
 	})
