@@ -1,10 +1,11 @@
-package probe_test
+package lscpu_test
 
 import (
 	"context"
+	"os/exec"
 	"testing"
 
-	"github.com/arm/topo/internal/probe"
+	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,10 +15,9 @@ func lscpuJSON(fields string) string {
 	return `{"lscpu": [` + fields + `]}`
 }
 
-func TestHostProcessors(t *testing.T) {
+func TestRead(t *testing.T) {
 	t.Run("parses lscpu with clusters", func(t *testing.T) {
 		r := &runner.Fake{
-			Binaries: []string{"lscpu"},
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: lscpuJSON(`
 					{"field": "Vendor ID:", "data": "ARM"},
@@ -30,10 +30,10 @@ func TestHostProcessors(t *testing.T) {
 			},
 		}
 
-		got, err := probe.HostProcessors(context.Background(), r)
+		got, err := lscpu.Read(context.Background(), r)
 
 		require.NoError(t, err)
-		want := []probe.HostProcessor{
+		want := []lscpu.CPU{
 			{
 				Model:    "Cortex-A55",
 				Cores:    2,
@@ -45,7 +45,6 @@ func TestHostProcessors(t *testing.T) {
 
 	t.Run("parses lscpu with sockets", func(t *testing.T) {
 		r := &runner.Fake{
-			Binaries: []string{"lscpu"},
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: lscpuJSON(`
 					{"field": "Vendor ID:", "data": "ARM"},
@@ -57,11 +56,11 @@ func TestHostProcessors(t *testing.T) {
 			},
 		}
 
-		got, err := probe.HostProcessors(context.Background(), r)
+		got, err := lscpu.Read(context.Background(), r)
 
 		require.NoError(t, err)
 		require.Len(t, got, 1)
-		want := probe.HostProcessor{
+		want := lscpu.CPU{
 			Model:    "Cortex-A72",
 			Cores:    8,
 			Features: []string{"fp", "asimd", "evtstrm"},
@@ -71,7 +70,6 @@ func TestHostProcessors(t *testing.T) {
 
 	t.Run("parses multiple processors", func(t *testing.T) {
 		r := &runner.Fake{
-			Binaries: []string{"lscpu"},
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: lscpuJSON(`
 					{"field": "Vendor ID:", "data": "ARM"},
@@ -87,7 +85,7 @@ func TestHostProcessors(t *testing.T) {
 			},
 		}
 
-		got, err := probe.HostProcessors(context.Background(), r)
+		got, err := lscpu.Read(context.Background(), r)
 
 		require.NoError(t, err)
 		require.Len(t, got, 2)
@@ -99,7 +97,6 @@ func TestHostProcessors(t *testing.T) {
 
 	t.Run("handles out-of-order results for a single processor", func(t *testing.T) {
 		r := &runner.Fake{
-			Binaries: []string{"lscpu"},
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: lscpuJSON(`
 					{"field": "Core(s) per socket:", "data": "4"},
@@ -110,10 +107,10 @@ func TestHostProcessors(t *testing.T) {
 			},
 		}
 
-		got, err := probe.HostProcessors(context.Background(), r)
+		got, err := lscpu.Read(context.Background(), r)
 
 		require.NoError(t, err)
-		want := []probe.HostProcessor{
+		want := []lscpu.CPU{
 			{
 				Model:    "Cortex-A55",
 				Cores:    4,
@@ -125,7 +122,6 @@ func TestHostProcessors(t *testing.T) {
 
 	t.Run("returns empty when no model name field", func(t *testing.T) {
 		r := &runner.Fake{
-			Binaries: []string{"lscpu"},
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: lscpuJSON(`
 					{"field": "Architecture:", "data": "aarch64"}
@@ -133,7 +129,7 @@ func TestHostProcessors(t *testing.T) {
 			},
 		}
 
-		got, err := probe.HostProcessors(context.Background(), r)
+		got, err := lscpu.Read(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -141,7 +137,6 @@ func TestHostProcessors(t *testing.T) {
 
 	t.Run("returns error when cores per socket is not a number", func(t *testing.T) {
 		r := &runner.Fake{
-			Binaries: []string{"lscpu"},
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: lscpuJSON(`
 					{"field": "Model name:", "data": "Cortex-A55"},
@@ -151,54 +146,30 @@ func TestHostProcessors(t *testing.T) {
 			},
 		}
 
-		_, err := probe.HostProcessors(context.Background(), r)
+		_, err := lscpu.Read(context.Background(), r)
 
 		assert.Error(t, err)
 	})
 
 	t.Run("returns error when lscpu not found", func(t *testing.T) {
-		r := &runner.Fake{}
+		r := &runner.Fake{Commands: map[string]runner.FakeResult{
+			"lscpu --json": {Err: exec.ErrNotFound},
+		}}
 
-		_, err := probe.HostProcessors(context.Background(), r)
+		_, err := lscpu.Read(context.Background(), r)
 
-		assert.ErrorContains(t, err, `"lscpu" not found in $PATH`)
+		assert.ErrorIs(t, err, exec.ErrNotFound)
 	})
 
 	t.Run("returns error when lscpu output is invalid JSON", func(t *testing.T) {
 		r := &runner.Fake{
-			Binaries: []string{"lscpu"},
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: "not json"},
 			},
 		}
 
-		_, err := probe.HostProcessors(context.Background(), r)
+		_, err := lscpu.Read(context.Background(), r)
 
 		assert.Error(t, err)
-	})
-}
-
-func TestHostProcessor(t *testing.T) {
-	t.Run("ExtractArmFeatures", func(t *testing.T) {
-		t.Run("extracts mapped Arm features and ignores unrecognised", func(t *testing.T) {
-			ts := probe.HostProcessor{
-				Features: []string{"fp", "asimd", "sve2", "sme"},
-			}
-
-			res := ts.ExtractArmFeatures()
-
-			want := []string{"NEON", "SVE2", "SME"}
-			assert.Equal(t, want, res)
-		})
-
-		t.Run("returns empty slice if no matching features", func(t *testing.T) {
-			ts := probe.HostProcessor{
-				Features: []string{"fp", "crc32"},
-			}
-
-			res := ts.ExtractArmFeatures()
-
-			assert.Empty(t, res)
-		})
 	})
 }

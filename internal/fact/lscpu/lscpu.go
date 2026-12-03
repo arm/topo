@@ -1,4 +1,4 @@
-package probe
+package lscpu
 
 import (
 	"context"
@@ -10,39 +10,13 @@ import (
 	"github.com/arm/topo/internal/runner"
 )
 
-type HostProcessor struct {
-	Model    string   `yaml:"model" json:"model"`
-	Cores    int      `yaml:"cores" json:"cores"`
-	Features []string `yaml:"features" json:"features"`
+type CPU struct {
+	Model    string
+	Cores    int
+	Features []string
 }
 
-var armCpuFeatures = map[string]string{
-	"asimd": "NEON",
-	"sve":   "SVE",
-	"sve2":  "SVE2",
-	"sme":   "SME",
-	"sme2":  "SME2",
-}
-
-func (proc *HostProcessor) ExtractArmFeatures() []string {
-	if len(proc.Features) == 0 {
-		return nil
-	}
-
-	var res []string
-	for _, field := range proc.Features {
-		if name, ok := armCpuFeatures[field]; ok {
-			res = append(res, name)
-		}
-	}
-	return res
-}
-
-func HostProcessors(ctx context.Context, r runner.Runner) ([]HostProcessor, error) {
-	if err := r.BinaryExists(ctx, "lscpu"); err != nil {
-		return nil, err
-	}
-
+func Read(ctx context.Context, r runner.CommandRunner) ([]CPU, error) {
 	out, _, err := r.Run(ctx, "lscpu", "--json")
 	if err != nil {
 		return nil, err
@@ -53,9 +27,9 @@ func HostProcessors(ctx context.Context, r runner.Runner) ([]HostProcessor, erro
 		return nil, err
 	}
 
-	var processors []HostProcessor
+	var processors []CPU
 	for _, group := range groupByModelName(output.Lscpu) {
-		hp, err := newHostProcessor(group.name, group.fields)
+		hp, err := newCPU(group.name, group.fields)
 		if err != nil {
 			return nil, err
 		}
@@ -98,7 +72,7 @@ func groupByModelName(fields []lscpuOutputField) []modelFields {
 	return groups
 }
 
-func newHostProcessor(name string, fields []lscpuOutputField) (HostProcessor, error) {
+func newCPU(name string, fields []lscpuOutputField) (CPU, error) {
 	coresPerUnit := 1
 	units := 1
 	foundUnits := false
@@ -109,7 +83,7 @@ func newHostProcessor(name string, fields []lscpuOutputField) (HostProcessor, er
 		case "Core(s) per socket:", "Core(s) per cluster:":
 			v, err := strconv.Atoi(f.Data)
 			if err != nil {
-				return HostProcessor{}, err
+				return CPU{}, err
 			}
 			coresPerUnit = v
 		case "Socket(s):", "Cluster(s):":
@@ -121,15 +95,15 @@ func newHostProcessor(name string, fields []lscpuOutputField) (HostProcessor, er
 			units = v
 			foundUnits = true
 		case "Flags:":
-			features = strings.Split(f.Data, " ")
+			features = strings.Fields(f.Data)
 		}
 	}
 
 	if !foundUnits {
-		return HostProcessor{}, errors.New("could not determine CPU units")
+		return CPU{}, errors.New("could not determine CPU units")
 	}
 
-	return HostProcessor{
+	return CPU{
 		Model:    name,
 		Cores:    coresPerUnit * units,
 		Features: features,
