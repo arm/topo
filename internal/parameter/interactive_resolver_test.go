@@ -173,6 +173,21 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", hintForDetectedValue)
 	})
 
+	t.Run("offers Ctrl+O for a URL source", func(t *testing.T) {
+		var prompt term.Prompt
+		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil)
+		parameters := []parameter.Parameter{{
+			Name:   "MODEL",
+			Source: parameter.URLSource("https://picker.example/models"),
+		}}
+
+		_, err := resolver.Resolve(parameters)
+
+		require.NoError(t, err)
+		assert.Len(t, prompt.Actions, 1)
+		assert.Contains(t, prompt.Hint(prompt.Initial, ""), "Ctrl+O to choose in browser")
+	})
+
 	t.Run("uses an edit instead of the detected value", func(t *testing.T) {
 		prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_ARCH": new("aarch64")})
 		resolver := parameter.NewInteractiveResolver(promptValues("arm64"), term.NewPalette(false), prefillResolver)

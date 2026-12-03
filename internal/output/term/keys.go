@@ -1,3 +1,6 @@
 package term
 
-const CtrlR = '\x12'
+const (
+	CtrlO = '\x0f'
+	CtrlR = '\x12'
+)

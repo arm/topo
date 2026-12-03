@@ -28,21 +28,24 @@ func pick(
 	startServer serverStarter,
 	launchBrowser browserLauncher,
 ) (string, error) {
+	urlToOpen, err := url.Parse(destination)
+	if err != nil {
+		return "", err
+	}
+	if (urlToOpen.Scheme != "http" && urlToOpen.Scheme != "https") || urlToOpen.Hostname() == "" {
+		return "", fmt.Errorf("picker URL must be an absolute HTTP(S) URL")
+	}
+	q, err := url.ParseQuery(urlToOpen.RawQuery)
+	if err != nil {
+		return "", err
+	}
+
 	server, err := startServer(ctx)
 	if err != nil {
 		return "", fmt.Errorf("start server: %w", err)
 	}
 	defer server.Close()
 
-	urlToOpen, err := url.Parse(destination)
-	if err != nil {
-		return "", err
-	}
-
-	q, err := url.ParseQuery(urlToOpen.RawQuery)
-	if err != nil {
-		return "", err
-	}
 	q.Set("callback", server.CallbackURL())
 	urlToOpen.RawQuery = q.Encode()
 

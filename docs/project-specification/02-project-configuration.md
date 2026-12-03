@@ -77,6 +77,22 @@ docker compose --env-file .env.topo up --build
 
 Parameter names must match their environment variable references. If the project defines parameters but none are referenced, `topo configure` rejects the project as using the legacy format.
 
+### Choose a value in the browser
+
+Set a parameter's `source` to `url:` followed by an absolute HTTP or HTTPS URL:
+
+```yaml
+x-topo:
+  parameters:
+    MODEL:
+      description: Model repository
+      source: "url:https://picker.example/models?format=gguf"
+```
+
+During interactive configuration, press **Ctrl+O** to open the picker. The selected value fills the prompt; you can edit it before pressing **Enter**. You can also type a value without opening the picker. Topo validates the URL only when you try to open the picker. Non-interactive configuration does not open the browser.
+
+Topo adds a `callback` query parameter containing a temporary loopback URL. To return the selection, the picker sends a GET request to that URL with the selection in the `value` query parameter, for example `<callback>?value=owner%2Fmodel`. Use the callback URL as supplied and URL-encode the selected value.
+
 ### Required and defaulted parameters
 
 Topo derives which parameters are required or have defaults from [environment variable interpolation](https://docs.docker.com/reference/compose-file/interpolation/) in the Project's compose file.

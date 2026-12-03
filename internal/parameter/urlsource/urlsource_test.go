@@ -57,6 +57,22 @@ func TestPick(t *testing.T) {
 		assert.ErrorIs(t, err, wantErr)
 	})
 
+	t.Run("rejects invalid picker URLs before starting a callback server", func(t *testing.T) {
+		for _, address := range []string{"file:///models", "/models", "https:///models"} {
+			t.Run(address, func(t *testing.T) {
+				startServer := func(context.Context) (callbackServer, error) {
+					t.Error("callback server should not start for an invalid picker URL")
+					return nil, errors.New("unexpected callback server start")
+				}
+				launchBrowser := func(context.Context, string) error { return nil }
+
+				_, err := pick(t.Context(), address, startServer, launchBrowser)
+
+				assert.ErrorContains(t, err, "picker URL must be an absolute HTTP(S) URL")
+			})
+		}
+	})
+
 	t.Run("rejects a malformed query instead of dropping the invalid filter", func(t *testing.T) {
 		address := "https://picker.example/models?format=gguf&filter=%ZZ"
 		noopLaunchBrowser := func(ctx context.Context, urlToOpen string) error {
