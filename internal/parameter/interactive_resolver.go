@@ -12,22 +12,31 @@ import (
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
 type InteractiveResolver struct {
-	readPrompt      func(term.Prompt) (string, error)
-	palette         term.Palette
-	prefillResolver Resolver
+	readPrompt           func(term.Prompt) (string, error)
+	palette              term.Palette
+	prefillResolver      Resolver
+	experimentalFeatures bool
 }
 
-func NewInteractiveResolverForTerminal(in, out *os.File, prefillResolver Resolver) *InteractiveResolver {
+func NewInteractiveResolverForTerminal(
+	in, out *os.File, prefillResolver Resolver, experimentalFeatures bool,
+) *InteractiveResolver {
 	readPrompt := func(prompt term.Prompt) (string, error) {
 		return term.ReadPrompt(in, out, prompt)
 	}
-	return NewInteractiveResolver(readPrompt, term.NewPaletteFor(out), prefillResolver)
+	return NewInteractiveResolver(readPrompt, term.NewPaletteFor(out), prefillResolver, experimentalFeatures)
 }
 
 func NewInteractiveResolver(
 	readPrompt func(term.Prompt) (string, error), palette term.Palette, prefillResolver Resolver,
+	experimentalFeatures bool,
 ) *InteractiveResolver {
-	return &InteractiveResolver{readPrompt: readPrompt, palette: palette, prefillResolver: prefillResolver}
+	return &InteractiveResolver{
+		readPrompt:           readPrompt,
+		palette:              palette,
+		prefillResolver:      prefillResolver,
+		experimentalFeatures: experimentalFeatures,
+	}
 }
 
 func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
@@ -67,7 +76,8 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
 		source, hasURLSource := parameter.Source.(URLSource)
-		if hasURLSource {
+		offerBrowser := r.experimentalFeatures && hasURLSource
+		if offerBrowser {
 			actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
 				return urlsource.Pick(ctx, string(source))
 			}))
@@ -78,7 +88,7 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 			Hint: func(input, errorMsg string) string {
 				offerDetectedValue := detectedValue != nil && input != *detectedValue
 				canSubmit := errorMsg == "" && validate(input) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, offerDetectedValue, hasURLSource, r.palette)
+				return formatParameterPromptHint(errorMsg, canSubmit, offerDetectedValue, offerBrowser, r.palette)
 			},
 			Initial: initial,
 			Prefix:  "   " + r.palette.Color(term.Magenta, ">") + " ",
