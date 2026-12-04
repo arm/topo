@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
 )
 
@@ -14,6 +15,12 @@ type HardwareProfile struct {
 	TotalMemoryKb    int64             `yaml:"totalMemoryKb" json:"totalMemoryKb"`
 }
 
+type HostProcessor struct {
+	Model    string   `yaml:"model" json:"model"`
+	Cores    int      `yaml:"cores" json:"cores"`
+	Features []string `yaml:"features" json:"features"`
+}
+
 type RemoteProcessor struct {
 	Name string `yaml:"name" json:"name"`
 }
@@ -21,11 +28,17 @@ type RemoteProcessor struct {
 func Hardware(ctx context.Context, r runner.Runner) (HardwareProfile, error) {
 	var hp HardwareProfile
 
-	hostProcessors, err := HostProcessors(ctx, r)
+	models, err := lscpu.Read(ctx, r)
 	if err != nil {
 		return hp, fmt.Errorf("collecting CPU info: %w", err)
 	}
-	hp.HostProcessors = hostProcessors
+	for _, model := range models {
+		hp.HostProcessors = append(hp.HostProcessors, HostProcessor{
+			Model:    model.Model,
+			Cores:    model.Cores,
+			Features: model.Features,
+		})
+	}
 
 	remoteProcessors, err := remoteProcessors(ctx, r)
 	if err != nil {

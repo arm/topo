@@ -51,11 +51,21 @@ func compatibilityStatus(profile probe.HardwareProfile, supportedFeatures map[st
 	return CompatibilityUnsupported
 }
 
+var catalogCPUFeatures = map[string]string{
+	"asimd": "neon",
+	"sve":   "sve",
+	"sve2":  "sve2",
+	"sme":   "sme",
+	"sme2":  "sme2",
+}
+
 func extractSupportedFeatures(profile probe.HardwareProfile) map[string]struct{} {
 	supportedFeatures := map[string]struct{}{}
 	for _, proc := range profile.HostProcessors {
-		for _, feature := range proc.ExtractArmFeatures() {
-			supportedFeatures[strings.ToLower(feature)] = struct{}{}
+		for _, flag := range proc.Features {
+			if feature, ok := catalogCPUFeatures[flag]; ok {
+				supportedFeatures[feature] = struct{}{}
+			}
 		}
 	}
 	if len(profile.RemoteProcessors) > 0 {
