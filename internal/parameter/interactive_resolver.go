@@ -1,31 +1,42 @@
 package parameter
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/arm/topo/internal/output/term"
+	"github.com/arm/topo/internal/parameter/urlsource"
 )
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
 type InteractiveResolver struct {
-	readPrompt      func(term.Prompt) (string, error)
-	palette         term.Palette
-	prefillResolver Resolver
+	readPrompt           func(term.Prompt) (string, error)
+	palette              term.Palette
+	prefillResolver      Resolver
+	experimentalFeatures bool
 }
 
-func NewInteractiveResolverForTerminal(in, out *os.File, prefillResolver Resolver) *InteractiveResolver {
+func NewInteractiveResolverForTerminal(
+	in, out *os.File, prefillResolver Resolver, experimentalFeatures bool,
+) *InteractiveResolver {
 	readPrompt := func(prompt term.Prompt) (string, error) {
 		return term.ReadPrompt(in, out, prompt)
 	}
-	return NewInteractiveResolver(readPrompt, term.NewPaletteFor(out), prefillResolver)
+	return NewInteractiveResolver(readPrompt, term.NewPaletteFor(out), prefillResolver, experimentalFeatures)
 }
 
 func NewInteractiveResolver(
 	readPrompt func(term.Prompt) (string, error), palette term.Palette, prefillResolver Resolver,
+	experimentalFeatures bool,
 ) *InteractiveResolver {
-	return &InteractiveResolver{readPrompt: readPrompt, palette: palette, prefillResolver: prefillResolver}
+	return &InteractiveResolver{
+		readPrompt:           readPrompt,
+		palette:              palette,
+		prefillResolver:      prefillResolver,
+		experimentalFeatures: experimentalFeatures,
+	}
 }
 
 func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
@@ -64,13 +75,20 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 		if detectedValue != nil {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
+		source, hasURLSource := parameter.Source.(URLSource)
+		offerBrowser := r.experimentalFeatures && hasURLSource
+		if offerBrowser {
+			actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
+				return urlsource.Pick(ctx, string(source))
+			}))
+		}
 		value, err := r.readPrompt(term.Prompt{
 			Validate: validate,
 			Content:  formatParameterPromptContent(parameter, i+1, len(parameters), detectedValue, r.palette),
 			Hint: func(input, errorMsg string) string {
 				offerDetectedValue := detectedValue != nil && input != *detectedValue
 				canSubmit := errorMsg == "" && validate(input) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, offerDetectedValue, r.palette)
+				return formatParameterPromptHint(errorMsg, canSubmit, offerDetectedValue, offerBrowser, r.palette)
 			},
 			Initial: initial,
 			Prefix:  "   " + r.palette.Color(term.Magenta, ">") + " ",
@@ -124,7 +142,7 @@ func formatParameterPromptContent(
 }
 
 func formatParameterPromptHint(
-	errorMsg string, canSubmit, offerDetectedValue bool, palette term.Palette,
+	errorMsg string, canSubmit, offerDetectedValue, offerBrowser bool, palette term.Palette,
 ) string {
 	var message string
 	switch {
@@ -137,6 +155,9 @@ func formatParameterPromptHint(
 	}
 	if offerDetectedValue {
 		message += palette.Color(term.Dim, " · Ctrl+R to use detected value")
+	}
+	if offerBrowser {
+		message += palette.Color(term.Dim, " · Ctrl+O to choose in browser")
 	}
 	return "   " + message + palette.Color(term.Dim, " · Ctrl+C to cancel")
 }

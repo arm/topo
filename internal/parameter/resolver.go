@@ -8,7 +8,7 @@ import (
 
 type Parameter struct {
 	Name          string
-	Source        *string
+	Source        Source
 	Description   string
 	Example       string
 	ExistingValue *string

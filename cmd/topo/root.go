@@ -293,13 +293,16 @@ func newConfigurationResolver(
 	}
 	resolvers := []parameter.Resolver{cli}
 	interactive := promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin)
+	experimentalFeatures := experimentalFeaturesEnabled()
 	var factsResolver parameter.Resolver
-	if experimentalFeaturesEnabled() {
+	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
 		factsResolver = parameter.NewFactsResolver(cmd.Context(), target.value, fact.BuiltinTargetProviders)
 	}
 	if interactive {
-		resolvers = append(resolvers, parameter.NewInteractiveResolverForTerminal(os.Stdin, output, factsResolver))
+		resolvers = append(resolvers, parameter.NewInteractiveResolverForTerminal(
+			os.Stdin, output, factsResolver, experimentalFeatures,
+		))
 	} else if factsResolver != nil {
 		resolvers = append(resolvers, factsResolver)
 	}

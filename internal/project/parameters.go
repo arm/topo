@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/arm/topo/internal/env"
 	"github.com/arm/topo/internal/output/logger"
@@ -80,11 +81,21 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error
 			Name:        name,
 			Description: param.Description,
 			Example:     param.Example,
-			Source:      param.Source,
+			Source:      parseParameterSource(param.Source),
 		})
 	}
 
 	return parameters, nil
+}
+
+func parseParameterSource(source *string) parameter.Source {
+	if source == nil {
+		return nil
+	}
+	if address, isURL := strings.CutPrefix(*source, "url:"); isURL {
+		return parameter.URLSource(address)
+	}
+	return parameter.FactSource(*source)
 }
 
 func collectParameterReferences(model map[string]any) map[string][]parameter.Reference {
