@@ -297,9 +297,9 @@ func newConfigurationResolver(
 	interactive := promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin)
 	experimentalFeatures := experimentalFeaturesEnabled()
 	var factsResolver parameter.Resolver
+	var evaluate fact.Evaluator
 	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
-		var evaluate fact.Evaluator
 		if target.value != "" {
 			evaluate = fact.NewLazyEvaluator(runner.For(ssh.NewDestination(target.value)))
 		}
@@ -307,7 +307,7 @@ func newConfigurationResolver(
 	}
 	if interactive {
 		resolvers = append(resolvers, parameter.NewInteractiveResolverForTerminal(
-			os.Stdin, output, factsResolver, experimentalFeatures,
+			cmd.Context(), os.Stdin, output, factsResolver, evaluate, experimentalFeatures,
 		))
 	} else if factsResolver != nil {
 		resolvers = append(resolvers, factsResolver)

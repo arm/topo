@@ -49,13 +49,14 @@ func TestSubstitute(t *testing.T) {
 		assert.ErrorContains(t, err, "unclosed fact placeholder")
 	})
 
-	t.Run("returns the lookup error without partial text", func(t *testing.T) {
+	t.Run("wraps the lookup error with the key and returns no partial text", func(t *testing.T) {
 		missing := errors.New("fact not found")
 		evaluate := func(context.Context, string) (fact.Value, error) { return fact.Value{}, missing }
 
 		got, err := parameter.Substitute(t.Context(), "Prefix {{ target.board.colour }}", evaluate)
 
 		assert.ErrorIs(t, err, missing)
+		assert.ErrorContains(t, err, `couldn't substitute "target.board.colour": fact not found`)
 		assert.Empty(t, got)
 	})
 }

@@ -25,9 +25,10 @@ func Substitute(ctx context.Context, input string, evaluate fact.Evaluator) (str
 		if !found {
 			return "", fmt.Errorf("unclosed fact placeholder (expected }})")
 		}
-		value, err := evaluate(ctx, strings.TrimSpace(body))
+		key := strings.TrimSpace(body)
+		value, err := evaluate(ctx, key)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("couldn't substitute %q: %w", key, err)
 		}
 		rendered.WriteString(value.String())
 		input = remaining
