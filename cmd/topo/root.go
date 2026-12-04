@@ -14,6 +14,8 @@ import (
 	"github.com/arm/topo/internal/output/logger"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter"
+	"github.com/arm/topo/internal/runner"
+	"github.com/arm/topo/internal/ssh"
 	"github.com/arm/topo/internal/version"
 	"github.com/spf13/cobra"
 )
@@ -297,7 +299,11 @@ func newConfigurationResolver(
 	var factsResolver parameter.Resolver
 	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
-		factsResolver = parameter.NewFactsResolver(cmd.Context(), target.value, fact.BuiltinTargetProviders)
+		var evaluate fact.Evaluator
+		if target.value != "" {
+			evaluate = fact.NewLazyEvaluator(runner.For(ssh.NewDestination(target.value)))
+		}
+		factsResolver = parameter.NewFactsResolver(cmd.Context(), evaluate)
 	}
 	if interactive {
 		resolvers = append(resolvers, parameter.NewInteractiveResolverForTerminal(
