@@ -46,7 +46,10 @@ var projectsCmd = &cobra.Command{
 			profile = &hwProfile
 		}
 
-		projectsWithCompatibility := catalog.AnnotateCompatibility(profile, projects)
+		projectsWithCompatibility, err := catalog.AnnotateCompatibility(profile, projects)
+		if err != nil {
+			return err
+		}
 		return views.Print(views.ProjectList(projectsWithCompatibility), os.Stdout, outputFormat)
 	},
 }

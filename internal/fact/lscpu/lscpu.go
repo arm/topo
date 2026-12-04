@@ -11,9 +11,10 @@ import (
 )
 
 type CPU struct {
-	Model    string
-	Cores    int
-	Features []string
+	Architecture string
+	Model        string
+	Cores        int
+	Features     []string
 }
 
 func Read(ctx context.Context, r runner.CommandRunner) ([]CPU, error) {
@@ -27,12 +28,21 @@ func Read(ctx context.Context, r runner.CommandRunner) ([]CPU, error) {
 		return nil, err
 	}
 
+	var architecture string
+	for _, field := range output.Lscpu {
+		if field.Field == "Architecture:" {
+			architecture = strings.TrimSpace(field.Data)
+			break
+		}
+	}
+
 	var processors []CPU
 	for _, group := range groupByModelName(output.Lscpu) {
 		hp, err := newCPU(group.name, group.fields)
 		if err != nil {
 			return nil, err
 		}
+		hp.Architecture = architecture
 		processors = append(processors, hp)
 	}
 	return processors, nil

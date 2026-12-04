@@ -3,9 +3,11 @@ package probe
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/arm/topo/internal/fact"
-	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
 )
 
@@ -16,9 +18,10 @@ type HardwareProfile struct {
 }
 
 type HostProcessor struct {
-	Model    string   `yaml:"model" json:"model"`
-	Cores    int      `yaml:"cores" json:"cores"`
-	Features []string `yaml:"features" json:"features"`
+	Architecture string   `yaml:"architecture" json:"architecture"`
+	Model        string   `yaml:"model" json:"model"`
+	Cores        int      `yaml:"cores" json:"cores"`
+	Features     []string `yaml:"features" json:"features"`
 }
 
 type RemoteProcessor struct {
@@ -26,18 +29,31 @@ type RemoteProcessor struct {
 }
 
 func Hardware(ctx context.Context, r runner.Runner) (HardwareProfile, error) {
+	provider := fact.CPUProvider{}
+	report, err := provider.Facts(ctx, r)
 	var hp HardwareProfile
-
-	models, err := lscpu.Read(ctx, r)
 	if err != nil {
-		return hp, fmt.Errorf("collecting CPU info: %w", err)
+		return hp, fmt.Errorf("collecting CPU facts: %w", err)
 	}
-	for _, model := range models {
-		hp.HostProcessors = append(hp.HostProcessors, HostProcessor{
-			Model:    model.Model,
-			Cores:    model.Cores,
-			Features: model.Features,
-		})
+
+	keys := slices.Sorted(maps.Keys(report))
+	for i := 0; ; i++ {
+		prefix := fmt.Sprintf("cpu%d.", i)
+		name, exists := report[prefix+"name"]
+		if !exists {
+			break
+		}
+		processor := HostProcessor{
+			Architecture: report[prefix+"architecture"].Value.Text,
+			Model:        name.Value.Text,
+			Cores:        int(report[prefix+"cores"].Value.Integer),
+		}
+		for _, key := range keys {
+			if feature, found := strings.CutPrefix(key, prefix+"features."); found && report[key].Value.Boolean {
+				processor.Features = append(processor.Features, feature)
+			}
+		}
+		hp.HostProcessors = append(hp.HostProcessors, processor)
 	}
 
 	remoteProcessors, err := remoteProcessors(ctx, r)

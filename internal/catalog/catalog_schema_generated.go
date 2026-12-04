@@ -30,8 +30,8 @@ type CatalogDocument struct {
 type ProjectElement struct {
 	Description string `json:"description"`
 	// Optional list of hardware, runtime, or platform features used by the project.
-	Features []string `json:"features"`
-	Name     string   `json:"name"`
+	Requirements []Requirement `json:"requirements"`
+	Name         string        `json:"name"`
 	// Optional dictionary of parameter definitions used for parameterized projects.
 	Parameters map[string]ParameterValue `json:"parameters,omitempty"`
 	// Git ref to use when fetching the project repository.
@@ -39,6 +39,11 @@ type ProjectElement struct {
 	// Repository URL containing the project. This URL is the stable source identifier used to
 	// match catalog entries to configured sources.
 	URL string `json:"url"`
+}
+
+type Requirement struct {
+	Description string `json:"description"`
+	Expression  string `json:"expression"`
 }
 
 // Parameter definition.

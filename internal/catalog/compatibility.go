@@ -1,10 +1,6 @@
 package catalog
 
-import (
-	"strings"
-
-	"github.com/arm/topo/internal/probe"
-)
+import "github.com/arm/topo/internal/probe"
 
 type CompatibilityStatus string
 
@@ -19,21 +15,24 @@ type ProjectWithCompatibility struct {
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
-func AnnotateCompatibility(profile *probe.HardwareProfile, projects []Project) []ProjectWithCompatibility {
+func AnnotateCompatibility(profile *probe.HardwareProfile, projects []Project) ([]ProjectWithCompatibility, error) {
 	if profile == nil {
-		return withCompatibility(projects)
+		return withCompatibility(projects), nil
 	}
 
 	hardwareProfile := *profile
-	supportedFeatures := extractSupportedFeatures(hardwareProfile)
 
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
-		checked[i].Compatibility = compatibilityStatus(hardwareProfile, supportedFeatures, project)
+		status, err := compatibilityStatus(hardwareProfile, project)
+		if err != nil {
+			return nil, err
+		}
+		checked[i].Compatibility = status
 	}
 
-	return checked
+	return checked, nil
 }
 
 func withCompatibility(projects []Project) []ProjectWithCompatibility {
@@ -44,47 +43,27 @@ func withCompatibility(projects []Project) []ProjectWithCompatibility {
 	return withCompatibility
 }
 
-func compatibilityStatus(profile probe.HardwareProfile, supportedFeatures map[string]struct{}, project Project) CompatibilityStatus {
-	if isProjectSupported(profile, supportedFeatures, project) {
-		return CompatibilitySupported
+func compatibilityStatus(profile probe.HardwareProfile, project Project) (CompatibilityStatus, error) {
+	supported, err := isProjectSupported(profile, project)
+	if err != nil {
+		return CompatibilityUnknown, err
 	}
-	return CompatibilityUnsupported
+	if supported {
+		return CompatibilitySupported, nil
+	}
+	return CompatibilityUnsupported, nil
 }
 
-var catalogCPUFeatures = map[string]string{
-	"asimd": "neon",
-	"sve":   "sve",
-	"sve2":  "sve2",
-	"sme":   "sme",
-	"sme2":  "sme2",
-}
-
-func extractSupportedFeatures(profile probe.HardwareProfile) map[string]struct{} {
-	supportedFeatures := map[string]struct{}{}
-	for _, proc := range profile.HostProcessors {
-		for _, flag := range proc.Features {
-			if feature, ok := catalogCPUFeatures[flag]; ok {
-				supportedFeatures[feature] = struct{}{}
-			}
+func isProjectSupported(profile probe.HardwareProfile, project Project) (bool, error) {
+	for _, req := range project.Requirements {
+		supported, err := evaluateCompatibilityExpression(req.Expression, profile)
+		if err != nil {
+			return false, err
 		}
-	}
-	if len(profile.RemoteProcessors) > 0 {
-		supportedFeatures["remoteproc"] = struct{}{}
-		supportedFeatures["remoteproc-runtime"] = struct{}{}
-	}
-	return supportedFeatures
-}
-
-func isProjectSupported(profile probe.HardwareProfile, supportedFeatures map[string]struct{}, project Project) bool {
-	atLeastOneFeatureIsSupported := len(project.Features) == 0
-
-	for _, feature := range project.Features {
-		normalized := strings.ToLower(strings.TrimSpace(feature))
-		if _, ok := supportedFeatures[normalized]; ok {
-			atLeastOneFeatureIsSupported = true
-			break
+		if !supported {
+			return false, nil
 		}
 	}
 
-	return atLeastOneFeatureIsSupported
+	return true, nil
 }

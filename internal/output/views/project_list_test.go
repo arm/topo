@@ -58,7 +58,7 @@ name-of-other-project
 		assert.Equal(t, want, outBuf.String())
 	})
 
-	t.Run("ignores features when none present", func(t *testing.T) {
+	t.Run("ignores requirements when none present", func(t *testing.T) {
 		projects := []catalog.ProjectWithCompatibility{
 			{
 				Project: catalog.Project{
@@ -89,15 +89,15 @@ name-of-other-project
 		assert.Equal(t, want, outBuf.String())
 	})
 
-	t.Run("includes features when present", func(t *testing.T) {
+	t.Run("includes requirement descriptions when present", func(t *testing.T) {
 		projects := []catalog.ProjectWithCompatibility{
 			{
 				Project: catalog.Project{
-					Name:        "name-of-project",
-					Description: "blah blah blah",
-					Features:    []string{"walnut", "almond"},
-					URL:         "url.git",
-					Ref:         "main",
+					Name:         "name-of-project",
+					Description:  "blah blah blah",
+					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					URL:          "url.git",
+					Ref:          "main",
 				},
 			},
 		}
@@ -114,7 +114,7 @@ name-of-other-project
 		want := `name-of-project
   Clone:
     topo clone url.git#main
-  Features:
+  Requirements:
     walnut
     almond
 
@@ -128,11 +128,11 @@ name-of-other-project
 		projects := []catalog.ProjectWithCompatibility{
 			{
 				Project: catalog.Project{
-					Name:        "name-of-project",
-					Description: "This sentence exists purely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.",
-					Features:    []string{"walnut", "almond"},
-					URL:         "url.git",
-					Ref:         "main",
+					Name:         "name-of-project",
+					Description:  "This sentence exists purely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.",
+					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					URL:          "url.git",
+					Ref:          "main",
 				},
 			},
 		}
@@ -149,7 +149,7 @@ name-of-other-project
 		want := `name-of-project
   Clone:
     topo clone url.git#main
-  Features:
+  Requirements:
     walnut
     almond
 
@@ -164,11 +164,11 @@ name-of-other-project
 		projects := []catalog.ProjectWithCompatibility{
 			{
 				Project: catalog.Project{
-					Name:        "name-of-project",
-					Description: "blah blah blah\n\nblah blah blah",
-					Features:    []string{"walnut", "almond"},
-					URL:         "url.git",
-					Ref:         "main",
+					Name:         "name-of-project",
+					Description:  "blah blah blah\n\nblah blah blah",
+					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					URL:          "url.git",
+					Ref:          "main",
 				},
 			},
 		}
@@ -185,7 +185,7 @@ name-of-other-project
 		want := `name-of-project
   Clone:
     topo clone url.git#main
-  Features:
+  Requirements:
     walnut
     almond
 
@@ -228,11 +228,11 @@ name-of-other-project
 		projects := []catalog.ProjectWithCompatibility{
 			{
 				Project: catalog.Project{
-					Name:        "name-of-project",
-					Description: "blah blah blah\n\nblah blah blah",
-					Features:    []string{"walnut", "almond"},
-					URL:         "url.git",
-					Ref:         "main",
+					Name:         "name-of-project",
+					Description:  "blah blah blah\n\nblah blah blah",
+					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					URL:          "url.git",
+					Ref:          "main",
 				},
 			},
 		}

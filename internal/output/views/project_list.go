@@ -15,10 +15,10 @@ const projectListTemplate = `
 {{- if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ cyan .Name }}
   {{ blue "Clone:" }}
     {{ cloneCommand . }}
-{{- if .Features }}
-  {{ blue "Features:" }}
-  {{- range .Features }}
-    {{ . }}
+{{- if .Requirements }}
+  {{ blue "Requirements:" }}
+  {{- range .Requirements }}
+    {{ .Description }}
   {{- end }}
 {{- end }}
 {{- if .Description }}
