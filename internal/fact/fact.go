@@ -9,6 +9,7 @@ import (
 )
 
 var BuiltinTargetProviders = map[string]Provider{
+	"builtin.target.cpu":        CPUProvider{},
 	"builtin.target.memory":     MemoryProvider{},
 	"builtin.target.remoteproc": RemoteprocProvider{},
 }
