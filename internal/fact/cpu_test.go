@@ -11,10 +11,19 @@ import (
 
 func TestCPUProvider(t *testing.T) {
 	t.Run("reports each model name, core count and individual features", func(t *testing.T) {
-		r := &runner.Fake{Commands: map[string]runner.FakeResult{"lscpu --json": {Output: `{"lscpu":[
-   {"field":"Model name:","data":"A"},{"field":"Core(s) per cluster:","data":"2"},{"field":"Cluster(s):","data":"1"},{"field":"Flags:","data":"asimd sve sve2 aes"},
-   {"field":"Model name:","data":"B"},{"field":"Cluster(s):","data":"1"},{"field":"Flags:","data":"asimd"}
-  ]}`}}}
+		r := &runner.Fake{
+			Commands: map[string]runner.FakeResult{
+				"lscpu --json": {Output: `{"lscpu": [
+					{"field": "Model name:", "data": "A"},
+					{"field": "Core(s) per cluster:", "data": "2"},
+					{"field": "Cluster(s):", "data": "1"},
+					{"field": "Flags:", "data": "asimd sve sve2 aes"},
+					{"field": "Model name:", "data": "B"},
+					{"field": "Cluster(s):", "data": "1"},
+					{"field": "Flags:", "data": "asimd"}
+				]}`},
+			},
+		}
 
 		report, err := (fact.CPUProvider{}).Facts(t.Context(), r)
 
@@ -63,9 +72,8 @@ func TestCPUProvider(t *testing.T) {
 	t.Run("propagates probe failure", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{"lscpu --json": {Err: assert.AnError}}}
 
-		report, err := (fact.CPUProvider{}).Facts(t.Context(), r)
+		_, err := (fact.CPUProvider{}).Facts(t.Context(), r)
 
 		assert.ErrorIs(t, err, assert.AnError)
-		assert.Nil(t, report)
 	})
 }

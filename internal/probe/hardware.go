@@ -28,15 +28,15 @@ type RemoteProcessor struct {
 func Hardware(ctx context.Context, r runner.Runner) (HardwareProfile, error) {
 	var hp HardwareProfile
 
-	hostProcessors, err := lscpu.Read(ctx, r)
+	models, err := lscpu.Read(ctx, r)
 	if err != nil {
 		return hp, fmt.Errorf("collecting CPU info: %w", err)
 	}
-	for _, cpu := range hostProcessors {
+	for _, model := range models {
 		hp.HostProcessors = append(hp.HostProcessors, HostProcessor{
-			Model:    cpu.Model,
-			Cores:    cpu.Cores,
-			Features: cpu.Features,
+			Model:    model.Model,
+			Cores:    model.Cores,
+			Features: model.Features,
 		})
 	}
 
