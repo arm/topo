@@ -297,7 +297,7 @@ func newConfigurationResolver(
 	interactive := promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin)
 	experimentalFeatures := experimentalFeaturesEnabled()
 	var factsResolver parameter.Resolver
-	var evaluate fact.Evaluator
+	var evaluate fact.Evaluator = fact.NoTargetEvaluator
 	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
 		if target.value != "" {

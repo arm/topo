@@ -2,7 +2,6 @@ package parameter
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -35,11 +34,6 @@ func NewInteractiveResolver(
 	ctx context.Context, readPrompt func(term.Prompt) (string, error), palette term.Palette,
 	prefillResolver Resolver, evaluate fact.Evaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
-	if evaluate == nil {
-		evaluate = func(context.Context, string) (fact.Value, error) {
-			return fact.Value{}, errors.New("no target selected")
-		}
-	}
 	return &InteractiveResolver{
 		ctx:                  ctx,
 		readPrompt:           readPrompt,

@@ -3,6 +3,7 @@ package parameter_test
 import (
 	"testing"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter"
 	"github.com/stretchr/testify/assert"
@@ -182,7 +183,9 @@ func TestInteractiveResolver(t *testing.T) {
 
 	t.Run("offers Ctrl+O for a literal URL without a target", func(t *testing.T) {
 		var prompt term.Prompt
-		resolver := parameter.NewInteractiveResolver(t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, nil, true)
+		resolver := parameter.NewInteractiveResolver(
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.NoTargetEvaluator, true,
+		)
 		parameters := []parameter.Parameter{{
 			Name:   "MODEL",
 			Source: parameter.URLSource("https://picker.example/models"),
@@ -193,6 +196,23 @@ func TestInteractiveResolver(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, prompt.Actions, 1)
 		assert.Contains(t, prompt.Hint(prompt.Initial, ""), "Ctrl+O to choose in browser")
+	})
+
+	t.Run("omits Ctrl+O for a URL that needs a target", func(t *testing.T) {
+		var prompt term.Prompt
+		resolver := parameter.NewInteractiveResolver(
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.NoTargetEvaluator, true,
+		)
+		parameters := []parameter.Parameter{{
+			Name:   "MODEL",
+			Source: parameter.URLSource("https://picker.example/models?memory={{ target.memory.total }}"),
+		}}
+
+		_, err := resolver.Resolve(parameters)
+
+		require.NoError(t, err)
+		assert.Empty(t, prompt.Actions)
+		assert.NotContains(t, prompt.Hint(prompt.Initial, ""), "Ctrl+O")
 	})
 
 	t.Run("uses an edit instead of the detected value", func(t *testing.T) {

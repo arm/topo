@@ -2,6 +2,7 @@ package parameter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/arm/topo/internal/fact"
@@ -24,12 +25,12 @@ func (r *FactsResolver) Resolve(parameters []Parameter) (Changes, error) {
 		if !ok {
 			continue
 		}
-		if r.evaluate == nil {
+		value, err := r.evaluate(r.ctx, string(source))
+		if errors.Is(err, fact.ErrNoTarget) {
 			logger.Warn(fmt.Sprintf("cannot automatically configure parameter %q without a target; "+
 				"provide a target or supply this parameter manually", parameter.Name))
 			continue
 		}
-		value, err := r.evaluate(r.ctx, string(source))
 		if err != nil {
 			return nil, fmt.Errorf("failed to resolve %s from %q: %w", parameter.Name, source, err)
 		}

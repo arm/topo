@@ -2,6 +2,7 @@ package fact
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -11,6 +12,14 @@ import (
 
 // Evaluator looks up the typed value of a fact by its fully qualified key.
 type Evaluator func(ctx context.Context, key string) (Value, error)
+
+// ErrNoTarget indicates that no Target was selected for fact lookup.
+var ErrNoTarget = errors.New("no target selected")
+
+// NoTargetEvaluator returns ErrNoTarget for any fact lookup.
+func NoTargetEvaluator(context.Context, string) (Value, error) {
+	return Value{}, ErrNoTarget
+}
 
 // NewLazyEvaluator reads each Target provider on demand and caches only successful reports.
 func NewLazyEvaluator(r runner.CommandRunner) Evaluator {

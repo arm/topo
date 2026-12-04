@@ -50,7 +50,7 @@ func TestFactsResolver(t *testing.T) {
 
 	t.Run("leaves direct sources unset without a target", func(t *testing.T) {
 		parameters := []parameter.Parameter{{Name: "CORES", Source: parameter.FactSource("target.cpu.cpu0.cores")}}
-		resolver := parameter.NewFactsResolver(t.Context(), nil)
+		resolver := parameter.NewFactsResolver(t.Context(), fact.NoTargetEvaluator)
 
 		got, err := resolver.Resolve(parameters)
 
