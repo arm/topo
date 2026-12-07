@@ -22,7 +22,7 @@ func TestProjects(t *testing.T) {
 
 		assert.Contains(t, output, "Hello World")
 		assert.Contains(t, output, "https://github.com")
-		assert.Contains(t, output, "Features:")
+		assert.Contains(t, output, "Clone:")
 	})
 
 	t.Run("keeps templates as a compatibility alias", func(t *testing.T) {
