@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/arm/topo/internal/catalog"
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/output/views"
 	"github.com/stretchr/testify/assert"
@@ -13,6 +14,22 @@ import (
 )
 
 func TestProjectList(t *testing.T) {
+	t.Run("prints each requirement result even after a failed requirement", func(t *testing.T) {
+		project := catalog.Project{Name: "mixed", URL: "url.git", Requirements: []catalog.Requirement{
+			{Description: "Missing capability", Expression: "false"},
+			{Description: "Available capability", Expression: "true"},
+		}}
+		reports := map[string]fact.Report{}
+		var outBuf bytes.Buffer
+
+		projects, annotationErr := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
+		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
+
+		require.NoError(t, annotationErr)
+		require.NoError(t, err)
+		assert.Equal(t, "❌ mixed\n  Clone:\n    topo clone url.git\n  Requirements:\n    ❌ Missing capability\n    ✅ Available capability\n\n", outBuf.String())
+	})
+
 	t.Run("prints multiple items correctly", func(t *testing.T) {
 		projects := []catalog.ProjectWithCompatibility{
 			{

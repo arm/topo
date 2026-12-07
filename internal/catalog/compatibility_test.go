@@ -43,7 +43,9 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilitySupported},
+			{Project: project, Compatibility: catalog.CompatibilitySupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilitySupported}},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -58,7 +60,9 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
+			{Project: project, Compatibility: catalog.CompatibilityUnsupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityUnsupported}},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -73,7 +77,9 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilitySupported},
+			{Project: project, Compatibility: catalog.CompatibilitySupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilitySupported}},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -88,7 +94,9 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
+			{Project: project, Compatibility: catalog.CompatibilityUnsupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityUnsupported}},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -101,7 +109,9 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
+			{Project: project, Compatibility: catalog.CompatibilityUnsupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityUnsupported}},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -116,7 +126,9 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilitySupported},
+			{Project: project, Compatibility: catalog.CompatibilitySupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilitySupported}},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -131,7 +143,12 @@ func TestAnnotateCompatibility(t *testing.T) {
 			"target.cpu":        {"cpu0.features.sve": {Value: fact.Value{Type: "boolean", Boolean: true}}},
 			"target.remoteproc": {"remoteproc0.name": {Value: fact.Value{Type: "string", Text: "m3"}}},
 		}
-		want := []catalog.ProjectWithCompatibility{{Project: project, Compatibility: catalog.CompatibilitySupported}}
+		want := []catalog.ProjectWithCompatibility{{Project: project, Compatibility: catalog.CompatibilitySupported,
+			CheckedRequirements: []catalog.RequirementWithCompatibility{
+				{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilitySupported},
+				{Requirement: project.Requirements[1], Compatibility: catalog.CompatibilitySupported},
+			},
+		}}
 
 		got, err := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
 
@@ -149,7 +166,12 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
+			{Project: project, Compatibility: catalog.CompatibilityUnsupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{
+					{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilitySupported},
+					{Requirement: project.Requirements[1], Compatibility: catalog.CompatibilityUnsupported},
+				},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -165,7 +187,12 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
-			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
+			{Project: project, Compatibility: catalog.CompatibilityUnsupported,
+				CheckedRequirements: []catalog.RequirementWithCompatibility{
+					{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityUnsupported},
+					{Requirement: project.Requirements[1], Compatibility: catalog.CompatibilityUnsupported},
+				},
+			},
 		}
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)

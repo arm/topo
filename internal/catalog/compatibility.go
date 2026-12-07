@@ -12,7 +12,35 @@ const (
 
 type ProjectWithCompatibility struct {
 	Project
+	Compatibility       CompatibilityStatus            `json:"compatibility,omitempty"`
+	CheckedRequirements []RequirementWithCompatibility `json:"-"`
+}
+
+type RequirementWithCompatibility struct {
+	Requirement
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
+}
+
+func annotateRequirements(reports map[string]fact.Report, requirements []Requirement) ([]RequirementWithCompatibility, error) {
+	if len(requirements) == 0 {
+		return nil, nil
+	}
+	checked := make([]RequirementWithCompatibility, len(requirements))
+	for i, requirement := range requirements {
+		checked[i].Requirement = requirement
+		if reports == nil {
+			continue
+		}
+		supported, err := evaluateFactExpression(requirement.Expression, reports)
+		if err != nil {
+			return nil, err
+		}
+		checked[i].Compatibility = CompatibilityUnsupported
+		if supported {
+			checked[i].Compatibility = CompatibilitySupported
+		}
+	}
+	return checked, nil
 }
 
 func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) ([]ProjectWithCompatibility, error) {
@@ -23,11 +51,18 @@ func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) (
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
-		status, err := compatibilityStatus(reports, project)
+		requirements, err := annotateRequirements(reports, project.Requirements)
 		if err != nil {
 			return nil, err
 		}
-		checked[i].Compatibility = status
+		checked[i].CheckedRequirements = requirements
+		checked[i].Compatibility = CompatibilitySupported
+		for _, requirement := range requirements {
+			if requirement.Compatibility == CompatibilityUnsupported {
+				checked[i].Compatibility = CompatibilityUnsupported
+				break
+			}
+		}
 	}
 
 	return checked, nil
@@ -39,29 +74,4 @@ func withCompatibility(projects []Project) []ProjectWithCompatibility {
 		withCompatibility[i] = ProjectWithCompatibility{Project: project}
 	}
 	return withCompatibility
-}
-
-func compatibilityStatus(reports map[string]fact.Report, project Project) (CompatibilityStatus, error) {
-	supported, err := isProjectSupported(reports, project)
-	if err != nil {
-		return CompatibilityUnknown, err
-	}
-	if supported {
-		return CompatibilitySupported, nil
-	}
-	return CompatibilityUnsupported, nil
-}
-
-func isProjectSupported(reports map[string]fact.Report, project Project) (bool, error) {
-	for _, req := range project.Requirements {
-		supported, err := evaluateFactExpression(req.Expression, reports)
-		if err != nil {
-			return false, err
-		}
-		if !supported {
-			return false, nil
-		}
-	}
-
-	return true, nil
 }

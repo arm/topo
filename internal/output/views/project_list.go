@@ -17,8 +17,14 @@ const projectListTemplate = `
     {{ cloneCommand . }}
 {{- if .Requirements }}
   {{ blue "Requirements:" }}
+  {{- if .CheckedRequirements }}
+  {{- range .CheckedRequirements }}
+    {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Description }}
+  {{- end }}
+  {{- else }}
   {{- range .Requirements }}
     {{ .Description }}
+  {{- end }}
   {{- end }}
 {{- end }}
 {{- if .Description }}
