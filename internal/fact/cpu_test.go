@@ -14,6 +14,7 @@ func TestCPUProvider(t *testing.T) {
 		r := &runner.Fake{
 			Commands: map[string]runner.FakeResult{
 				"lscpu --json": {Output: `{"lscpu": [
+					{"field": "Architecture:", "data": "aarch64"},
 					{"field": "Model name:", "data": "A"},
 					{"field": "Core(s) per cluster:", "data": "2"},
 					{"field": "Cluster(s):", "data": "1"},
@@ -31,6 +32,16 @@ func TestCPUProvider(t *testing.T) {
 		require.NoError(t, report.Validate())
 		present := fact.Value{Type: "boolean", Boolean: true}
 		want := fact.Report{
+			"cpu0.architecture": {
+				Value:       fact.Value{Type: "string", Text: "aarch64"},
+				Label:       "CPU architecture",
+				Description: "Architecture reported by the target",
+			},
+			"cpu1.architecture": {
+				Value:       fact.Value{Type: "string", Text: "aarch64"},
+				Label:       "CPU architecture",
+				Description: "Architecture reported by the target",
+			},
 			"cpu0.name": {
 				Value:       fact.Value{Type: "string", Text: "A"},
 				Label:       "CPU model name",

@@ -18,10 +18,9 @@ type HardwareProfile struct {
 }
 
 type HostProcessor struct {
-	Architecture string   `yaml:"architecture" json:"architecture"`
-	Model        string   `yaml:"model" json:"model"`
-	Cores        int      `yaml:"cores" json:"cores"`
-	Features     []string `yaml:"features" json:"features"`
+	Model    string   `yaml:"model" json:"model"`
+	Cores    int      `yaml:"cores" json:"cores"`
+	Features []string `yaml:"features" json:"features"`
 }
 
 type RemoteProcessor struct {
@@ -44,9 +43,8 @@ func Hardware(ctx context.Context, r runner.Runner) (HardwareProfile, error) {
 			break
 		}
 		processor := HostProcessor{
-			Architecture: report[prefix+"architecture"].Value.Text,
-			Model:        name.Value.Text,
-			Cores:        int(report[prefix+"cores"].Value.Integer),
+			Model: name.Value.Text,
+			Cores: int(report[prefix+"cores"].Value.Integer),
 		}
 		for _, key := range keys {
 			if feature, found := strings.CutPrefix(key, prefix+"features."); found && report[key].Value.Boolean {

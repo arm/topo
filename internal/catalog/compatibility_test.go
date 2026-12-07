@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestAnnotateCompatibilityErrors(t *testing.T) {
+func TestAnnotateCompatibility(t *testing.T) {
 	for _, test := range []struct {
 		name       string
 		expression string
@@ -28,9 +28,7 @@ func TestAnnotateCompatibilityErrors(t *testing.T) {
 			assert.Nil(t, got)
 		})
 	}
-}
 
-func TestAnnotateCompatibility(t *testing.T) {
 	t.Run("supports project requiring SVE when target has SVE", func(t *testing.T) {
 		project := catalog.Project{
 			Name: "sve-project",

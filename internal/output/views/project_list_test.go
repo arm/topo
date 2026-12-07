@@ -253,9 +253,12 @@ name-of-other-project
 			map[string]any{
 				"name":        "name-of-project",
 				"description": "blah blah blah\n\nblah blah blah",
-				"features":    []any{"walnut", "almond"},
-				"url":         "url.git",
-				"ref":         "main",
+				"requirements": []any{
+					map[string]any{"description": "walnut", "expression": "true"},
+					map[string]any{"description": "almond", "expression": "true"},
+				},
+				"url": "url.git",
+				"ref": "main",
 			},
 		}
 
@@ -331,7 +334,7 @@ name-of-other-project
 			map[string]any{
 				"name":          "lasagne",
 				"description":   "",
-				"features":      nil,
+				"requirements":  nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "supported",
@@ -339,7 +342,7 @@ name-of-other-project
 			map[string]any{
 				"name":          "spaghetti",
 				"description":   "",
-				"features":      nil,
+				"requirements":  nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "unsupported",
@@ -369,11 +372,11 @@ name-of-other-project
 
 		want := []any{
 			map[string]any{
-				"name":        "name-of-project",
-				"description": "",
-				"features":    nil,
-				"url":         "url.git",
-				"ref":         "main",
+				"name":         "name-of-project",
+				"description":  "",
+				"requirements": nil,
+				"url":          "url.git",
+				"ref":          "main",
 			},
 		}
 
