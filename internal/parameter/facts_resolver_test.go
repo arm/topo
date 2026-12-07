@@ -105,7 +105,7 @@ func TestFactsResolver(t *testing.T) {
 		resolver := parameter.NewFactsResolver(t.Context(), "localhost", nil)
 		parameters := []parameter.Parameter{{
 			Name:   "MODEL",
-			Source: parameter.URLSource("https://picker.example/models"),
+			Source: parameter.BrowserPickerSource("https://picker.example/models"),
 		}}
 
 		got, err := resolver.Resolve(parameters)

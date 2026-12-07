@@ -179,12 +179,12 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", hintForDetectedValue)
 	})
 
-	t.Run("offers Ctrl+O for a URL source", func(t *testing.T) {
+	t.Run("offers Ctrl+O for a browser picker source", func(t *testing.T) {
 		var prompt term.Prompt
 		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil, true)
 		parameters := []parameter.Parameter{{
 			Name:   "MODEL",
-			Source: parameter.URLSource("https://picker.example/models"),
+			Source: parameter.BrowserPickerSource("https://picker.example/models"),
 		}}
 
 		_, err := resolver.Resolve(parameters)

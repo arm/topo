@@ -9,7 +9,7 @@ type FactSource string
 
 func (FactSource) parameterSource() {}
 
-// URLSource is the address of a browser picker.
-type URLSource string
+// BrowserPickerSource is the address of a browser picker.
+type BrowserPickerSource string
 
-func (URLSource) parameterSource() {}
+func (BrowserPickerSource) parameterSource() {}

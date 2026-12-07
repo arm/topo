@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/arm/topo/internal/output/term"
-	"github.com/arm/topo/internal/parameter/urlsource"
+	"github.com/arm/topo/internal/parameter/browser_picker"
 )
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
@@ -75,11 +75,11 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 		if detectedValue != nil {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
-		source, hasURLSource := parameter.Source.(URLSource)
-		offerBrowser := r.experimentalFeatures && hasURLSource
+		picker, hasBrowserPicker := parameter.Source.(BrowserPickerSource)
+		offerBrowser := r.experimentalFeatures && hasBrowserPicker
 		if offerBrowser {
 			actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
-				return urlsource.Pick(ctx, string(source))
+				return browser_picker.Pick(ctx, string(picker))
 			}))
 		}
 		value, err := r.readPrompt(term.Prompt{

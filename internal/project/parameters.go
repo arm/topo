@@ -108,19 +108,19 @@ func parseParameterSource(source *yaml.Node) (parameter.Source, error) {
 		}
 		return parameter.FactSource(key), nil
 	case yaml.MappingNode:
-		if len(source.Content) != 2 || source.Content[0].Value != "url" {
-			return nil, fmt.Errorf("source mapping must contain exactly one key: url")
+		if len(source.Content) != 2 || source.Content[0].Value != "browser_picker" {
+			return nil, fmt.Errorf("source mapping must contain exactly one key: browser_picker")
 		}
 		address := source.Content[1]
 		if address.Kind == yaml.AliasNode {
 			address = address.Alias
 		}
 		if address.Kind != yaml.ScalarNode || address.ShortTag() != "!!str" {
-			return nil, fmt.Errorf("source.url must be a string")
+			return nil, fmt.Errorf("source.browser_picker must be a string")
 		}
-		return parameter.URLSource(address.Value), nil
+		return parameter.BrowserPickerSource(address.Value), nil
 	default:
-		return nil, fmt.Errorf("source must be a scalar fact key or a mapping with a url key")
+		return nil, fmt.Errorf("source must be a scalar fact key or a mapping with a browser_picker key")
 	}
 }
 

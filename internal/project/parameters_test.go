@@ -40,12 +40,12 @@ func TestLoadParameters(t *testing.T) {
 		}, got)
 	})
 
-	t.Run("loads a URL as a parameter source", func(t *testing.T) {
+	t.Run("loads a browser picker as a parameter source", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
       source:
-        url: 'https://picker.example/models?format=gguf'
+        browser_picker: 'https://picker.example/models?format=gguf'
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
@@ -53,7 +53,7 @@ func TestLoadParameters(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
 			Name:   "MODEL",
-			Source: parameter.URLSource("https://picker.example/models?format=gguf"),
+			Source: parameter.BrowserPickerSource("https://picker.example/models?format=gguf"),
 		}}, got)
 	})
 
@@ -61,13 +61,16 @@ func TestLoadParameters(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: {url: 'file:///models'}
+      source: {browser_picker: 'file:///models'}
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{Name: "MODEL", Source: parameter.URLSource("file:///models")}}, got)
+		assert.Equal(t, []parameter.Parameter{{
+			Name:   "MODEL",
+			Source: parameter.BrowserPickerSource("file:///models"),
+		}}, got)
 	})
 
 	t.Run("rejects malformed sources", func(t *testing.T) {
@@ -76,11 +79,11 @@ func TestLoadParameters(t *testing.T) {
 			source string
 			want   string
 		}{
-			{"empty mapping", `{}`, "exactly one key: url"},
-			{"unknown key", `{fact: target.memory.total}`, "exactly one key: url"},
-			{"extra key", `{url: 'https://picker.example', other: value}`, "exactly one key: url"},
-			{"null URL", `{url: null}`, "source.url must be a string"},
-			{"non-string URL", `{url: 123}`, "source.url must be a string"},
+			{"empty mapping", `{}`, "exactly one key: browser_picker"},
+			{"bare URL key", `{url: 'https://picker.example'}`, "exactly one key: browser_picker"},
+			{"extra key", `{browser_picker: x, other: value}`, "exactly one key: browser_picker"},
+			{"null picker URL", `{browser_picker: null}`, "source.browser_picker must be a string"},
+			{"non-string picker URL", `{browser_picker: 123}`, "source.browser_picker must be a string"},
 			{"sequence", `[]`, "source must be a scalar fact key or a mapping"},
 		} {
 			t.Run(test.name, func(t *testing.T) {
