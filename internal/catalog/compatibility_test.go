@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/arm/topo/internal/catalog"
-	"github.com/arm/topo/internal/probe"
+	"github.com/arm/topo/internal/fact"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -14,15 +14,15 @@ func TestAnnotateCompatibilityErrors(t *testing.T) {
 		expression string
 		message    string
 	}{
-		{"rejects malformed CEL", "profile.", "compile requirement"},
-		{"rejects non-boolean results", "profile.TotalMemoryKb", "must return a boolean"},
-		{"returns runtime errors", `profile.HostProcessors[0].Features.size() > 0`, "evaluate requirement"},
+		{"rejects malformed CEL", "facts.", "compile requirement"},
+		{"rejects non-boolean results", `size(facts["target.memory"])`, "must return a boolean"},
+		{"returns runtime errors", `facts["target.memory"]["missing"] > 0`, "evaluate requirement"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			project := catalog.Project{Requirements: []catalog.Requirement{{Expression: test.expression}}}
-			profile := probe.HardwareProfile{}
+			reports := map[string]fact.Report{"target.memory": {}}
 
-			got, err := catalog.AnnotateCompatibility(&profile, []catalog.Project{project})
+			got, err := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
 
 			assert.ErrorContains(t, err, test.message)
 			assert.Nil(t, got)
@@ -35,17 +35,15 @@ func TestAnnotateCompatibility(t *testing.T) {
 		project := catalog.Project{
 			Name: "sve-project",
 			Requirements: []catalog.Requirement{
-				{Description: "SVE is enabled", Expression: `profile.HostProcessors.exists(p, "sve" in p.Features)`},
+				{Description: "SVE is enabled", Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`},
 			},
 		}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{
-			HostProcessors: []probe.HostProcessor{
-				{Features: []string{"asimd", "sve"}},
-			},
+		reports := map[string]fact.Report{
+			"target.cpu": {"cpu0.features.sve": {Value: fact.Value{Type: "boolean", Boolean: true}}},
 		}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilitySupported},
 		}
@@ -54,15 +52,13 @@ func TestAnnotateCompatibility(t *testing.T) {
 	})
 
 	t.Run("marks project unsupported when SVE is missing", func(t *testing.T) {
-		project := catalog.Project{Name: "sve-project", Requirements: []catalog.Requirement{{Expression: `profile.HostProcessors.exists(p, "sve" in p.Features)`}}}
+		project := catalog.Project{Name: "sve-project", Requirements: []catalog.Requirement{{Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`}}}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{
-			HostProcessors: []probe.HostProcessor{
-				{Features: []string{"asimd"}},
-			},
+		reports := map[string]fact.Report{
+			"target.cpu": {"cpu0.features.asimd": {Value: fact.Value{Type: "boolean", Boolean: true}}},
 		}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
 		}
@@ -71,15 +67,13 @@ func TestAnnotateCompatibility(t *testing.T) {
 	})
 
 	t.Run("supports project requiring NEON when target has NEON", func(t *testing.T) {
-		project := catalog.Project{Name: "neon-project", Requirements: []catalog.Requirement{{Expression: `profile.HostProcessors.exists(p, "asimd" in p.Features)`}}}
+		project := catalog.Project{Name: "neon-project", Requirements: []catalog.Requirement{{Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.asimd") && facts["target.cpu"][key] == true)`}}}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{
-			HostProcessors: []probe.HostProcessor{
-				{Features: []string{"asimd"}},
-			},
+		reports := map[string]fact.Report{
+			"target.cpu": {"cpu0.features.asimd": {Value: fact.Value{Type: "boolean", Boolean: true}}},
 		}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilitySupported},
 		}
@@ -88,15 +82,13 @@ func TestAnnotateCompatibility(t *testing.T) {
 	})
 
 	t.Run("marks project unsupported when NEON is missing", func(t *testing.T) {
-		project := catalog.Project{Name: "neon-project", Requirements: []catalog.Requirement{{Expression: `profile.HostProcessors.exists(p, "asimd" in p.Features)`}}}
+		project := catalog.Project{Name: "neon-project", Requirements: []catalog.Requirement{{Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.asimd") && facts["target.cpu"][key] == true)`}}}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{
-			HostProcessors: []probe.HostProcessor{
-				{Features: []string{"sve"}},
-			},
+		reports := map[string]fact.Report{
+			"target.cpu": {"cpu0.features.sve": {Value: fact.Value{Type: "boolean", Boolean: true}}},
 		}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
 		}
@@ -105,11 +97,11 @@ func TestAnnotateCompatibility(t *testing.T) {
 	})
 
 	t.Run("marks project unsupported when remoteproc is required but absent", func(t *testing.T) {
-		project := catalog.Project{Name: "rp-project", Requirements: []catalog.Requirement{{Expression: `size(profile.RemoteProcessors) > 0`}}}
+		project := catalog.Project{Name: "rp-project", Requirements: []catalog.Requirement{{Expression: `size(facts["target.remoteproc"]) > 0`}}}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{}
+		reports := map[string]fact.Report{"target.remoteproc": {}}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
 		}
@@ -118,15 +110,13 @@ func TestAnnotateCompatibility(t *testing.T) {
 	})
 
 	t.Run("marks project supported when remoteproc is required and present", func(t *testing.T) {
-		project := catalog.Project{Name: "rp-project", Requirements: []catalog.Requirement{{Expression: `size(profile.RemoteProcessors) > 0`}}}
+		project := catalog.Project{Name: "rp-project", Requirements: []catalog.Requirement{{Expression: `size(facts["target.remoteproc"]) > 0`}}}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{
-			RemoteProcessors: []probe.RemoteProcessor{
-				{Name: "m3"},
-			},
+		reports := map[string]fact.Report{
+			"target.remoteproc": {"remoteproc0.name": {Value: fact.Value{Type: "string", Text: "m3"}}},
 		}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilitySupported},
 		}
@@ -136,31 +126,30 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 	t.Run("supports project when every requirement is fulfilled", func(t *testing.T) {
 		project := catalog.Project{Name: "multi-feature-project", Requirements: []catalog.Requirement{
-			{Expression: `profile.HostProcessors.exists(p, "sve" in p.Features)`},
-			{Expression: `size(profile.RemoteProcessors) > 0`},
+			{Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`},
+			{Expression: `size(facts["target.remoteproc"]) > 0`},
 		}}
-		profile := probe.HardwareProfile{
-			HostProcessors:   []probe.HostProcessor{{Features: []string{"sve"}}},
-			RemoteProcessors: []probe.RemoteProcessor{{Name: "m3"}},
+		reports := map[string]fact.Report{
+			"target.cpu":        {"cpu0.features.sve": {Value: fact.Value{Type: "boolean", Boolean: true}}},
+			"target.remoteproc": {"remoteproc0.name": {Value: fact.Value{Type: "string", Text: "m3"}}},
 		}
 		want := []catalog.ProjectWithCompatibility{{Project: project, Compatibility: catalog.CompatibilitySupported}}
 
-		got, err := catalog.AnnotateCompatibility(&profile, []catalog.Project{project})
+		got, err := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
 
 		assert.NoError(t, err)
 		assert.Equal(t, want, got)
 	})
 
 	t.Run("marks project unsupported when only some requirements are fulfilled", func(t *testing.T) {
-		project := catalog.Project{Name: "multi-feature-project", Requirements: []catalog.Requirement{{Expression: `profile.HostProcessors.exists(p, "sve" in p.Features)`}, {Expression: `size(profile.RemoteProcessors) > 0`}}}
+		project := catalog.Project{Name: "multi-feature-project", Requirements: []catalog.Requirement{{Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`}, {Expression: `size(facts["target.remoteproc"]) > 0`}}}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{
-			HostProcessors: []probe.HostProcessor{
-				{Features: []string{"asimd", "sve"}},
-			},
+		reports := map[string]fact.Report{
+			"target.cpu":        {"cpu0.features.sve": {Value: fact.Value{Type: "boolean", Boolean: true}}},
+			"target.remoteproc": {},
 		}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
 		}
@@ -169,15 +158,14 @@ func TestAnnotateCompatibility(t *testing.T) {
 	})
 
 	t.Run("marks project unsupported when none of required features are present", func(t *testing.T) {
-		project := catalog.Project{Name: "multi-feature-project", Requirements: []catalog.Requirement{{Expression: `profile.HostProcessors.exists(p, "sve" in p.Features)`}, {Expression: `size(profile.RemoteProcessors) > 0`}}}
+		project := catalog.Project{Name: "multi-feature-project", Requirements: []catalog.Requirement{{Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`}, {Expression: `size(facts["target.remoteproc"]) > 0`}}}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{
-			HostProcessors: []probe.HostProcessor{
-				{Features: []string{"asimd"}},
-			},
+		reports := map[string]fact.Report{
+			"target.cpu":        {"cpu0.features.asimd": {Value: fact.Value{Type: "boolean", Boolean: true}}},
+			"target.remoteproc": {},
 		}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilityUnsupported},
 		}
@@ -188,9 +176,9 @@ func TestAnnotateCompatibility(t *testing.T) {
 	t.Run("supports project with no requirements and does not mutate input", func(t *testing.T) {
 		project := catalog.Project{Name: "plain"}
 		projects := []catalog.Project{project}
-		profile := probe.HardwareProfile{}
+		reports := map[string]fact.Report{}
 
-		got, err := catalog.AnnotateCompatibility(&profile, projects)
+		got, err := catalog.AnnotateCompatibility(reports, projects)
 		want := []catalog.ProjectWithCompatibility{
 			{Project: project, Compatibility: catalog.CompatibilitySupported},
 		}
@@ -198,7 +186,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 		assert.Equal(t, want, got)
 	})
 
-	t.Run("leaves compatibility unknown when profile is nil", func(t *testing.T) {
+	t.Run("leaves compatibility unknown when reports are nil", func(t *testing.T) {
 		project := catalog.Project{Name: "plain"}
 		projects := []catalog.Project{project}
 

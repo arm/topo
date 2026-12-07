@@ -5,8 +5,8 @@ import (
 	"os"
 
 	"github.com/arm/topo/internal/catalog"
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/views"
-	"github.com/arm/topo/internal/probe"
 	"github.com/arm/topo/internal/runner"
 	"github.com/arm/topo/internal/ssh"
 	"github.com/spf13/cobra"
@@ -36,17 +36,17 @@ var projectsCmd = &cobra.Command{
 			return err
 		}
 
-		var profile *probe.HardwareProfile
+		var reports map[string]fact.Report
 		if targetSelection, exists := lookupTarget(cmd); exists {
 			r := runner.For(ssh.NewDestination(targetSelection.value))
-			hwProfile, err := probe.Hardware(ctx, r)
+			targetReports, err := collectTargetFacts(ctx, r)
 			if err != nil {
 				return err
 			}
-			profile = &hwProfile
+			reports = targetReports
 		}
 
-		projectsWithCompatibility, err := catalog.AnnotateCompatibility(profile, projects)
+		projectsWithCompatibility, err := catalog.AnnotateCompatibility(reports, projects)
 		if err != nil {
 			return err
 		}

@@ -1,6 +1,6 @@
 package catalog
 
-import "github.com/arm/topo/internal/probe"
+import "github.com/arm/topo/internal/fact"
 
 type CompatibilityStatus string
 
@@ -15,17 +15,15 @@ type ProjectWithCompatibility struct {
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
-func AnnotateCompatibility(profile *probe.HardwareProfile, projects []Project) ([]ProjectWithCompatibility, error) {
-	if profile == nil {
+func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) ([]ProjectWithCompatibility, error) {
+	if reports == nil {
 		return withCompatibility(projects), nil
 	}
-
-	hardwareProfile := *profile
 
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
-		status, err := compatibilityStatus(hardwareProfile, project)
+		status, err := compatibilityStatus(reports, project)
 		if err != nil {
 			return nil, err
 		}
@@ -43,8 +41,8 @@ func withCompatibility(projects []Project) []ProjectWithCompatibility {
 	return withCompatibility
 }
 
-func compatibilityStatus(profile probe.HardwareProfile, project Project) (CompatibilityStatus, error) {
-	supported, err := isProjectSupported(profile, project)
+func compatibilityStatus(reports map[string]fact.Report, project Project) (CompatibilityStatus, error) {
+	supported, err := isProjectSupported(reports, project)
 	if err != nil {
 		return CompatibilityUnknown, err
 	}
@@ -54,9 +52,9 @@ func compatibilityStatus(profile probe.HardwareProfile, project Project) (Compat
 	return CompatibilityUnsupported, nil
 }
 
-func isProjectSupported(profile probe.HardwareProfile, project Project) (bool, error) {
+func isProjectSupported(reports map[string]fact.Report, project Project) (bool, error) {
 	for _, req := range project.Requirements {
-		supported, err := evaluateCompatibilityExpression(req.Expression, profile)
+		supported, err := evaluateFactExpression(req.Expression, reports)
 		if err != nil {
 			return false, err
 		}
