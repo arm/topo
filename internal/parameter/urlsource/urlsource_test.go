@@ -21,7 +21,7 @@ func TestPick(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			callbackURL := u.Query().Get("callback") + "?value=" + wantSelectedValue
+			callbackURL := u.Query().Get("topoCallback") + "?value=" + wantSelectedValue
 			return httpGET(ctx, callbackURL)
 		}
 
@@ -41,7 +41,7 @@ func TestPick(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return httpGET(ctx, u.Query().Get("callback")+"?value=homer")
+			return httpGET(ctx, u.Query().Get("topoCallback")+"?value=homer")
 		}
 
 		_, err := pick(ctx, "https://example.com", startLoopbackServer, launchBrowser)
