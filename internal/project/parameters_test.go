@@ -44,7 +44,8 @@ func TestLoadParameters(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: "url:https://picker.example/models?format=gguf"
+      source:
+        url: 'https://picker.example/models?format=gguf'
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
@@ -60,13 +61,40 @@ func TestLoadParameters(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: "url:file:///models"
+      source: {url: 'file:///models'}
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{Name: "MODEL", Source: parameter.URLSource("file:///models")}}, got)
+	})
+
+	t.Run("rejects malformed sources", func(t *testing.T) {
+		for _, test := range []struct {
+			name   string
+			source string
+			want   string
+		}{
+			{"empty mapping", `{}`, "exactly one key: url"},
+			{"unknown key", `{fact: target.memory.total}`, "exactly one key: url"},
+			{"extra key", `{url: 'https://picker.example', other: value}`, "exactly one key: url"},
+			{"null URL", `{url: null}`, "source.url must be a string"},
+			{"non-string URL", `{url: 123}`, "source.url must be a string"},
+			{"sequence", `[]`, "source must be a scalar fact key or a mapping"},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    MODEL:
+      source: `+test.source+"\n")
+
+				_, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+
+				require.ErrorContains(t, err, `invalid source for parameter "MODEL"`)
+				assert.ErrorContains(t, err, test.want)
+			})
+		}
 	})
 
 	t.Run("distinguishes an empty source from an omitted or null source", func(t *testing.T) {
