@@ -33,7 +33,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 		project := catalog.Project{
 			Name: "sve-project",
 			Requirements: []catalog.Requirement{
-				{Description: "SVE is enabled", Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`},
+				{Description: new("SVE is enabled"), Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`},
 			},
 		}
 		projects := []catalog.Project{project}

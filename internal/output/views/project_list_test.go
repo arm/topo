@@ -28,8 +28,8 @@ func TestProjectList(t *testing.T) {
 
 	t.Run("prints each requirement result even after a failed requirement", func(t *testing.T) {
 		project := catalog.Project{Name: "mixed", URL: "url.git", Requirements: []catalog.Requirement{
-			{Description: "Missing capability", Expression: "false"},
-			{Description: "Available capability", Expression: "true"},
+			{Description: new("Missing capability"), Expression: "false"},
+			{Description: new("Available capability"), Expression: "true"},
 		}}
 		reports := map[string]fact.Report{}
 		var outBuf bytes.Buffer
@@ -124,7 +124,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "blah blah blah",
-					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "true"}, {Description: new("almond"), Expression: "true"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -159,7 +159,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "This sentence exists purely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.",
-					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "true"}, {Description: new("almond"), Expression: "true"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -195,7 +195,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "blah blah blah\n\nblah blah blah",
-					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "true"}, {Description: new("almond"), Expression: "true"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -259,7 +259,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "blah blah blah\n\nblah blah blah",
-					Requirements: []catalog.Requirement{{Description: "walnut", Expression: "true"}, {Description: "almond", Expression: "true"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "true"}, {Description: new("almond"), Expression: "true"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -365,7 +365,6 @@ name-of-other-project
 				"name":          "lasagne",
 				"description":   "",
 				"features":      nil,
-				"requirements":  nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "supported",
@@ -374,7 +373,6 @@ name-of-other-project
 				"name":          "spaghetti",
 				"description":   "",
 				"features":      nil,
-				"requirements":  nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "unsupported",
@@ -404,12 +402,11 @@ name-of-other-project
 
 		want := []any{
 			map[string]any{
-				"name":         "name-of-project",
-				"description":  "",
-				"features":     nil,
-				"requirements": nil,
-				"url":          "url.git",
-				"ref":          "main",
+				"name":        "name-of-project",
+				"description": "",
+				"features":    nil,
+				"url":         "url.git",
+				"ref":         "main",
 			},
 		}
 
