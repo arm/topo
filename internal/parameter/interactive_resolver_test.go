@@ -3,6 +3,7 @@ package parameter_test
 import (
 	"testing"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter"
 	"github.com/stretchr/testify/assert"
@@ -11,7 +12,7 @@ import (
 
 func TestInteractiveResolver(t *testing.T) {
 	t.Run("resolves parameters in order", func(t *testing.T) {
-		resolver := parameter.NewInteractiveResolver(promptValues("hello", "8080"), term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), promptValues("hello", "8080"), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("old")}, {Name: "PORT"}}
 
 		got, err := resolver.Resolve(parameters)
@@ -22,7 +23,7 @@ func TestInteractiveResolver(t *testing.T) {
 
 	t.Run("shows parameter details", func(t *testing.T) {
 		var prompt term.Prompt
-		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", Description: "The greeting message", Example: "Hello"}}
 
 		_, err := resolver.Resolve(parameters)
@@ -34,7 +35,7 @@ func TestInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("does not create a change for an empty input on an absent parameter", func(t *testing.T) {
-		resolver := parameter.NewInteractiveResolver(promptValues(""), term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), promptValues(""), term.NewPalette(false), nil, nil, false)
 
 		got, err := resolver.Resolve([]parameter.Parameter{{Name: "OPTIONAL"}})
 
@@ -43,7 +44,7 @@ func TestInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("does not create a change for an accepted existing value", func(t *testing.T) {
-		resolver := parameter.NewInteractiveResolver(acceptPromptInitial, term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), acceptPromptInitial, term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("hello")}}
 
 		got, err := resolver.Resolve(parameters)
@@ -53,7 +54,7 @@ func TestInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("retains an existing empty value when accepted", func(t *testing.T) {
-		resolver := parameter.NewInteractiveResolver(acceptPromptInitial, term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), acceptPromptInitial, term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("")}}
 
 		got, err := resolver.Resolve(parameters)
@@ -63,7 +64,7 @@ func TestInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("unsets a cleared nonempty value", func(t *testing.T) {
-		resolver := parameter.NewInteractiveResolver(promptValues(""), term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), promptValues(""), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("hello")}}
 
 		got, err := resolver.Resolve(parameters)
@@ -74,7 +75,7 @@ func TestInteractiveResolver(t *testing.T) {
 
 	t.Run("shows reference paths and expressions", func(t *testing.T) {
 		var prompt term.Prompt
-		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", References: []parameter.Reference{
 			{Path: "app", Expression: "${GREETING:-default}/${GREETING:-other}"},
 		}}}
@@ -87,7 +88,7 @@ func TestInteractiveResolver(t *testing.T) {
 
 	t.Run("allows empty input without required references", func(t *testing.T) {
 		var prompt term.Prompt
-		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", References: []parameter.Reference{
 			{Expression: "${GREETING:-hello}/${GREETING:-${OTHER:?required}}"},
 		}}}
@@ -101,7 +102,7 @@ func TestInteractiveResolver(t *testing.T) {
 
 	t.Run("rejects missing required input", func(t *testing.T) {
 		var prompt term.Prompt
-		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil, false)
+		resolver := parameter.NewInteractiveResolver(t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "REQUIRED", References: []parameter.Reference{
 			{Expression: "${REQUIRED:?required}"},
 		}}}
@@ -113,7 +114,8 @@ func TestInteractiveResolver(t *testing.T) {
 		require.EqualError(t, validationErr, "REQUIRED is required, enter a value to continue")
 		assert.Equal(t, "   Enter a value to continue · Ctrl+C to cancel", prompt.Hint("", ""))
 		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint("value", ""))
-		assert.Equal(t,
+		assert.Equal(
+			t,
 			"   ✗ REQUIRED is required, enter a value to continue · Ctrl+C to cancel",
 			prompt.Hint("", validationErr.Error()),
 		)
@@ -123,7 +125,7 @@ func TestInteractiveResolver(t *testing.T) {
 		var prompt term.Prompt
 		prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_ARCH": new("aarch64")})
 		resolver := parameter.NewInteractiveResolver(
-			recordPrompt(&prompt), term.NewPalette(false), prefillResolver, false,
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), prefillResolver, nil, false,
 		)
 		parameters := []parameter.Parameter{{
 			Name: "DEVICE_ARCH", Description: "Architecture of the deployment target.",
@@ -148,7 +150,7 @@ func TestInteractiveResolver(t *testing.T) {
 		var prompt term.Prompt
 		prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_ARCH": new("aarch64")})
 		resolver := parameter.NewInteractiveResolver(
-			recordPrompt(&prompt), term.NewPalette(false), prefillResolver, false,
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), prefillResolver, nil, false,
 		)
 		parameters := []parameter.Parameter{{Name: "DEVICE_ARCH", ExistingValue: new("arm64")}}
 
@@ -165,7 +167,7 @@ func TestInteractiveResolver(t *testing.T) {
 		var prompt term.Prompt
 		prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_ARCH": new("aarch64")})
 		resolver := parameter.NewInteractiveResolver(
-			recordPrompt(&prompt), term.NewPalette(false), prefillResolver, false,
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), prefillResolver, nil, false,
 		)
 		parameters := []parameter.Parameter{{Name: "DEVICE_ARCH", ExistingValue: new("arm64")}}
 
@@ -179,9 +181,11 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", hintForDetectedValue)
 	})
 
-	t.Run("offers Ctrl+O for a URL source", func(t *testing.T) {
+	t.Run("offers Ctrl+O for a literal URL without a target", func(t *testing.T) {
 		var prompt term.Prompt
-		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil, true)
+		resolver := parameter.NewInteractiveResolver(
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.NoTargetEvaluator, true,
+		)
 		parameters := []parameter.Parameter{{
 			Name:   "MODEL",
 			Source: parameter.URLSource("https://picker.example/models"),
@@ -194,10 +198,27 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Contains(t, prompt.Hint(prompt.Initial, ""), "Ctrl+O to choose in browser")
 	})
 
+	t.Run("omits Ctrl+O for a URL that needs a target", func(t *testing.T) {
+		var prompt term.Prompt
+		resolver := parameter.NewInteractiveResolver(
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.NoTargetEvaluator, true,
+		)
+		parameters := []parameter.Parameter{{
+			Name:   "MODEL",
+			Source: parameter.URLSource("https://picker.example/models?memory={{ target.memory.total }}"),
+		}}
+
+		_, err := resolver.Resolve(parameters)
+
+		require.NoError(t, err)
+		assert.Empty(t, prompt.Actions)
+		assert.NotContains(t, prompt.Hint(prompt.Initial, ""), "Ctrl+O")
+	})
+
 	t.Run("uses an edit instead of the detected value", func(t *testing.T) {
 		prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_ARCH": new("aarch64")})
 		resolver := parameter.NewInteractiveResolver(
-			promptValues("arm64"), term.NewPalette(false), prefillResolver, false,
+			t.Context(), promptValues("arm64"), term.NewPalette(false), prefillResolver, nil, false,
 		)
 
 		got, err := resolver.Resolve([]parameter.Parameter{{Name: "DEVICE_ARCH"}})
@@ -210,7 +231,7 @@ func TestInteractiveResolver(t *testing.T) {
 		var prompt term.Prompt
 		prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_LABEL": new("")})
 		resolver := parameter.NewInteractiveResolver(
-			recordPrompt(&prompt), term.NewPalette(false), prefillResolver, false,
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), prefillResolver, nil, false,
 		)
 		parameters := []parameter.Parameter{{
 			Name: "DEVICE_LABEL", References: []parameter.Reference{{Expression: "${DEVICE_LABEL?required}"}},

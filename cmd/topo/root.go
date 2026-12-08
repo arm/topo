@@ -14,6 +14,8 @@ import (
 	"github.com/arm/topo/internal/output/logger"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter"
+	"github.com/arm/topo/internal/runner"
+	"github.com/arm/topo/internal/ssh"
 	"github.com/arm/topo/internal/version"
 	"github.com/spf13/cobra"
 )
@@ -295,13 +297,17 @@ func newConfigurationResolver(
 	interactive := promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin)
 	experimentalFeatures := experimentalFeaturesEnabled()
 	var factsResolver parameter.Resolver
+	var evaluate fact.Evaluator = fact.NoTargetEvaluator
 	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
-		factsResolver = parameter.NewFactsResolver(cmd.Context(), target.value, fact.BuiltinTargetProviders)
+		if target.value != "" {
+			evaluate = fact.NewLazyEvaluator(runner.For(ssh.NewDestination(target.value)))
+		}
+		factsResolver = parameter.NewFactsResolver(cmd.Context(), evaluate)
 	}
 	if interactive {
 		resolvers = append(resolvers, parameter.NewInteractiveResolverForTerminal(
-			os.Stdin, output, factsResolver, experimentalFeatures,
+			cmd.Context(), os.Stdin, output, factsResolver, evaluate, experimentalFeatures,
 		))
 	} else if factsResolver != nil {
 		resolvers = append(resolvers, factsResolver)
