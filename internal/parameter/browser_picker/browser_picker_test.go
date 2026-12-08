@@ -1,4 +1,4 @@
-package urlsource
+package browser_picker
 
 import (
 	"context"

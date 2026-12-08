@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/arm/topo/internal/env"
 	"github.com/arm/topo/internal/output/logger"
@@ -77,25 +76,21 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error
 
 	parameters := make([]parameter.Parameter, 0, len(raw.Metadata.Parameters))
 	for name, param := range raw.Metadata.Parameters {
-		parameters = append(parameters, parameter.Parameter{
-			Name:        name,
-			Description: param.Description,
-			Example:     param.Example,
-			Source:      parseParameterSource(param.Source),
-		})
+		p := parameter.Parameter{Name: name, Description: param.Description, Example: param.Example}
+		if param.Source.Kind != 0 {
+			if err := param.Source.Decode(&p.Source); err != nil {
+				return nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
+			}
+		}
+		if param.BrowserPicker.Kind != 0 {
+			if err := param.BrowserPicker.Decode(&p.BrowserPicker); err != nil {
+				return nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: %w", name, composeFilePath, err)
+			}
+		}
+		parameters = append(parameters, p)
 	}
 
 	return parameters, nil
-}
-
-func parseParameterSource(source *string) parameter.Source {
-	if source == nil {
-		return nil
-	}
-	if address, isURL := strings.CutPrefix(*source, "url:"); isURL {
-		return parameter.URLSource(address)
-	}
-	return parameter.FactSource(*source)
 }
 
 func collectParameterReferences(model map[string]any) map[string][]parameter.Reference {
@@ -149,7 +144,8 @@ type parameterMetadata struct {
 }
 
 type parameterFields struct {
-	Source      *string `yaml:"source,omitempty"`
-	Description string  `yaml:"description"`
-	Example     string  `yaml:"example,omitempty"`
+	Source        yaml.Node `yaml:"source,omitempty"`
+	BrowserPicker yaml.Node `yaml:"browser_picker,omitempty"`
+	Description   string    `yaml:"description"`
+	Example       string    `yaml:"example,omitempty"`
 }

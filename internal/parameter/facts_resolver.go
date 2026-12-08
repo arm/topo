@@ -21,11 +21,11 @@ func NewFactsResolver(ctx context.Context, evaluate fact.Evaluator) *FactsResolv
 func (r *FactsResolver) Resolve(parameters []Parameter) (Changes, error) {
 	changes := Changes{}
 	for _, parameter := range parameters {
-		source, ok := parameter.Source.(FactSource)
-		if !ok {
+		if parameter.Source == nil {
 			continue
 		}
-		value, err := r.evaluate(r.ctx, string(source))
+		source := *parameter.Source
+		value, err := r.evaluate(r.ctx, source)
 		if errors.Is(err, fact.ErrNoTarget) {
 			logger.Warn(fmt.Sprintf("cannot automatically configure parameter %q without a target; "+
 				"provide a target or supply this parameter manually", parameter.Name))

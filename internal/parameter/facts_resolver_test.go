@@ -23,9 +23,9 @@ func TestFactsResolver(t *testing.T) {
 		}
 		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		parameters := []parameter.Parameter{
-			{Name: "CORES", Source: parameter.FactSource("target.cpu.cpu0.cores")},
-			{Name: "CPU", Source: parameter.FactSource("target.cpu.cpu0.name")},
-			{Name: "MODEL", Source: parameter.URLSource("https://picker.example/models")},
+			{Name: "CORES", Source: new("target.cpu.cpu0.cores")},
+			{Name: "CPU", Source: new("target.cpu.cpu0.name")},
+			{Name: "MODEL", BrowserPicker: new("https://picker.example/models")},
 			{Name: "MANUAL"},
 		}
 
@@ -39,7 +39,7 @@ func TestFactsResolver(t *testing.T) {
 		missing := errors.New("fact not found")
 		evaluate := func(context.Context, string) (fact.Value, error) { return fact.Value{}, missing }
 		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
-		parameters := []parameter.Parameter{{Name: "CORES", Source: parameter.FactSource("target.cpu.cpu0.cores")}}
+		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu.cpu0.cores")}}
 
 		got, err := resolver.Resolve(parameters)
 
@@ -49,12 +49,32 @@ func TestFactsResolver(t *testing.T) {
 	})
 
 	t.Run("leaves direct sources unset without a target", func(t *testing.T) {
-		parameters := []parameter.Parameter{{Name: "CORES", Source: parameter.FactSource("target.cpu.cpu0.cores")}}
+		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu.cpu0.cores")}}
 		resolver := parameter.NewFactsResolver(t.Context(), fact.NoTargetEvaluator)
 
 		got, err := resolver.Resolve(parameters)
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
+	})
+
+	t.Run("CLI assignments and removals override fact sources", func(t *testing.T) {
+		cliResolver, err := parameter.NewCLIResolver([]string{"OVERRIDE=manual"}, []string{"REMOVE"})
+		require.NoError(t, err)
+		evaluate := func(_ context.Context, key string) (fact.Value, error) {
+			t.Fatalf("unexpected lookup of %q", key)
+			return fact.Value{}, nil
+		}
+		factsResolver := parameter.NewFactsResolver(t.Context(), evaluate)
+		resolver := parameter.NewStrictResolverChain(cliResolver, factsResolver)
+		parameters := []parameter.Parameter{
+			{Name: "OVERRIDE", Source: new("target.cpu.cpu0.cores")},
+			{Name: "REMOVE", Source: new("target.cpu.cpu0.cores")},
+		}
+
+		got, err := resolver.Resolve(parameters)
+
+		require.NoError(t, err)
+		assert.Equal(t, parameter.Changes{"OVERRIDE": new("manual"), "REMOVE": nil}, got)
 	})
 }
