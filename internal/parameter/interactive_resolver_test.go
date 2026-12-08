@@ -179,19 +179,24 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", hintForDetectedValue)
 	})
 
-	t.Run("offers Ctrl+O for a browser picker source", func(t *testing.T) {
+	t.Run("offers a browser picker alongside a detected value", func(t *testing.T) {
 		var prompt term.Prompt
-		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), nil, true)
+		prefill := parameter.NewStaticResolver(parameter.Changes{"MODEL": new("detected")})
+		resolver := parameter.NewInteractiveResolver(recordPrompt(&prompt), term.NewPalette(false), prefill, true)
 		parameters := []parameter.Parameter{{
-			Name:   "MODEL",
-			Source: parameter.BrowserPickerSource("https://picker.example/models"),
+			Name:          "MODEL",
+			Source:        new("target.example.model"),
+			BrowserPicker: new("https://picker.example/models"),
 		}}
 
 		_, err := resolver.Resolve(parameters)
 
 		require.NoError(t, err)
-		assert.Len(t, prompt.Actions, 1)
-		assert.Contains(t, prompt.Hint(prompt.Initial, ""), "Ctrl+O to choose in browser")
+		assert.Equal(t, "detected", prompt.Initial)
+		assert.Len(t, prompt.Actions, 2)
+		hint := prompt.Hint("edited", "")
+		assert.Contains(t, hint, "Ctrl+R to use detected value")
+		assert.Contains(t, hint, "Ctrl+O to choose in browser")
 	})
 
 	t.Run("uses an edit instead of the detected value", func(t *testing.T) {

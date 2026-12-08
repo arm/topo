@@ -75,11 +75,11 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 		if detectedValue != nil {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
-		picker, hasBrowserPicker := parameter.Source.(BrowserPickerSource)
-		offerBrowser := r.experimentalFeatures && hasBrowserPicker
+		picker := parameter.BrowserPicker
+		offerBrowser := r.experimentalFeatures && picker != nil
 		if offerBrowser {
 			actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
-				return browser_picker.Pick(ctx, string(picker))
+				return browser_picker.Pick(ctx, *picker)
 			}))
 		}
 		value, err := r.readPrompt(term.Prompt{

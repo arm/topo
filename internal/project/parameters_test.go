@@ -33,27 +33,28 @@ func TestLoadParameters(t *testing.T) {
 				Name:        "MEMORY_KIB",
 				Description: "Total target memory in KiB",
 				Example:     "1048576",
-				Source:      parameter.FactSource("target.memory.total"),
+				Source:      new("target.memory.total"),
 			},
 			{Name: "EMPTY"},
 			{Name: "UNSET"},
 		}, got)
 	})
 
-	t.Run("loads a browser picker as a parameter source", func(t *testing.T) {
+	t.Run("loads a browser picker alongside a fact source", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source:
-        browser_picker: 'https://picker.example/models?format=gguf'
+      source: target.memory.total
+      browser_picker: 'https://picker.example/models?format=gguf'
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
-			Name:   "MODEL",
-			Source: parameter.BrowserPickerSource("https://picker.example/models?format=gguf"),
+			Name:          "MODEL",
+			Source:        new("target.memory.total"),
+			BrowserPicker: new("https://picker.example/models?format=gguf"),
 		}}, got)
 	})
 
@@ -61,41 +62,38 @@ func TestLoadParameters(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: {browser_picker: 'file:///models'}
+      browser_picker: 'file:///models'
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
-			Name:   "MODEL",
-			Source: parameter.BrowserPickerSource("file:///models"),
+			Name:          "MODEL",
+			BrowserPicker: new("file:///models"),
 		}}, got)
 	})
 
-	t.Run("rejects malformed sources", func(t *testing.T) {
+	t.Run("rejects invalid source and browser picker definitions", func(t *testing.T) {
 		for _, test := range []struct {
-			name   string
-			source string
-			want   string
+			name  string
+			field string
+			value string
 		}{
-			{"empty mapping", `{}`, "exactly one key: browser_picker"},
-			{"bare URL key", `{url: 'https://picker.example'}`, "exactly one key: browser_picker"},
-			{"extra key", `{browser_picker: x, other: value}`, "exactly one key: browser_picker"},
-			{"null picker URL", `{browser_picker: null}`, "source.browser_picker must be a string"},
-			{"non-string picker URL", `{browser_picker: 123}`, "source.browser_picker must be a string"},
-			{"sequence", `[]`, "source must be a scalar fact key or a mapping"},
+			{"nested picker", "source", `{browser_picker: 'https://picker.example'}`},
+			{"source sequence", "source", `[]`},
+			{"null picker URL", "browser_picker", `null`},
+			{"non-string picker URL", "browser_picker", `123`},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: `+test.source+"\n")
+      `+test.field+": "+test.value+"\n")
 
 				_, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
-				require.ErrorContains(t, err, `invalid source for parameter "MODEL"`)
-				assert.ErrorContains(t, err, test.want)
+				assert.ErrorContains(t, err, `invalid `+test.field+` for parameter "MODEL"`)
 			})
 		}
 	})
@@ -112,7 +110,7 @@ func TestLoadParameters(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
-			{Name: "EMPTY", Source: parameter.FactSource("")},
+			{Name: "EMPTY", Source: new("")},
 			{Name: "OMITTED"},
 			{Name: "NULL_SOURCE"},
 		}, got)

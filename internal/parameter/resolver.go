@@ -8,7 +8,8 @@ import (
 
 type Parameter struct {
 	Name          string
-	Source        Source
+	Source        *string // Dotted path to a target fact.
+	BrowserPicker *string // URL for interactive selection.
 	Description   string
 	Example       string
 	ExistingValue *string

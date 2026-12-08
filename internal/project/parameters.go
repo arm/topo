@@ -76,52 +76,26 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error
 
 	parameters := make([]parameter.Parameter, 0, len(raw.Metadata.Parameters))
 	for name, param := range raw.Metadata.Parameters {
-		source, err := parseParameterSource(&param.Source)
-		if err != nil {
-			return nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
+		p := parameter.Parameter{Name: name, Description: param.Description, Example: param.Example}
+		if param.Source.Kind != 0 {
+			if err := param.Source.Decode(&p.Source); err != nil {
+				return nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
+			}
 		}
-		parameters = append(parameters, parameter.Parameter{
-			Name:        name,
-			Description: param.Description,
-			Example:     param.Example,
-			Source:      source,
-		})
+		picker := &param.BrowserPicker
+		if picker.Kind == yaml.AliasNode {
+			picker = picker.Alias
+		}
+		if picker.Kind != 0 {
+			if picker.Kind != yaml.ScalarNode || picker.ShortTag() != "!!str" {
+				return nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: expected a string", name, composeFilePath)
+			}
+			p.BrowserPicker = new(picker.Value)
+		}
+		parameters = append(parameters, p)
 	}
 
 	return parameters, nil
-}
-
-func parseParameterSource(source *yaml.Node) (parameter.Source, error) {
-	if source.Kind == yaml.AliasNode {
-		source = source.Alias
-	}
-	switch source.Kind {
-	case 0:
-		return nil, nil
-	case yaml.ScalarNode:
-		if source.ShortTag() == "!!null" {
-			return nil, nil
-		}
-		var key string
-		if err := source.Decode(&key); err != nil {
-			return nil, err
-		}
-		return parameter.FactSource(key), nil
-	case yaml.MappingNode:
-		if len(source.Content) != 2 || source.Content[0].Value != "browser_picker" {
-			return nil, fmt.Errorf("source mapping must contain exactly one key: browser_picker")
-		}
-		address := source.Content[1]
-		if address.Kind == yaml.AliasNode {
-			address = address.Alias
-		}
-		if address.Kind != yaml.ScalarNode || address.ShortTag() != "!!str" {
-			return nil, fmt.Errorf("source.browser_picker must be a string")
-		}
-		return parameter.BrowserPickerSource(address.Value), nil
-	default:
-		return nil, fmt.Errorf("source must be a scalar fact key or a mapping with a browser_picker key")
-	}
 }
 
 func collectParameterReferences(model map[string]any) map[string][]parameter.Reference {
@@ -175,7 +149,8 @@ type parameterMetadata struct {
 }
 
 type parameterFields struct {
-	Source      yaml.Node `yaml:"source,omitempty"`
-	Description string    `yaml:"description"`
-	Example     string    `yaml:"example,omitempty"`
+	Source        yaml.Node `yaml:"source,omitempty"`
+	BrowserPicker yaml.Node `yaml:"browser_picker,omitempty"`
+	Description   string    `yaml:"description"`
+	Example       string    `yaml:"example,omitempty"`
 }
