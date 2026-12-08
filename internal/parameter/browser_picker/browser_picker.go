@@ -1,4 +1,4 @@
-package urlsource
+package browser_picker
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 )
 
 // Pick starts a callback server, launches the browser, and returns the selected value.
-// The picker receives the callback URL in callback and submits its selection with
-// GET <callback>?value=<URL-encoded selection>.
+// The picker receives the callback URL in the topoCallback query parameter and
+// submits its selection with GET <callback URL>?value=<URL-encoded selection>.
 func Pick(ctx context.Context, address string) (string, error) {
 	return pick(ctx, address, startLoopbackServer, openBrowser)
 }
@@ -53,7 +53,7 @@ func pick(
 		}
 	}()
 
-	q.Set("callback", server.CallbackURL())
+	q.Set("topoCallback", server.CallbackURL())
 	urlToOpen.RawQuery = q.Encode()
 
 	ctx, cancel := context.WithCancelCause(ctx)

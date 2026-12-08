@@ -6,35 +6,40 @@ import (
 	"os"
 	"strings"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
-	"github.com/arm/topo/internal/parameter/urlsource"
+	"github.com/arm/topo/internal/parameter/browser_picker"
 )
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
 type InteractiveResolver struct {
+	ctx                  context.Context
 	readPrompt           func(term.Prompt) (string, error)
 	palette              term.Palette
 	prefillResolver      Resolver
+	evaluate             fact.Evaluator
 	experimentalFeatures bool
 }
 
 func NewInteractiveResolverForTerminal(
-	in, out *os.File, prefillResolver Resolver, experimentalFeatures bool,
+	ctx context.Context, in, out *os.File, prefillResolver Resolver, evaluate fact.Evaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	readPrompt := func(prompt term.Prompt) (string, error) {
 		return term.ReadPrompt(in, out, prompt)
 	}
-	return NewInteractiveResolver(readPrompt, term.NewPaletteFor(out), prefillResolver, experimentalFeatures)
+	return NewInteractiveResolver(ctx, readPrompt, term.NewPaletteFor(out), prefillResolver, evaluate, experimentalFeatures)
 }
 
 func NewInteractiveResolver(
-	readPrompt func(term.Prompt) (string, error), palette term.Palette, prefillResolver Resolver,
-	experimentalFeatures bool,
+	ctx context.Context, readPrompt func(term.Prompt) (string, error), palette term.Palette,
+	prefillResolver Resolver, evaluate fact.Evaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	return &InteractiveResolver{
+		ctx:                  ctx,
 		readPrompt:           readPrompt,
 		palette:              palette,
 		prefillResolver:      prefillResolver,
+		evaluate:             evaluate,
 		experimentalFeatures: experimentalFeatures,
 	}
 }
@@ -75,12 +80,15 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 		if detectedValue != nil {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
-		source, hasURLSource := parameter.Source.(URLSource)
-		offerBrowser := r.experimentalFeatures && hasURLSource
-		if offerBrowser {
-			actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
-				return urlsource.Pick(ctx, string(source))
-			}))
+		offerBrowser := false
+		if r.experimentalFeatures && parameter.BrowserPicker != nil {
+			destination, err := Substitute(r.ctx, *parameter.BrowserPicker, r.evaluate)
+			if err == nil {
+				offerBrowser = true
+				actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
+					return browser_picker.Pick(ctx, destination)
+				}))
+			}
 		}
 		value, err := r.readPrompt(term.Prompt{
 			Validate: validate,

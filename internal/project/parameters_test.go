@@ -33,57 +33,70 @@ func TestLoadParameters(t *testing.T) {
 				Name:        "MEMORY_KIB",
 				Description: "Total target memory in KiB",
 				Example:     "1048576",
-				Source:      parameter.FactSource("target.memory.total"),
+				Source:      new("target.memory.total"),
 			},
 			{Name: "EMPTY"},
 			{Name: "UNSET"},
 		}, got)
 	})
 
-	t.Run("loads a URL as a parameter source", func(t *testing.T) {
+	t.Run("loads a browser picker", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: "url:https://picker.example/models?format=gguf"
+      browser_picker: 'https://picker.example/models?format=gguf'
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
-			Name:   "MODEL",
-			Source: parameter.URLSource("https://picker.example/models?format=gguf"),
+			Name:          "MODEL",
+			BrowserPicker: new("https://picker.example/models?format=gguf"),
 		}}, got)
 	})
 
-	t.Run("loads a picker address without validating it", func(t *testing.T) {
-		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+	t.Run("rejects invalid source and browser picker definitions", func(t *testing.T) {
+		for _, test := range []struct {
+			name  string
+			field string
+			value string
+		}{
+			{"nested picker", "source", `{browser_picker: 'https://picker.example'}`},
+			{"source sequence", "source", `[]`},
+			{"picker mapping", "browser_picker", `{url: 'https://picker.example'}`},
+			{"picker sequence", "browser_picker", `[]`},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: "url:file:///models"
-`)
+      `+test.field+": "+test.value+"\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+				_, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
-		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{Name: "MODEL", Source: parameter.URLSource("file:///models")}}, got)
+				assert.ErrorContains(t, err, `invalid `+test.field+` for parameter "MODEL"`)
+			})
+		}
 	})
 
-	t.Run("distinguishes an empty source from an omitted or null source", func(t *testing.T) {
+	t.Run("decodes source and browser picker as optional strings", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
-    EMPTY: {source: ""}
+    EMPTY: {source: "", browser_picker: ""}
     OMITTED: {}
-    NULL_SOURCE: {source: null}
+    NULL_FIELDS: {source: null, browser_picker: null}
+    NUMBER: {source: 123, browser_picker: 123}
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
-			{Name: "EMPTY", Source: parameter.FactSource("")},
+			{Name: "EMPTY", Source: new(""), BrowserPicker: new("")},
 			{Name: "OMITTED"},
-			{Name: "NULL_SOURCE"},
+			{Name: "NULL_FIELDS"},
+			{Name: "NUMBER", Source: new("123"), BrowserPicker: new("123")},
 		}, got)
 	})
 
