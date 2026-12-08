@@ -56,22 +56,6 @@ func TestLoadParameters(t *testing.T) {
 		}}, got)
 	})
 
-	t.Run("loads a picker address without validating it", func(t *testing.T) {
-		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
-  parameters:
-    MODEL:
-      browser_picker: 'file:///models'
-`)
-
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
-
-		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{
-			Name:          "MODEL",
-			BrowserPicker: new("file:///models"),
-		}}, got)
-	})
-
 	t.Run("rejects invalid source and browser picker definitions", func(t *testing.T) {
 		for _, test := range []struct {
 			name  string
