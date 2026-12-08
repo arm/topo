@@ -82,15 +82,10 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error
 				return nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
 			}
 		}
-		picker := &param.BrowserPicker
-		if picker.Kind == yaml.AliasNode {
-			picker = picker.Alias
-		}
-		if picker.Kind != 0 {
-			if picker.Kind != yaml.ScalarNode || picker.ShortTag() != "!!str" {
-				return nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: expected a string", name, composeFilePath)
+		if param.BrowserPicker.Kind != 0 {
+			if err := param.BrowserPicker.Decode(&p.BrowserPicker); err != nil {
+				return nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: %w", name, composeFilePath, err)
 			}
-			p.BrowserPicker = new(picker.Value)
 		}
 		parameters = append(parameters, p)
 	}

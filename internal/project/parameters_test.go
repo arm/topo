@@ -40,11 +40,10 @@ func TestLoadParameters(t *testing.T) {
 		}, got)
 	})
 
-	t.Run("loads a browser picker alongside a fact source", func(t *testing.T) {
+	t.Run("loads a browser picker", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: target.memory.total
       browser_picker: 'https://picker.example/models?format=gguf'
 `)
 
@@ -53,7 +52,6 @@ func TestLoadParameters(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
 			Name:          "MODEL",
-			Source:        new("target.memory.total"),
 			BrowserPicker: new("https://picker.example/models?format=gguf"),
 		}}, got)
 	})
@@ -82,8 +80,8 @@ func TestLoadParameters(t *testing.T) {
 		}{
 			{"nested picker", "source", `{browser_picker: 'https://picker.example'}`},
 			{"source sequence", "source", `[]`},
-			{"null picker URL", "browser_picker", `null`},
-			{"non-string picker URL", "browser_picker", `123`},
+			{"picker mapping", "browser_picker", `{url: 'https://picker.example'}`},
+			{"picker sequence", "browser_picker", `[]`},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
@@ -98,21 +96,23 @@ func TestLoadParameters(t *testing.T) {
 		}
 	})
 
-	t.Run("distinguishes an empty source from an omitted or null source", func(t *testing.T) {
+	t.Run("decodes source and browser picker as optional strings", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
-    EMPTY: {source: ""}
+    EMPTY: {source: "", browser_picker: ""}
     OMITTED: {}
-    NULL_SOURCE: {source: null}
+    NULL_FIELDS: {source: null, browser_picker: null}
+    NUMBER: {source: 123, browser_picker: 123}
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
-			{Name: "EMPTY", Source: new("")},
+			{Name: "EMPTY", Source: new(""), BrowserPicker: new("")},
 			{Name: "OMITTED"},
-			{Name: "NULL_SOURCE"},
+			{Name: "NULL_FIELDS"},
+			{Name: "NUMBER", Source: new("123"), BrowserPicker: new("123")},
 		}, got)
 	})
 
