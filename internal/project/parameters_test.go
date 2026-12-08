@@ -40,63 +40,133 @@ func TestLoadParameters(t *testing.T) {
 		}, got)
 	})
 
-	t.Run("loads a browser picker", func(t *testing.T) {
-		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+	t.Run("browser picker", func(t *testing.T) {
+		t.Run("uses the Topo project name for a picker declared in another Compose file", func(t *testing.T) {
+			base := testutil.RequireWriteComposeFile(t, t.TempDir(), `name: compose-demo
+x-topo:
+  name: model-demo
+`)
+			override := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
       browser_picker: 'https://picker.example/models?format=gguf'
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+			got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
-		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{
-			Name:          "MODEL",
-			BrowserPicker: new("https://picker.example/models?format=gguf"),
-		}}, got)
+			require.NoError(t, err)
+			assert.Equal(t, []parameter.Parameter{{
+				Name: "MODEL",
+				BrowserPicker: &parameter.BrowserPicker{
+					Address:     "https://picker.example/models?format=gguf",
+					ProjectName: "model-demo",
+				},
+			}}, got)
+		})
+
+		t.Run("uses the first Topo project name when a later file also names the project", func(t *testing.T) {
+			base := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  name: original-demo
+  parameters:
+    MODEL:
+      browser_picker: 'https://picker.example/models'
+`)
+			override := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  name: renamed-demo
+`)
+
+			got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
+
+			require.NoError(t, err)
+			assert.Equal(t, []parameter.Parameter{{
+				Name: "MODEL",
+				BrowserPicker: &parameter.BrowserPicker{
+					Address:     "https://picker.example/models",
+					ProjectName: "original-demo",
+				},
+			}}, got)
+		})
+
+		t.Run("rejects non-scalar browser picker definitions", func(t *testing.T) {
+			for _, test := range []struct {
+				name  string
+				value string
+			}{
+				{"mapping", `{url: 'https://picker.example'}`},
+				{"sequence", `[]`},
+			} {
+				t.Run(test.name, func(t *testing.T) {
+					path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    MODEL:
+      browser_picker: `+test.value+"\n")
+
+					_, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+
+					assert.ErrorContains(t, err, `invalid browser_picker for parameter "MODEL"`)
+				})
+			}
+		})
+
+		t.Run("decodes browser picker as an optional string", func(t *testing.T) {
+			path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    EMPTY: {browser_picker: ""}
+    OMITTED: {}
+    NULL_FIELDS: {browser_picker: null}
+    NUMBER: {browser_picker: 123}
+`)
+
+			got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+
+			require.NoError(t, err)
+			assert.ElementsMatch(t, []parameter.Parameter{
+				{Name: "EMPTY", BrowserPicker: &parameter.BrowserPicker{Address: ""}},
+				{Name: "OMITTED"},
+				{Name: "NULL_FIELDS"},
+				{Name: "NUMBER", BrowserPicker: &parameter.BrowserPicker{Address: "123"}},
+			}, got)
+		})
 	})
 
-	t.Run("rejects invalid source and browser picker definitions", func(t *testing.T) {
+	t.Run("rejects non-scalar source definitions", func(t *testing.T) {
 		for _, test := range []struct {
 			name  string
-			field string
 			value string
 		}{
-			{"nested picker", "source", `{browser_picker: 'https://picker.example'}`},
-			{"source sequence", "source", `[]`},
-			{"picker mapping", "browser_picker", `{url: 'https://picker.example'}`},
-			{"picker sequence", "browser_picker", `[]`},
+			{"nested picker", `{browser_picker: 'https://picker.example'}`},
+			{"sequence", `[]`},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      `+test.field+": "+test.value+"\n")
+      source: `+test.value+"\n")
 
 				_, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
-				assert.ErrorContains(t, err, `invalid `+test.field+` for parameter "MODEL"`)
+				assert.ErrorContains(t, err, `invalid source for parameter "MODEL"`)
 			})
 		}
 	})
 
-	t.Run("decodes source and browser picker as optional strings", func(t *testing.T) {
+	t.Run("decodes source as an optional string", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
-    EMPTY: {source: "", browser_picker: ""}
+    EMPTY: {source: ""}
     OMITTED: {}
-    NULL_FIELDS: {source: null, browser_picker: null}
-    NUMBER: {source: 123, browser_picker: 123}
+    NULL_FIELDS: {source: null}
+    NUMBER: {source: 123}
 `)
 
 		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
-			{Name: "EMPTY", Source: new(""), BrowserPicker: new("")},
+			{Name: "EMPTY", Source: new("")},
 			{Name: "OMITTED"},
 			{Name: "NULL_FIELDS"},
-			{Name: "NUMBER", Source: new("123"), BrowserPicker: new("123")},
+			{Name: "NUMBER", Source: new("123")},
 		}, got)
 	})
 

@@ -81,12 +81,12 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
 		offerBrowser := false
-		if r.experimentalFeatures && parameter.BrowserPicker != nil {
-			destination, err := Substitute(r.ctx, *parameter.BrowserPicker, r.evaluate)
+		if picker := parameter.BrowserPicker; r.experimentalFeatures && picker != nil {
+			destination, err := Substitute(r.ctx, picker.Address, r.evaluate)
 			if err == nil {
 				offerBrowser = true
 				actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
-					return browser_picker.Pick(ctx, destination)
+					return browser_picker.Pick(ctx, destination, picker.ProjectName)
 				}))
 			}
 		}

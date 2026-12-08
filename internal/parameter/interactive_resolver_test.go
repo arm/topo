@@ -188,7 +188,7 @@ func TestInteractiveResolver(t *testing.T) {
 		)
 		parameters := []parameter.Parameter{{
 			Name:          "MODEL",
-			BrowserPicker: new("https://picker.example/models"),
+			BrowserPicker: &parameter.BrowserPicker{Address: "https://picker.example/models"},
 		}}
 
 		_, err := resolver.Resolve(parameters)
@@ -204,8 +204,10 @@ func TestInteractiveResolver(t *testing.T) {
 			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.NoTargetEvaluator, true,
 		)
 		parameters := []parameter.Parameter{{
-			Name:          "MODEL",
-			BrowserPicker: new("https://picker.example/models?memory={{ target.memory.total }}"),
+			Name: "MODEL",
+			BrowserPicker: &parameter.BrowserPicker{
+				Address: "https://picker.example/models?memory={{ target.memory.total }}",
+			},
 		}}
 
 		_, err := resolver.Resolve(parameters)

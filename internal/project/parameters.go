@@ -15,24 +15,28 @@ import (
 
 func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
 	composeFiles := scope.ComposeFiles
-	var parameters []parameter.Parameter
+	var declarations []parameterDeclaration
+	var firstProjectName *string
 	parameterIndexes := make(map[string]int)
 	for _, composeFile := range composeFiles {
-		declared, err := loadParameterMetadata(composeFile)
+		declared, name, err := loadParameterMetadata(composeFile)
 		if err != nil {
 			return nil, err
 		}
+		if firstProjectName == nil {
+			firstProjectName = name
+		}
 		for _, declaration := range declared {
 			if index, exists := parameterIndexes[declaration.Name]; exists {
-				parameters[index] = declaration
+				declarations[index] = declaration
 				continue
 			}
-			parameterIndexes[declaration.Name] = len(parameters)
-			parameters = append(parameters, declaration)
+			parameterIndexes[declaration.Name] = len(declarations)
+			declarations = append(declarations, declaration)
 		}
 	}
-	if len(parameters) == 0 {
-		return parameters, nil
+	if len(declarations) == 0 {
+		return nil, nil
 	}
 
 	environmentFiles := scope.EnvFiles
@@ -46,27 +50,41 @@ func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
 		return nil, err
 	}
 	references := collectParameterReferences(parsedComposeConfig)
-	for i := range parameters {
-		param := &parameters[i]
-		param.References = references[param.Name]
+	var projectName string
+	if firstProjectName != nil {
+		projectName = *firstProjectName
+	}
+	parameters := make([]parameter.Parameter, 0, len(declarations))
+	for _, declaration := range declarations {
+		param := parameter.Parameter{
+			Name:        declaration.Name,
+			Description: declaration.Description,
+			Example:     declaration.Example,
+			Source:      declaration.Source,
+			References:  references[declaration.Name],
+		}
+		if address := declaration.BrowserPicker; address != nil {
+			param.BrowserPicker = &parameter.BrowserPicker{Address: *address, ProjectName: projectName}
+		}
 		if value, present := currentValues[param.Name]; present {
 			param.ExistingValue = &value
 		}
+		parameters = append(parameters, param)
 	}
 	return parameters, nil
 }
 
-func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error) {
+func loadParameterMetadata(composeFilePath string) ([]parameterDeclaration, *string, error) {
 	reader, err := os.Open(composeFilePath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open compose file: %w", err)
+		return nil, nil, fmt.Errorf("failed to open compose file: %w", err)
 	}
 	defer reader.Close() //nolint:errcheck
 
 	var raw parameterFile
 	decoder := yaml.NewDecoder(reader)
 	if err := decoder.Decode(&raw); err != nil {
-		return nil, fmt.Errorf("failed to decode project metadata: %w", err)
+		return nil, nil, fmt.Errorf("failed to decode project metadata: %w", err)
 	}
 
 	if len(raw.Metadata.Parameters) == 0 && len(raw.Metadata.Args) > 0 {
@@ -74,23 +92,23 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error
 		raw.Metadata.Parameters = raw.Metadata.Args
 	}
 
-	parameters := make([]parameter.Parameter, 0, len(raw.Metadata.Parameters))
+	declarations := make([]parameterDeclaration, 0, len(raw.Metadata.Parameters))
 	for name, param := range raw.Metadata.Parameters {
-		p := parameter.Parameter{Name: name, Description: param.Description, Example: param.Example}
+		declaration := parameterDeclaration{Name: name, Description: param.Description, Example: param.Example}
 		if param.Source.Kind != 0 {
-			if err := param.Source.Decode(&p.Source); err != nil {
-				return nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
+			if err := param.Source.Decode(&declaration.Source); err != nil {
+				return nil, nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
 			}
 		}
 		if param.BrowserPicker.Kind != 0 {
-			if err := param.BrowserPicker.Decode(&p.BrowserPicker); err != nil {
-				return nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: %w", name, composeFilePath, err)
+			if err := param.BrowserPicker.Decode(&declaration.BrowserPicker); err != nil {
+				return nil, nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: %w", name, composeFilePath, err)
 			}
 		}
-		parameters = append(parameters, p)
+		declarations = append(declarations, declaration)
 	}
 
-	return parameters, nil
+	return declarations, raw.Metadata.Name, nil
 }
 
 func collectParameterReferences(model map[string]any) map[string][]parameter.Reference {
@@ -134,11 +152,20 @@ func collectParameterReferences(model map[string]any) map[string][]parameter.Ref
 	return references
 }
 
+type parameterDeclaration struct {
+	Name          string
+	Description   string
+	Example       string
+	Source        *string
+	BrowserPicker *string
+}
+
 type parameterFile struct {
 	Metadata parameterMetadata `yaml:"x-topo"`
 }
 
 type parameterMetadata struct {
+	Name       *string                    `yaml:"name"`
 	Parameters map[string]parameterFields `yaml:"parameters,omitempty"`
 	Args       map[string]parameterFields `yaml:"args,omitempty"`
 }

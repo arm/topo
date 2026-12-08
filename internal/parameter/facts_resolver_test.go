@@ -25,7 +25,6 @@ func TestFactsResolver(t *testing.T) {
 		parameters := []parameter.Parameter{
 			{Name: "CORES", Source: new("target.cpu.cpu0.cores")},
 			{Name: "CPU", Source: new("target.cpu.cpu0.name")},
-			{Name: "MODEL", BrowserPicker: new("https://picker.example/models")},
 			{Name: "MANUAL"},
 		}
 

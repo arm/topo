@@ -25,7 +25,7 @@ func TestPick(t *testing.T) {
 			return httpGET(ctx, callbackURL)
 		}
 
-		got, err := pick(t.Context(), "https://foo-bar", startFakeServer, launchBrowser)
+		got, err := pick(t.Context(), "https://foo-bar", "model-demo", startFakeServer, launchBrowser)
 
 		require.NoError(t, err)
 		assert.Equal(t, wantSelectedValue, got)
@@ -44,7 +44,7 @@ func TestPick(t *testing.T) {
 			return httpGET(ctx, u.Query().Get("topoCallback")+"?value=homer")
 		}
 
-		_, err := pick(ctx, "https://example.com", startLoopbackServer, launchBrowser)
+		_, err := pick(ctx, "https://example.com", "model-demo", startLoopbackServer, launchBrowser)
 
 		require.NoError(t, err)
 		select {
@@ -55,20 +55,24 @@ func TestPick(t *testing.T) {
 		}
 	})
 
-	t.Run("preserves query parameters", func(t *testing.T) {
-		destination := "https://lolcathost:1337?cats=no&dogs=yes"
+	t.Run("adds the Topo project name while preserving picker filters", func(t *testing.T) {
+		destination := "https://picker.example/models?format=gguf&topoProjectName=stale"
+		projectName := "Model demo & chat"
+		stop := errors.New("stop after checking the browser URL")
 		launchBrowser := func(ctx context.Context, urlToOpen string) error {
 			u, err := url.Parse(urlToOpen)
 			if err != nil {
 				return err
 			}
 			q := u.Query()
-			assert.Equal(t, "no", q.Get("cats"))
-			assert.Equal(t, "yes", q.Get("dogs"))
-			return errors.New("I don't care about your callbacks")
+			assert.Equal(t, "gguf", q.Get("format"))
+			assert.Equal(t, []string{"Model demo & chat"}, q["topoProjectName"])
+			return stop
 		}
 
-		_, _ = pick(t.Context(), destination, startFakeServer, launchBrowser)
+		_, err := pick(t.Context(), destination, projectName, startFakeServer, launchBrowser)
+
+		assert.ErrorIs(t, err, stop)
 	})
 
 	t.Run("reports browser launch failures", func(t *testing.T) {
@@ -77,7 +81,7 @@ func TestPick(t *testing.T) {
 			return wantErr
 		}
 
-		_, err := pick(t.Context(), "https://example.com", startFakeServer, errLaunchBrowser)
+		_, err := pick(t.Context(), "https://example.com", "model-demo", startFakeServer, errLaunchBrowser)
 
 		assert.ErrorIs(t, err, wantErr)
 	})
@@ -91,7 +95,7 @@ func TestPick(t *testing.T) {
 				}
 				launchBrowser := func(context.Context, string) error { return nil }
 
-				_, err := pick(t.Context(), address, startServer, launchBrowser)
+				_, err := pick(t.Context(), address, "model-demo", startServer, launchBrowser)
 
 				assert.ErrorContains(t, err, "picker URL must be an absolute HTTP(S) URL")
 			})
@@ -104,7 +108,7 @@ func TestPick(t *testing.T) {
 			return nil
 		}
 
-		_, err := pick(t.Context(), address, startFakeServer, noopLaunchBrowser)
+		_, err := pick(t.Context(), address, "model-demo", startFakeServer, noopLaunchBrowser)
 
 		assert.ErrorContains(t, err, "%ZZ")
 	})
@@ -117,7 +121,7 @@ func TestPick(t *testing.T) {
 		}
 		launchBrowser := func(context.Context, string) error { return nil }
 
-		_, err := pick(t.Context(), "https://example.com", startServer, launchBrowser)
+		_, err := pick(t.Context(), "https://example.com", "model-demo", startServer, launchBrowser)
 
 		assert.ErrorIs(t, err, waitErr)
 		assert.ErrorIs(t, err, closeErr)

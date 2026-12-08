@@ -9,11 +9,16 @@ import (
 type Parameter struct {
 	Name          string
 	Source        *string // Dotted path to a target fact.
-	BrowserPicker *string // URL for interactive selection.
+	BrowserPicker *BrowserPicker
 	Description   string
 	Example       string
 	ExistingValue *string
 	References    []Reference
+}
+
+type BrowserPicker struct {
+	Address     string
+	ProjectName string
 }
 
 type Reference struct {
