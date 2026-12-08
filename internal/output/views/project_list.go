@@ -15,6 +15,18 @@ const projectListTemplate = `
 {{- if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ cyan .Name }}
   {{ blue "Clone:" }}
     {{ cloneCommand . }}
+{{- if .Features }}
+  {{ blue "Features:" }}
+  {{- if .CheckedFeatures }}
+    {{- range .CheckedFeatures }}
+      {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Feature }}
+    {{- end }}
+  {{- else }}
+  {{- range .Features }}
+    {{ . }}
+  {{- end }}
+  {{- end }}
+{{- end }}
 {{- if .Requirements }}
   {{ blue "Requirements:" }}
   {{- if .CheckedRequirements }}

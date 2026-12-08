@@ -31,6 +31,7 @@ type ProjectElement struct {
 	Description string `json:"description"`
 	// Optional list of hardware, runtime, or platform features used by the project.
 	Requirements []Requirement `json:"requirements"`
+	Features     []string      `json:"features"`
 	Name         string        `json:"name"`
 	// Optional dictionary of parameter definitions used for parameterized projects.
 	Parameters map[string]ParameterValue `json:"parameters,omitempty"`

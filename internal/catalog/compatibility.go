@@ -1,6 +1,10 @@
 package catalog
 
-import "github.com/arm/topo/internal/fact"
+import (
+	"strings"
+
+	"github.com/arm/topo/internal/fact"
+)
 
 type CompatibilityStatus string
 
@@ -14,10 +18,16 @@ type ProjectWithCompatibility struct {
 	Project
 	Compatibility       CompatibilityStatus            `json:"compatibility,omitempty"`
 	CheckedRequirements []RequirementWithCompatibility `json:"-"`
+	CheckedFeatures     []FeatureWithCompatibility     `json:"-"`
 }
 
 type RequirementWithCompatibility struct {
 	Requirement
+	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
+}
+
+type FeatureWithCompatibility struct {
+	Feature       string              `json:"feature"`
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
@@ -43,6 +53,36 @@ func annotateRequirements(reports map[string]fact.Report, requirements []Require
 	return checked, nil
 }
 
+func annotateFeatures(reports map[string]fact.Report, features []string) []FeatureWithCompatibility {
+	if len(features) == 0 {
+		return nil
+	}
+	checked := make([]FeatureWithCompatibility, len(features))
+	for i, feature := range features {
+		checked[i].Feature = feature
+		if reports == nil {
+			continue
+		}
+		supported := evaluateFeature(feature, reports)
+		checked[i].Compatibility = CompatibilityUnsupported
+		if supported {
+			checked[i].Compatibility = CompatibilitySupported
+		}
+	}
+	return checked
+}
+
+func evaluateFeature(feature string, reports map[string]fact.Report) bool {
+	normalized := strings.ToLower(strings.TrimSpace(feature))
+	flag := map[string]string{"neon": "asimd", "sve": "sve", "sve2": "sve2", "sme": "sme", "sme2": "sme2"}[normalized]
+	for key, entry := range reports["target.cpu"] {
+		if flag != "" && strings.HasSuffix(key, ".features."+flag) && entry.Value.Type == "boolean" && entry.Value.Boolean {
+			return true
+		}
+	}
+	return (normalized == "remoteproc" || normalized == "remoteproc-runtime") && len(fact.RemoteprocNames(reports["target.remoteproc"])) > 0
+}
+
 func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) ([]ProjectWithCompatibility, error) {
 	if reports == nil {
 		return withCompatibility(projects), nil
@@ -51,16 +91,29 @@ func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) (
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
-		requirements, err := annotateRequirements(reports, project.Requirements)
-		if err != nil {
-			return nil, err
-		}
-		checked[i].CheckedRequirements = requirements
 		checked[i].Compatibility = CompatibilitySupported
-		for _, requirement := range requirements {
-			if requirement.Compatibility == CompatibilityUnsupported {
-				checked[i].Compatibility = CompatibilityUnsupported
-				break
+		if len(project.Features) > 0 {
+			checked[i].CheckedFeatures = annotateFeatures(reports, project.Features)
+			checked[i].Compatibility = CompatibilityUnsupported
+			for _, feature := range checked[i].CheckedFeatures {
+				if feature.Compatibility == CompatibilitySupported {
+					checked[i].Compatibility = CompatibilitySupported
+					break
+				}
+			}
+		}
+		if len(project.Requirements) > 0 {
+			requirements, err := annotateRequirements(reports, project.Requirements)
+			if err != nil {
+				return nil, err
+			}
+			checked[i].CheckedRequirements = requirements
+			checked[i].Compatibility = CompatibilitySupported
+			for _, requirement := range requirements {
+				if requirement.Compatibility == CompatibilityUnsupported {
+					checked[i].Compatibility = CompatibilityUnsupported
+					break
+				}
 			}
 		}
 	}
