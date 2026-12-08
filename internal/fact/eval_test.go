@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewLazyEvaluator(t *testing.T) {
-	t.Run("returns and reuses a typed fact", func(t *testing.T) {
+	t.Run("returns and reuses a typed fact by caching", func(t *testing.T) {
 		const memoryProbe = "cat '/proc/meminfo'"
 		const memoryKey = "target.memory.total"
 		want := fact.Value{Type: "integer", Integer: 4096}
