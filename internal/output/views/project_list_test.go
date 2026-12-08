@@ -39,7 +39,7 @@ func TestProjectList(t *testing.T) {
 
 		require.NoError(t, annotationErr)
 		require.NoError(t, err)
-		assert.Equal(t, "❌ mixed\n  Clone:\n    topo clone url.git\n  Requirements:\n    ❌ Missing capability\n    ✅ Available capability\n\n", outBuf.String())
+		assert.Equal(t, "✗ mixed\n  Clone:\n    topo clone url.git\n  Requirements:\n    ✗ Missing capability\n    ✓ Available capability\n\n", outBuf.String())
 	})
 
 	t.Run("prints multiple items correctly", func(t *testing.T) {
@@ -311,7 +311,7 @@ name-of-other-project
 		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
 		require.NoError(t, err)
 
-		assert.Equal(t, "✅ name-of-project\n  Clone:\n    topo clone url.git#main\n\n", outBuf.String())
+		assert.Equal(t, "✓ name-of-project\n  Clone:\n    topo clone url.git#main\n\n", outBuf.String())
 	})
 
 	t.Run("prints compatibility marker if project is compatible and vice versa", func(t *testing.T) {
@@ -329,8 +329,8 @@ name-of-other-project
 		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
 		require.NoError(t, err)
 
-		assert.Contains(t, outBuf.String(), "✅ lasagne")
-		assert.Contains(t, outBuf.String(), "❌ spaghetti")
+		assert.Contains(t, outBuf.String(), "✓ lasagne")
+		assert.Contains(t, outBuf.String(), "✗ spaghetti")
 	})
 
 	t.Run("json includes compatibility marker if project is compatible and vice versa", func(t *testing.T) {

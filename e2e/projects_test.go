@@ -43,7 +43,7 @@ func TestProjects(t *testing.T) {
 			output := string(out)
 
 			require.NoError(t, err, output)
-			assert.Contains(t, output, "✅ Hello World")
+			assert.Contains(t, output, "✓ Hello World")
 		})
 	})
 
