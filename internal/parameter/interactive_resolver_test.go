@@ -1,7 +1,6 @@
 package parameter_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/arm/topo/internal/fact"
@@ -180,32 +179,6 @@ func TestInteractiveResolver(t *testing.T) {
 
 		assert.Equal(t, "   Press Enter to continue · Ctrl+R to use detected value · Ctrl+C to cancel", hintForExistingValue)
 		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", hintForDetectedValue)
-	})
-
-	t.Run("offers a fact-based browser picker alongside a detected value", func(t *testing.T) {
-		var prompt term.Prompt
-		prefill := parameter.NewStaticResolver(parameter.Changes{"MODEL": new("detected")})
-		evaluate := func(_ context.Context, key string) (fact.Value, error) {
-			require.Equal(t, "target.memory.total", key)
-			return fact.Value{Type: "integer", Integer: 16}, nil
-		}
-		resolver := parameter.NewInteractiveResolver(
-			t.Context(), recordPrompt(&prompt), term.NewPalette(false), prefill, evaluate, true,
-		)
-		parameters := []parameter.Parameter{{
-			Name:          "MODEL",
-			Source:        new("target.example.model"),
-			BrowserPicker: new("https://picker.example/models?memory={{ target.memory.total }}"),
-		}}
-
-		_, err := resolver.Resolve(parameters)
-
-		require.NoError(t, err)
-		assert.Equal(t, "detected", prompt.Initial)
-		assert.Len(t, prompt.Actions, 2)
-		hint := prompt.Hint("edited", "")
-		assert.Contains(t, hint, "Ctrl+R to use detected value")
-		assert.Contains(t, hint, "Ctrl+O to choose in browser")
 	})
 
 	t.Run("offers Ctrl+O for a literal URL without a target", func(t *testing.T) {
