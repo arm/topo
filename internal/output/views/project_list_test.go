@@ -69,7 +69,8 @@ func TestProjectList(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Contains(t, outBuf.String(), "! broken")
-		assert.Contains(t, outBuf.String(), "! CPU support\n      Error: invalid expression")
+		assert.Contains(t, outBuf.String(), `! CPU support
+      Error: invalid expression`)
 	})
 
 	t.Run("prints legacy features without a target", func(t *testing.T) {
@@ -81,7 +82,14 @@ func TestProjectList(t *testing.T) {
 		err := views.Print(projects, &outBuf, term.Plain)
 
 		require.NoError(t, err)
-		assert.Equal(t, "legacy\n  Clone:\n    topo clone url.git\n  Features:\n    SVE\n    NEON\n\n", outBuf.String())
+		assert.Equal(t, `legacy
+  Clone:
+    topo clone url.git
+  Features:
+    SVE
+    NEON
+
+`, outBuf.String())
 	})
 
 	t.Run("prints each requirement result even after a failed requirement", func(t *testing.T) {
