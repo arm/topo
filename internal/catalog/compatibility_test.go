@@ -9,6 +9,23 @@ import (
 )
 
 func TestAnnotateCompatibility(t *testing.T) {
+	t.Run("errors take precedence and do not skip later requirements", func(t *testing.T) {
+		project := catalog.Project{Requirements: []catalog.Requirement{
+			{Expression: "false"}, {Expression: "facts."}, {Expression: "false"}, {Expression: "true"},
+		}}
+		want := []catalog.RequirementWithCompatibility{
+			{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityUnsupported},
+			{Requirement: project.Requirements[2], Compatibility: catalog.CompatibilityUnsupported},
+			{Requirement: project.Requirements[3], Compatibility: catalog.CompatibilitySupported},
+		}
+
+		got, err := catalog.AnnotateCompatibility(map[string]fact.Report{}, []catalog.Project{project})
+
+		assert.NoError(t, err)
+		assert.Equal(t, catalog.CompatibilityError, got[0].Compatibility)
+		assert.Equal(t, want, []catalog.RequirementWithCompatibility{got[0].CheckedRequirements[0], got[0].CheckedRequirements[2], got[0].CheckedRequirements[3]})
+	})
+
 	for _, test := range []struct {
 		name       string
 		expression string
@@ -22,10 +39,15 @@ func TestAnnotateCompatibility(t *testing.T) {
 			project := catalog.Project{Requirements: []catalog.Requirement{{Expression: test.expression}}}
 			reports := map[string]fact.Report{"target.memory": {}}
 
-			got, err := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
+			other := catalog.Project{Requirements: []catalog.Requirement{{Expression: "false"}, {Expression: "true"}}}
+			got, err := catalog.AnnotateCompatibility(reports, []catalog.Project{project, other})
 
-			assert.ErrorContains(t, err, test.message)
-			assert.Nil(t, got)
+			assert.NoError(t, err)
+			assert.Equal(t, catalog.CompatibilityError, got[0].Compatibility)
+			assert.Equal(t, catalog.CompatibilityError, got[0].CheckedRequirements[0].Compatibility)
+			assert.Contains(t, got[0].CheckedRequirements[0].Error, test.message)
+			assert.Equal(t, catalog.CompatibilityUnsupported, got[1].Compatibility)
+			assert.Equal(t, catalog.CompatibilitySupported, got[1].CheckedRequirements[1].Compatibility)
 		})
 	}
 

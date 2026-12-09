@@ -14,6 +14,31 @@ import (
 )
 
 func TestProjectList(t *testing.T) {
+	t.Run("reports requirement errors in plain text and JSON", func(t *testing.T) {
+		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "facts."}
+		projects := views.ProjectList{{
+			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
+			Compatibility: catalog.CompatibilityError,
+			CheckedRequirements: []catalog.RequirementWithCompatibility{{
+				Requirement: requirement, Compatibility: catalog.CompatibilityError, Error: "invalid expression",
+			}},
+		}}
+
+		plain, plainErr := projects.AsPlain(term.NewPalette(false))
+		encoded, jsonErr := projects.AsJSON()
+
+		require.NoError(t, plainErr)
+		require.NoError(t, jsonErr)
+		assert.Contains(t, plain, "! broken")
+		assert.Contains(t, plain, "! CPU support\n      Error: invalid expression")
+		var decoded []struct {
+			CheckedRequirements []catalog.RequirementWithCompatibility `json:"checked_requirements"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(encoded), &decoded))
+		require.Len(t, decoded, 1)
+		assert.Equal(t, projects[0].CheckedRequirements, decoded[0].CheckedRequirements)
+	})
+
 	t.Run("prints legacy features without a target", func(t *testing.T) {
 		projects := views.ProjectList{{Project: catalog.Project{
 			Name: "legacy", URL: "url.git", Features: []string{"SVE", "NEON"},

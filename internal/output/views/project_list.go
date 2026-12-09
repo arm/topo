@@ -32,6 +32,9 @@ const projectListTemplate = `
   {{- if .CheckedRequirements }}
   {{- range .CheckedRequirements }}
     {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Description }}
+    {{- if .Error }}
+      {{ red (printf "Error: %s" .Error) }}
+    {{- end }}
   {{- end }}
   {{- else }}
   {{- range .Requirements }}
