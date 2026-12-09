@@ -14,6 +14,26 @@ import (
 )
 
 func TestProjectList(t *testing.T) {
+	t.Run("uses expression when requirement description is absent", func(t *testing.T) {
+		requirement := catalog.Requirement{Expression: "true"}
+		for _, checked := range []bool{false, true} {
+			projects := views.ProjectList{{Project: catalog.Project{Requirements: []catalog.Requirement{requirement}}}}
+			want := "Requirements:\n    true\n"
+			if checked {
+				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
+					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
+				}}
+				want = "Requirements:\n    ✓ true\n"
+			}
+
+			plain, err := projects.AsPlain(term.NewPalette(false))
+
+			require.NoError(t, err)
+			assert.Contains(t, plain, want)
+			assert.NotContains(t, plain, "<nil>")
+		}
+	})
+
 	t.Run("reports requirement errors in plain text and JSON", func(t *testing.T) {
 		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "facts."}
 		projects := views.ProjectList{{
