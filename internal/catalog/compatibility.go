@@ -97,11 +97,22 @@ func isFeatureSupported(feature string, reports map[string]fact.Report) bool {
 }
 
 func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) ([]ProjectWithCompatibility, error) {
+	return annotateCompatibility(reports, projects, true)
+}
+
+func AnnotateFeatureCompatibility(reports map[string]fact.Report, projects []Project) ([]ProjectWithCompatibility, error) {
+	return annotateCompatibility(reports, projects, false)
+}
+
+func annotateCompatibility(reports map[string]fact.Report, projects []Project, evaluateRequirements bool) ([]ProjectWithCompatibility, error) {
 	if reports == nil {
 		return withCompatibility(projects), nil
 	}
 
-	values := fact.ReportsToValues(reports)
+	var values map[string]map[string]any
+	if evaluateRequirements {
+		values = fact.ReportsToValues(reports)
+	}
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
@@ -116,7 +127,7 @@ func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) (
 				}
 			}
 		}
-		if len(project.Requirements) > 0 {
+		if evaluateRequirements && len(project.Requirements) > 0 {
 			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
 		}
 	}

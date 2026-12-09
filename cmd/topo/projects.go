@@ -46,7 +46,11 @@ var projectsCmd = &cobra.Command{
 			reports = targetReports
 		}
 
-		projectsWithCompatibility, err := catalog.AnnotateCompatibility(reports, projects)
+		annotate := catalog.AnnotateFeatureCompatibility
+		if experimentalFeaturesEnabled() {
+			annotate = catalog.AnnotateCompatibility
+		}
+		projectsWithCompatibility, err := annotate(reports, projects)
 		if err != nil {
 			return err
 		}
