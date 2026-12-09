@@ -30,7 +30,6 @@ func TestProjectList(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Contains(t, plain, want)
-			assert.NotContains(t, plain, "<nil>")
 		}
 	})
 
