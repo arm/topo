@@ -1,17 +1,10 @@
 package catalog
 
-import (
-	"fmt"
+import "github.com/arm/topo/internal/fact"
 
-	"github.com/arm/topo/internal/fact"
-)
-
-func compatibilityFactValues(reports map[string]fact.Report) (map[string]map[string]any, error) {
+func compatibilityFactValues(reports map[string]fact.Report) map[string]map[string]any {
 	values := make(map[string]map[string]any, len(reports))
 	for provider, report := range reports {
-		if err := report.Validate(); err != nil {
-			return nil, fmt.Errorf("invalid %s facts: %w", provider, err)
-		}
 		providerValues := make(map[string]any, len(report))
 		for name, entry := range report {
 			switch entry.Value.Type {
@@ -25,5 +18,5 @@ func compatibilityFactValues(reports map[string]fact.Report) (map[string]map[str
 		}
 		values[provider] = providerValues
 	}
-	return values, nil
+	return values
 }

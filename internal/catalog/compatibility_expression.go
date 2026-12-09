@@ -9,10 +9,7 @@ import (
 )
 
 func evaluateFactExpression(expression string, reports map[string]fact.Report) (bool, error) {
-	values, err := compatibilityFactValues(reports)
-	if err != nil {
-		return false, err
-	}
+	values := compatibilityFactValues(reports)
 	environment, err := cel.NewEnv(
 		ext.Strings(),
 		cel.Variable("facts", cel.MapType(cel.StringType, cel.MapType(cel.StringType, cel.DynType))),
