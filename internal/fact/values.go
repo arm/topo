@@ -1,8 +1,6 @@
-package catalog
+package fact
 
-import "github.com/arm/topo/internal/fact"
-
-func compatibilityFactValues(reports map[string]fact.Report) map[string]map[string]any {
+func ReportsToValues(reports map[string]Report) map[string]map[string]any {
 	values := make(map[string]map[string]any, len(reports))
 	for provider, report := range reports {
 		providerValues := make(map[string]any, len(report))
