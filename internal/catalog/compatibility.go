@@ -34,18 +34,21 @@ type FeatureWithCompatibility struct {
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
-func annotateRequirements(values map[string]map[string]any, requirements []Requirement) []RequirementWithCompatibility {
+func annotateRequirements(values map[string]map[string]any, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
 	if len(requirements) == 0 {
-		return nil
+		return nil, CompatibilitySupported
 	}
+	compatibility := CompatibilitySupported
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {
 		checked[i].Requirement = requirement
 		if values == nil {
+			compatibility = CompatibilityUnknown
 			continue
 		}
 		supported, err := expression.EvaluateBoolean(requirement.Expression, values)
 		if err != nil {
+			compatibility = CompatibilityError
 			checked[i].Compatibility = CompatibilityError
 			checked[i].Error = err.Error()
 			continue
@@ -53,9 +56,11 @@ func annotateRequirements(values map[string]map[string]any, requirements []Requi
 		checked[i].Compatibility = CompatibilityUnsupported
 		if supported {
 			checked[i].Compatibility = CompatibilitySupported
+		} else if compatibility != CompatibilityError {
+			compatibility = CompatibilityUnsupported
 		}
 	}
-	return checked
+	return checked, compatibility
 }
 
 func annotateFeatures(reports map[string]fact.Report, features []string) []FeatureWithCompatibility {
@@ -112,18 +117,7 @@ func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) (
 			}
 		}
 		if len(project.Requirements) > 0 {
-			requirements := annotateRequirements(values, project.Requirements)
-			checked[i].CheckedRequirements = requirements
-			checked[i].Compatibility = CompatibilitySupported
-			for _, requirement := range requirements {
-				if requirement.Compatibility == CompatibilityError {
-					checked[i].Compatibility = CompatibilityError
-					break
-				}
-				if requirement.Compatibility == CompatibilityUnsupported {
-					checked[i].Compatibility = CompatibilityUnsupported
-				}
-			}
+			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
 		}
 	}
 
