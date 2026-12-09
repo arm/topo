@@ -22,7 +22,7 @@ func TestSetupKeysJourney(t *testing.T) {
 	assert.Contains(t, out, "✗ Connectivity")
 	assert.Contains(t, out, "host key is unknown")
 	assert.Contains(t, out, "Verify and trust the target's SSH host key")
-	assert.Contains(t, out, fmt.Sprintf("ssh -o StrictHostKeyChecking=ask '%s'", container.SSHDestination))
+	assert.Contains(t, out, fmt.Sprintf("ssh -o StrictHostKeyChecking=ask '%s' true", container.SSHDestination))
 
 	Step(t, "trust the test host through SSH")
 	askpass := writeAskPassScript(t, sshRootPassword)

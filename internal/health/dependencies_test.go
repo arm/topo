@@ -105,7 +105,7 @@ func TestNewConnectivityDependency(t *testing.T) {
 			Message:  "host key is unknown",
 			Fix: &health.Fix{
 				Description: "Verify and trust the target's SSH host key",
-				Command:     "ssh -o StrictHostKeyChecking=ask 'ssh://user@example.com'",
+				Command:     "ssh -o StrictHostKeyChecking=ask 'ssh://user@example.com' true",
 			},
 		}}
 		assert.Equal(t, want, got)
