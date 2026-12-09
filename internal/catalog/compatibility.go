@@ -64,23 +64,23 @@ func annotateFeatures(reports map[string]fact.Report, features []string) []Featu
 		if reports == nil {
 			continue
 		}
-		supported := evaluateFeature(feature, reports)
-		checked[i].Compatibility = CompatibilityUnsupported
-		if supported {
+		if isFeatureSupported(feature, reports) {
 			checked[i].Compatibility = CompatibilitySupported
+		} else {
+			checked[i].Compatibility = CompatibilityUnsupported
 		}
 	}
 	return checked
 }
 
-func evaluateFeature(feature string, reports map[string]fact.Report) bool {
+func isFeatureSupported(feature string, reports map[string]fact.Report) bool {
 	normalized := strings.ToLower(strings.TrimSpace(feature))
 	if normalized == "remoteproc" || normalized == "remoteproc-runtime" {
 		return len(fact.RemoteprocNames(reports["target.remoteproc"])) > 0
 	}
 	flag := map[string]string{"neon": "asimd", "sve": "sve", "sve2": "sve2", "sme": "sme", "sme2": "sme2"}[normalized]
 	for key, entry := range reports["target.cpu"] {
-		if flag != "" && strings.HasSuffix(key, ".features."+flag) && entry.Value.Type == "boolean" && entry.Value.Boolean {
+		if flag != "" && strings.HasSuffix(key, ".features."+flag) && entry.Value.EqualBool(true) {
 			return true
 		}
 	}

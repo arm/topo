@@ -45,6 +45,10 @@ type Value struct {
 	Text    string
 }
 
+func (v Value) EqualBool(b bool) bool {
+	return v.Type == "boolean" && v.Boolean == b
+}
+
 func (v Value) String() string {
 	switch v.Type {
 	case "boolean":
