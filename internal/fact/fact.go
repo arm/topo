@@ -3,6 +3,8 @@ package fact
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 
 	"github.com/arm/topo/internal/runner"
@@ -16,6 +18,21 @@ var BuiltinTargetProviders = map[string]Provider{
 
 type Provider interface {
 	Facts(ctx context.Context, targetRunner runner.CommandRunner) (Report, error)
+}
+
+func CollectTargetReports(ctx context.Context, r runner.CommandRunner) (map[string]Report, error) {
+	reports := make(map[string]Report)
+	for _, name := range slices.Sorted(maps.Keys(BuiltinTargetProviders)) {
+		report, err := BuiltinTargetProviders[name].Facts(ctx, r)
+		if err != nil {
+			return nil, fmt.Errorf("collecting %s facts: %w", name, err)
+		}
+		if err := report.Validate(); err != nil {
+			return nil, fmt.Errorf("validating %s facts: %w", name, err)
+		}
+		reports[name] = report
+	}
+	return reports, nil
 }
 
 type Report map[string]Fact

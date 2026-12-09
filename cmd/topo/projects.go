@@ -1,11 +1,8 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"maps"
 	"os"
-	"slices"
 
 	"github.com/arm/topo/internal/catalog"
 	"github.com/arm/topo/internal/fact"
@@ -42,7 +39,7 @@ var projectsCmd = &cobra.Command{
 		var reports map[string]fact.Report
 		if targetSelection, exists := lookupTarget(cmd); exists {
 			r := runner.For(ssh.NewDestination(targetSelection.value))
-			targetReports, err := collectTargetFacts(ctx, r)
+			targetReports, err := fact.CollectTargetReports(ctx, r)
 			if err != nil {
 				return err
 			}
@@ -55,21 +52,6 @@ var projectsCmd = &cobra.Command{
 		}
 		return views.Print(views.ProjectList(projectsWithCompatibility), os.Stdout, outputFormat)
 	},
-}
-
-func collectTargetFacts(ctx context.Context, r runner.CommandRunner) (map[string]fact.Report, error) {
-	reports := make(map[string]fact.Report)
-	for _, name := range slices.Sorted(maps.Keys(fact.BuiltinTargetProviders)) {
-		report, err := fact.BuiltinTargetProviders[name].Facts(ctx, r)
-		if err != nil {
-			return nil, fmt.Errorf("collecting %s facts: %w", name, err)
-		}
-		if err := report.Validate(); err != nil {
-			return nil, fmt.Errorf("validating %s facts: %w", name, err)
-		}
-		reports[name] = report
-	}
-	return reports, nil
 }
 
 func init() {
