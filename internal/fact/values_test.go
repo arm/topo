@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestReportsToValuesExtractsTypedValuesWithoutMetadata(t *testing.T) {
+func TestReportsToValues(t *testing.T) {
 	reports := map[string]fact.Report{
 		"target.cpu": {
 			"cpu0.features.sve": {Value: fact.Value{Type: "boolean", Boolean: true}, Label: "SVE", Description: "Scalable Vector Extension"},
