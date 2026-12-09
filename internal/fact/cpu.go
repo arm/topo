@@ -28,11 +28,6 @@ func (CPUProvider) Facts(ctx context.Context, r runner.CommandRunner) (Report, e
 			Label:       "Core count",
 			Description: "Number of cores of this model",
 		}
-		report[prefix+"architecture"] = Fact{
-			Value:       Value{Type: "string", Text: model.Architecture},
-			Label:       "CPU architecture",
-			Description: "Architecture reported by the target",
-		}
 		for _, feature := range model.Features {
 			report[prefix+"features."+feature] = Fact{
 				Value: Value{Type: "boolean", Boolean: true},
