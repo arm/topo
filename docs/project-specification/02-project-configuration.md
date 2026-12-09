@@ -75,7 +75,7 @@ To use the saved values with Docker Compose directly, specify the environment fi
 docker compose --env-file .env.topo up --build
 ```
 
-Parameter names must match their environment variable references. If the project defines parameters but none are referenced, `topo configure` rejects the project as using the legacy format.
+Parameter names must match their environment variable references.
 
 ### Required and defaulted parameters
 
@@ -85,7 +85,7 @@ Topo derives which parameters are required or have defaults from [environment va
 - `${GREETING?Set GREETING}` requires the variable to be set.
 - `${GREETING:?Set GREETING}` requires a non-empty value.
 
-If a parameter has a required reference and no current value, Topo requires a value during configuration. Existing values satisfy this check, including explicitly empty values.
+If a parameter has a required reference and no current value, Topo requires a value during configuration.
 
 ## Migrate a legacy configured project for use with Topo 14.0.0
 
