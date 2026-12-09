@@ -272,7 +272,7 @@ func NewConnectivityDependency(target ssh.Destination, operations ConnectivityOp
 			case errors.Is(err, ssh.ErrHostKeyUnknown):
 				failure.Fix = &Fix{
 					Description: "Verify and trust the target's SSH host key",
-					Command:     fmt.Sprintf("ssh -o StrictHostKeyChecking=ask %s", command.QuoteArg(target.String())),
+					Command:     fmt.Sprintf("ssh -o StrictHostKeyChecking=ask %s true", command.QuoteArg(target.String())),
 				}
 			case errors.Is(err, ssh.ErrHostKeyChanged):
 				knownHostsEntry, configErr := operations.KnownHostsEntry(target)
