@@ -29,11 +29,11 @@ func NewCLIResolver(assignments []string, removals []string) (*CLIResolver, erro
 	return &CLIResolver{changes: changes}, nil
 }
 
-func (r *CLIResolver) Resolve(parameters []Parameter) (Changes, error) {
+func (r *CLIResolver) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
 	seen := make(map[string]bool, len(r.changes))
 
-	for _, parameter := range parameters {
+	for _, parameter := range input.Parameters {
 		name := parameter.Name
 		if value, ok := r.changes[name]; ok {
 			changes[name] = value

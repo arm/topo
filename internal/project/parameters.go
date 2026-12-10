@@ -13,7 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
+func LoadParameters(scope Scope) (parameter.ProjectParameters, error) {
 	composeFiles := scope.ComposeFiles
 	var declarations []parameterDeclaration
 	var firstProjectName *string
@@ -21,7 +21,7 @@ func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
 	for _, composeFile := range composeFiles {
 		declared, name, err := loadParameterMetadata(composeFile)
 		if err != nil {
-			return nil, err
+			return parameter.ProjectParameters{}, err
 		}
 		if firstProjectName == nil {
 			firstProjectName = name
@@ -35,43 +35,41 @@ func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
 			declarations = append(declarations, declaration)
 		}
 	}
+	input := parameter.ProjectParameters{}
+	if firstProjectName != nil {
+		input.ProjectName = *firstProjectName
+	}
 	if len(declarations) == 0 {
-		return nil, nil
+		return input, nil
 	}
 
 	environmentFiles := scope.EnvFiles
 	currentValues, err := env.CurrentValues(environmentFiles)
 	if err != nil {
-		return nil, fmt.Errorf("failed to load current environment values: %w", err)
+		return parameter.ProjectParameters{}, fmt.Errorf("failed to load current environment values: %w", err)
 	}
 
 	parsedComposeConfig, err := readUninterpolated(composeFiles)
 	if err != nil {
-		return nil, err
+		return parameter.ProjectParameters{}, err
 	}
 	references := collectParameterReferences(parsedComposeConfig)
-	var projectName string
-	if firstProjectName != nil {
-		projectName = *firstProjectName
-	}
-	parameters := make([]parameter.Parameter, 0, len(declarations))
+	input.Parameters = make([]parameter.Parameter, 0, len(declarations))
 	for _, declaration := range declarations {
 		param := parameter.Parameter{
-			Name:        declaration.Name,
-			Description: declaration.Description,
-			Example:     declaration.Example,
-			Source:      declaration.Source,
-			References:  references[declaration.Name],
-		}
-		if address := declaration.BrowserPicker; address != nil {
-			param.BrowserPicker = &parameter.BrowserPicker{Address: *address, ProjectName: projectName}
+			Name:          declaration.Name,
+			Description:   declaration.Description,
+			Example:       declaration.Example,
+			Source:        declaration.Source,
+			BrowserPicker: declaration.BrowserPicker,
+			References:    references[declaration.Name],
 		}
 		if value, present := currentValues[param.Name]; present {
 			param.ExistingValue = &value
 		}
-		parameters = append(parameters, param)
+		input.Parameters = append(input.Parameters, param)
 	}
-	return parameters, nil
+	return input, nil
 }
 
 func loadParameterMetadata(composeFilePath string) ([]parameterDeclaration, *string, error) {

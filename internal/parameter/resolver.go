@@ -9,16 +9,16 @@ import (
 type Parameter struct {
 	Name          string
 	Source        *string // Dotted path to a target fact.
-	BrowserPicker *BrowserPicker
+	BrowserPicker *string
 	Description   string
 	Example       string
 	ExistingValue *string
 	References    []Reference
 }
 
-type BrowserPicker struct {
-	Address     string
-	ProjectName string
+type ProjectParameters struct {
+	ProjectName string // From x-topo.name, not Compose's top-level name.
+	Parameters  []Parameter
 }
 
 type Reference struct {
@@ -52,5 +52,5 @@ func (p Parameter) AssertSatisfiedBy(val *string) error {
 type Changes map[string]*string
 
 type Resolver interface {
-	Resolve(parameters []Parameter) (Changes, error)
+	Resolve(input ProjectParameters) (Changes, error)
 }

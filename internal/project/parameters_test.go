@@ -25,7 +25,7 @@ func TestLoadParameters(t *testing.T) {
     UNSET: {}
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
@@ -37,7 +37,7 @@ func TestLoadParameters(t *testing.T) {
 			},
 			{Name: "EMPTY"},
 			{Name: "UNSET"},
-		}, got)
+		}, projectParameters.Parameters)
 	})
 
 	t.Run("browser picker", func(t *testing.T) {
@@ -52,16 +52,14 @@ x-topo:
       browser_picker: 'https://picker.example/models?format=gguf'
 `)
 
-			got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
+			projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
 			require.NoError(t, err)
+			assert.Equal(t, "model-demo", projectParameters.ProjectName)
 			assert.Equal(t, []parameter.Parameter{{
-				Name: "MODEL",
-				BrowserPicker: &parameter.BrowserPicker{
-					Address:     "https://picker.example/models?format=gguf",
-					ProjectName: "model-demo",
-				},
-			}}, got)
+				Name:          "MODEL",
+				BrowserPicker: new("https://picker.example/models?format=gguf"),
+			}}, projectParameters.Parameters)
 		})
 
 		t.Run("uses the first Topo project name when a later file also names the project", func(t *testing.T) {
@@ -75,16 +73,14 @@ x-topo:
   name: renamed-demo
 `)
 
-			got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
+			projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
 			require.NoError(t, err)
+			assert.Equal(t, "original-demo", projectParameters.ProjectName)
 			assert.Equal(t, []parameter.Parameter{{
-				Name: "MODEL",
-				BrowserPicker: &parameter.BrowserPicker{
-					Address:     "https://picker.example/models",
-					ProjectName: "original-demo",
-				},
-			}}, got)
+				Name:          "MODEL",
+				BrowserPicker: new("https://picker.example/models"),
+			}}, projectParameters.Parameters)
 		})
 
 		t.Run("rejects non-scalar browser picker definitions", func(t *testing.T) {
@@ -117,15 +113,15 @@ x-topo:
     NUMBER: {browser_picker: 123}
 `)
 
-			got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+			projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 			require.NoError(t, err)
 			assert.ElementsMatch(t, []parameter.Parameter{
-				{Name: "EMPTY", BrowserPicker: &parameter.BrowserPicker{Address: ""}},
+				{Name: "EMPTY", BrowserPicker: new("")},
 				{Name: "OMITTED"},
 				{Name: "NULL_FIELDS"},
-				{Name: "NUMBER", BrowserPicker: &parameter.BrowserPicker{Address: "123"}},
-			}, got)
+				{Name: "NUMBER", BrowserPicker: new("123")},
+			}, projectParameters.Parameters)
 		})
 	})
 
@@ -159,7 +155,7 @@ x-topo:
     NUMBER: {source: 123}
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
@@ -167,7 +163,7 @@ x-topo:
 			{Name: "OMITTED"},
 			{Name: "NULL_FIELDS"},
 			{Name: "NUMBER", Source: new("123")},
-		}, got)
+		}, projectParameters.Parameters)
 	})
 
 	t.Run("loads references sorted by path and preserves duplicate expressions at distinct locations", func(t *testing.T) {
@@ -185,7 +181,7 @@ x-topo:
     TOPO_TEST_UNSET_PARAMETER: {}
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
@@ -198,7 +194,7 @@ x-topo:
 				},
 			},
 			{Name: "TOPO_TEST_UNSET_PARAMETER"},
-		}, got)
+		}, projectParameters.Parameters)
 	})
 
 	t.Run("loads parameter references from a long-form Compose include", func(t *testing.T) {
@@ -213,14 +209,14 @@ x-topo:
   parameters: {TOPO_TEST_LONG_FORM_TOKEN: {}}
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		require.Len(t, got, 1)
+		require.Len(t, projectParameters.Parameters, 1)
 		assert.Equal(t, []parameter.Reference{{
 			Path:       "services.app.environment.TOKEN",
 			Expression: "${TOPO_TEST_LONG_FORM_TOKEN}",
-		}}, got[0].References)
+		}}, projectParameters.Parameters[0].References)
 	})
 
 	t.Run("loads current values from env files", func(t *testing.T) {
@@ -237,14 +233,14 @@ x-topo:
 		testutil.RequireWriteFile(t, basePath, "TOPO_TEST_FILE_PARAMETER=base\n")
 		testutil.RequireWriteFile(t, envPath, "TOPO_TEST_FILE_PARAMETER=configured\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}, EnvFiles: []string{basePath, envPath}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}, EnvFiles: []string{basePath, envPath}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
 			Name:          "TOPO_TEST_FILE_PARAMETER",
 			ExistingValue: new("configured"),
 			References:    []parameter.Reference{{Path: "services.app.environment.TOPO_TEST_FILE_PARAMETER", Expression: "${TOPO_TEST_FILE_PARAMETER}"}},
-		}}, got)
+		}}, projectParameters.Parameters)
 	})
 
 	t.Run("excludes current values from .env beside an included Compose file", func(t *testing.T) {
@@ -265,13 +261,13 @@ x-topo:
 		includeSiblingEnv := filepath.Join(includeFolder, ".env")
 		testutil.RequireWriteFile(t, includeSiblingEnv, "TOPO_TEST_FILE_PARAMETER=value_from_sibling\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
 			Name:       "TOPO_TEST_FILE_PARAMETER",
 			References: []parameter.Reference{{Path: "services.app.environment.TOPO_TEST_FILE_PARAMETER", Expression: "${TOPO_TEST_FILE_PARAMETER}"}},
-		}}, got)
+		}}, projectParameters.Parameters)
 	})
 
 	t.Run("adjacent .env.topo overrides .env", func(t *testing.T) {
@@ -288,14 +284,14 @@ x-topo:
 		testutil.RequireWriteFile(t, filepath.Join(directory, ".env"), "TOPO_TEST_GREETING=default\n")
 		testutil.RequireWriteFile(t, filepath.Join(directory, ".env.topo"), "TOPO_TEST_GREETING=configured\n")
 
-		got, err := project.LoadParameters(project.Scope{
+		projectParameters, err := project.LoadParameters(project.Scope{
 			ComposeFiles: []string{composeFile},
 			EnvFiles:     []string{filepath.Join(directory, ".env"), filepath.Join(directory, ".env.topo")},
 		})
 
 		require.NoError(t, err)
-		require.Len(t, got, 1)
-		assert.Equal(t, new("configured"), got[0].ExistingValue)
+		require.Len(t, projectParameters.Parameters, 1)
+		assert.Equal(t, new("configured"), projectParameters.Parameters[0].ExistingValue)
 	})
 
 	t.Run("later Compose file environment overrides earlier files", func(t *testing.T) {
@@ -313,14 +309,14 @@ x-topo:
 		testutil.RequireWriteFile(t, filepath.Join(baseDirectory, ".env"), "TOPO_TEST_GREETING=base\n")
 		testutil.RequireWriteFile(t, filepath.Join(overrideDirectory, ".env"), "TOPO_TEST_GREETING=override\n")
 
-		got, err := project.LoadParameters(project.Scope{
+		projectParameters, err := project.LoadParameters(project.Scope{
 			ComposeFiles: []string{base, override},
 			EnvFiles:     []string{filepath.Join(baseDirectory, ".env"), filepath.Join(overrideDirectory, ".env")},
 		})
 
 		require.NoError(t, err)
-		require.Len(t, got, 1)
-		assert.Equal(t, new("override"), got[0].ExistingValue)
+		require.Len(t, projectParameters.Parameters, 1)
+		assert.Equal(t, new("override"), projectParameters.Parameters[0].ExistingValue)
 	})
 
 	t.Run("prefers process values over env file values", func(t *testing.T) {
@@ -338,14 +334,14 @@ x-topo:
 		testutil.RequireWriteFile(t, basePath, "TOPO_TEST_PARAMETER=base\n")
 		testutil.RequireWriteFile(t, envPath, "TOPO_TEST_PARAMETER=topo\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}, EnvFiles: []string{basePath, envPath}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}, EnvFiles: []string{basePath, envPath}})
 
 		require.NoError(t, err)
 		assert.Equal(t, []parameter.Parameter{{
 			Name:          "TOPO_TEST_PARAMETER",
 			ExistingValue: new("shell=value"),
 			References:    []parameter.Reference{{Path: "services.app.environment.TOPO_TEST_PARAMETER", Expression: "${TOPO_TEST_PARAMETER}"}},
-		}}, got)
+		}}, projectParameters.Parameters)
 	})
 
 	t.Run("loads legacy args as parameters", func(t *testing.T) {
@@ -354,10 +350,10 @@ x-topo:
     PORT: {}
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{Name: "PORT"}}, got)
+		assert.Equal(t, []parameter.Parameter{{Name: "PORT"}}, projectParameters.Parameters)
 	})
 
 	t.Run("prefers parameters over legacy args", func(t *testing.T) {
@@ -368,10 +364,10 @@ x-topo:
     LEGACY: {}
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{Name: "PORT"}}, got)
+		assert.Equal(t, []parameter.Parameter{{Name: "PORT"}}, projectParameters.Parameters)
 	})
 
 	t.Run("resolves aliases and merge keys with explicit overrides", func(t *testing.T) {
@@ -386,40 +382,40 @@ x-topo:
       example: "9000"
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
 			{Name: "ORIGINAL", Description: "HTTP port", Example: "8080"},
 			{Name: "OVERRIDE", Description: "HTTP port", Example: "9000"},
-		}, got)
+		}, projectParameters.Parameters)
 	})
 
 	t.Run("returns no parameters without metadata", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), "services: {}\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		assert.Empty(t, got)
+		assert.Empty(t, projectParameters.Parameters)
 	})
 
 	t.Run("reports missing files", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "missing.yaml")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		assert.ErrorIs(t, err, os.ErrNotExist)
-		assert.Nil(t, got)
+		assert.Equal(t, parameter.ProjectParameters{}, projectParameters)
 	})
 
 	t.Run("reports invalid YAML", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo: [")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		assert.ErrorContains(t, err, "failed to decode project metadata")
-		assert.Nil(t, got)
+		assert.Equal(t, parameter.ProjectParameters{}, projectParameters)
 	})
 
 	t.Run("collects parameter declarations from every Compose file", func(t *testing.T) {
@@ -432,11 +428,11 @@ x-topo:
     SECOND: {description: Second parameter}
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
 		require.NoError(t, err)
 		var declarations []parameter.Parameter
-		for _, declared := range got {
+		for _, declared := range projectParameters.Parameters {
 			declarations = append(declarations, parameter.Parameter{Name: declared.Name, Description: declared.Description})
 		}
 		assert.ElementsMatch(t, []parameter.Parameter{
@@ -450,10 +446,10 @@ x-topo:
 		base := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    TOPO_TEST_PARAMETER: {description: Original}\n")
 		override := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    TOPO_TEST_PARAMETER: {description: Updated}\n")
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
 		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{Name: "TOPO_TEST_PARAMETER", Description: "Updated"}}, got)
+		assert.Equal(t, []parameter.Parameter{{Name: "TOPO_TEST_PARAMETER", Description: "Updated"}}, projectParameters.Parameters)
 	})
 
 	t.Run("discovers parameter references in later Compose files", func(t *testing.T) {
@@ -469,13 +465,13 @@ x-topo:
       GREETING: "${TOPO_TEST_GREETING:?Greeting is required}"
 `)
 
-		got, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
+		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
 		require.NoError(t, err)
-		require.Len(t, got, 1)
+		require.Len(t, projectParameters.Parameters, 1)
 		assert.Equal(t, []parameter.Reference{{
 			Path:       "services.app.environment.GREETING",
 			Expression: "${TOPO_TEST_GREETING:?Greeting is required}",
-		}}, got[0].References)
+		}}, projectParameters.Parameters[0].References)
 	})
 }

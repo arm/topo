@@ -28,7 +28,7 @@ func TestFactsResolver(t *testing.T) {
 			{Name: "MANUAL"},
 		}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"CORES": new("4"), "CPU": new("Cortex-A72")}, got)
@@ -40,7 +40,7 @@ func TestFactsResolver(t *testing.T) {
 		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu.cpu0.cores")}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.ErrorContains(t, err, `failed to resolve CORES from "target.cpu.cpu0.cores"`)
 		assert.ErrorIs(t, err, missing)
@@ -51,7 +51,7 @@ func TestFactsResolver(t *testing.T) {
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu.cpu0.cores")}}
 		resolver := parameter.NewFactsResolver(t.Context(), fact.NoTargetEvaluator)
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -71,7 +71,7 @@ func TestFactsResolver(t *testing.T) {
 			{Name: "REMOVE", Source: new("target.cpu.cpu0.cores")},
 		}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"OVERRIDE": new("manual"), "REMOVE": nil}, got)
