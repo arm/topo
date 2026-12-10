@@ -20,11 +20,15 @@ $ topo projects --target user@my-linux-device
 ```console
 $ topo clone https://github.com/Arm-Examples/topo-llama-web-ui.git
 ...
-┌─ Configure project ───────────────────────────────────
-Provide: Choose which Large Language Model you wish to use
-Example: Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
-Default: unsloth/SmolLM2-135M-Instruct-GGUF
-MODEL> microsoft/Phi-3-mini-4k-instruct-gguf
+── Configure project ───────────────────────────────────────
+   1/4 MODEL
+
+       GGUF repository; defaults to Qwen3-30B-A3B-Instruct-2507 (MoE).
+       Example: "bartowski/Qwen_Qwen3-30B-A3B-Instruct-2507-GGUF"
+       References:
+         services.llama-server.build.args.MODEL: "${MODEL:-bartowski/Qwen_Qwen3-30B-A3B-Instruct-2507-GGUF}"
+
+   > microsoft/Phi-3-mini-4k-instruct-gguf
 ```
 
 **Deploy** - One command to build your project, transfer it over SSH to your Linux target, and launch it.
@@ -32,12 +36,11 @@ MODEL> microsoft/Phi-3-mini-4k-instruct-gguf
 ```console
 $ topo deploy --target user@my-linux-device
 ...
-┌─ Deployment Success ──────────────────────────────────
-    Topo llama.cpp WebUI Chat is running.
+── Deployment Success ──────────────────────────────────────
+Topo llama.cpp WebUI Chat is starting.
 
-    Open http://<target-ip>:8080 in your browser to start chatting.
-
-    Run `topo ps` to see deployed containers
+Run `topo ps` and wait until the llama-server service reports a healthy status.
+Then open http://<target-ip>:8080 in your browser to start chatting.
 ```
 
 ## Who is this for?
