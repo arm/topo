@@ -92,10 +92,10 @@ Skill-specific instructions should stay workflow-focused. Put stable common voca
 
 ## Developing the docs
 
-Use the provided compose project to preview docs changes locally:
+From the repository root, preview documentation changes with the docs Compose project:
 
 ```sh
-docker compose up
+docker compose -f docs/compose.yaml up
 ```
 
 The documentation preview is available at `http://localhost:3000` and automatically reloads when files change.

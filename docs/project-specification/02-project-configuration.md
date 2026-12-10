@@ -18,7 +18,16 @@ description: Define project parameters and reference them through environment va
 ## How Project Parameters Work
 
 Projects extend [compose-spec](https://compose-spec.io/) with `x-topo.parameters` to define and document user-configurable project parameters.
-Unless a service is intended for a [remote processor](../introduction/glossary.md#remote-processor), every service definition in these examples (and in compliant Projects) must include `platform: linux/arm64`. Remote processor services omit `platform` but must set [`remoteproc`](../introduction/glossary.md#remoteproc-runtime) as their `runtime` so Implementations can recognize the exception.
+Unless a service is intended for a [remote processor](../introduction/glossary.md#remote-processor), every service definition in these examples (and in compliant Projects) must include `platform: linux/arm64`. For a firmware service that uses [Remoteproc Runtime](../introduction/glossary.md#remoteproc-runtime), `platform` is optional. Select the runtime in the Compose file:
+
+```yaml
+services:
+  firmware:
+    build: ./firmware
+    runtime: io.containerd.remoteproc.v1
+```
+
+To install the runtime and its containerd shim on a Docker target, run `topo install remoteproc-runtime --target user@target.example`.
 
 **compose.yaml**
 
