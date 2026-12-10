@@ -13,14 +13,18 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
+func LoadParameters(scope Scope) (parameter.ProjectParameters, error) {
 	composeFiles := scope.ComposeFiles
 	var parameters []parameter.Parameter
+	var firstProjectName *string
 	parameterIndexes := make(map[string]int)
 	for _, composeFile := range composeFiles {
-		declared, err := loadParameterMetadata(composeFile)
+		declared, name, err := loadParameterMetadata(composeFile)
 		if err != nil {
-			return nil, err
+			return parameter.ProjectParameters{}, err
+		}
+		if firstProjectName == nil {
+			firstProjectName = name
 		}
 		for _, declaration := range declared {
 			if index, exists := parameterIndexes[declaration.Name]; exists {
@@ -31,19 +35,23 @@ func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
 			parameters = append(parameters, declaration)
 		}
 	}
+	projectParameters := parameter.ProjectParameters{Parameters: parameters}
+	if firstProjectName != nil {
+		projectParameters.ProjectName = *firstProjectName
+	}
 	if len(parameters) == 0 {
-		return parameters, nil
+		return projectParameters, nil
 	}
 
 	environmentFiles := scope.EnvFiles
 	currentValues, err := env.CurrentValues(environmentFiles)
 	if err != nil {
-		return nil, fmt.Errorf("failed to load current environment values: %w", err)
+		return parameter.ProjectParameters{}, fmt.Errorf("failed to load current environment values: %w", err)
 	}
 
 	parsedComposeConfig, err := readUninterpolated(composeFiles)
 	if err != nil {
-		return nil, err
+		return parameter.ProjectParameters{}, err
 	}
 	references := collectParameterReferences(parsedComposeConfig)
 	for i := range parameters {
@@ -53,20 +61,20 @@ func LoadParameters(scope Scope) ([]parameter.Parameter, error) {
 			param.ExistingValue = &value
 		}
 	}
-	return parameters, nil
+	return projectParameters, nil
 }
 
-func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error) {
+func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, *string, error) {
 	reader, err := os.Open(composeFilePath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open compose file: %w", err)
+		return nil, nil, fmt.Errorf("failed to open compose file: %w", err)
 	}
 	defer reader.Close() //nolint:errcheck
 
 	var raw parameterFile
 	decoder := yaml.NewDecoder(reader)
 	if err := decoder.Decode(&raw); err != nil {
-		return nil, fmt.Errorf("failed to decode project metadata: %w", err)
+		return nil, nil, fmt.Errorf("failed to decode project metadata: %w", err)
 	}
 
 	if len(raw.Metadata.Parameters) == 0 && len(raw.Metadata.Args) > 0 {
@@ -75,22 +83,22 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, error
 	}
 
 	parameters := make([]parameter.Parameter, 0, len(raw.Metadata.Parameters))
-	for name, param := range raw.Metadata.Parameters {
-		p := parameter.Parameter{Name: name, Description: param.Description, Example: param.Example}
-		if param.Source.Kind != 0 {
-			if err := param.Source.Decode(&p.Source); err != nil {
-				return nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
+	for name, fields := range raw.Metadata.Parameters {
+		param := parameter.Parameter{Name: name, Description: fields.Description, Example: fields.Example}
+		if fields.Source.Kind != 0 {
+			if err := fields.Source.Decode(&param.Source); err != nil {
+				return nil, nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
 			}
 		}
-		if param.BrowserPicker.Kind != 0 {
-			if err := param.BrowserPicker.Decode(&p.BrowserPicker); err != nil {
-				return nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: %w", name, composeFilePath, err)
+		if fields.BrowserPicker.Kind != 0 {
+			if err := fields.BrowserPicker.Decode(&param.BrowserPicker); err != nil {
+				return nil, nil, fmt.Errorf("invalid browser_picker for parameter %q in %s: %w", name, composeFilePath, err)
 			}
 		}
-		parameters = append(parameters, p)
+		parameters = append(parameters, param)
 	}
 
-	return parameters, nil
+	return parameters, raw.Metadata.Name, nil
 }
 
 func collectParameterReferences(model map[string]any) map[string][]parameter.Reference {
@@ -139,6 +147,7 @@ type parameterFile struct {
 }
 
 type parameterMetadata struct {
+	Name       *string                    `yaml:"name"`
 	Parameters map[string]parameterFields `yaml:"parameters,omitempty"`
 	Args       map[string]parameterFields `yaml:"args,omitempty"`
 }

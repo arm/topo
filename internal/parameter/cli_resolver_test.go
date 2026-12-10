@@ -14,7 +14,7 @@ func TestCLIResolver(t *testing.T) {
 		require.NoError(t, err)
 		parameters := []parameter.Parameter{{Name: "GREETING"}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"GREETING": new("")}, got)
@@ -29,7 +29,7 @@ func TestCLIResolver(t *testing.T) {
 			{Name: "PORT"},
 		}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		want := parameter.Changes{
@@ -47,7 +47,7 @@ func TestCLIResolver(t *testing.T) {
 			{Name: "CONNECTION_STRING"},
 		}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		want := parameter.Changes{
@@ -71,7 +71,7 @@ func TestCLIResolver(t *testing.T) {
 			{Name: "GREETING"},
 		}
 
-		_, err = resolver.Resolve(parameters)
+		_, err = resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unknown parameter: UNKNOWN")
@@ -87,7 +87,7 @@ func TestCLIResolver(t *testing.T) {
 			{Name: "PORT"},
 		}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		want := parameter.Changes{
@@ -102,7 +102,7 @@ func TestCLIResolver(t *testing.T) {
 		resolver, err := parameter.NewCLIResolver(nil, []string{"FOO"})
 		require.NoError(t, err)
 
-		got, err := resolver.Resolve([]parameter.Parameter{{Name: "FOO"}})
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "FOO"}}})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"FOO": nil}, got)
@@ -118,7 +118,7 @@ func TestCLIResolver(t *testing.T) {
 		resolver, err := parameter.NewCLIResolver(nil, []string{"UNKNOWN"})
 		require.NoError(t, err)
 
-		_, err = resolver.Resolve(nil)
+		_, err = resolver.Resolve(parameter.ProjectParameters{})
 
 		require.ErrorContains(t, err, "unknown parameter: UNKNOWN")
 	})

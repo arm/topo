@@ -8,10 +8,10 @@ import (
 )
 
 // Pick starts a callback server, launches the browser, and returns the selected value.
-// The picker receives the callback URL in the topoCallback query parameter and
+// The picker receives topoCallback and topoProjectName as query parameters and
 // submits its selection with GET <callback URL>?value=<URL-encoded selection>.
-func Pick(ctx context.Context, address string) (string, error) {
-	return pick(ctx, address, startLoopbackServer, openBrowser)
+func Pick(ctx context.Context, address, projectName string) (string, error) {
+	return pick(ctx, address, projectName, startLoopbackServer, openBrowser)
 }
 
 type callbackServer interface {
@@ -27,7 +27,7 @@ type (
 
 func pick(
 	ctx context.Context,
-	destination string,
+	destination, projectName string,
 	startServer serverStarter,
 	launchBrowser browserLauncher,
 ) (value string, err error) {
@@ -54,6 +54,7 @@ func pick(
 	}()
 
 	q.Set("topoCallback", server.CallbackURL())
+	q.Set("topoProjectName", projectName)
 	urlToOpen.RawQuery = q.Encode()
 
 	ctx, cancel := context.WithCancelCause(ctx)

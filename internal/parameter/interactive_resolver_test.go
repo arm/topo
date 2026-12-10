@@ -15,7 +15,7 @@ func TestInteractiveResolver(t *testing.T) {
 		resolver := parameter.NewInteractiveResolver(t.Context(), promptValues("hello", "8080"), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("old")}, {Name: "PORT"}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"GREETING": new("hello"), "PORT": new("8080")}, got)
@@ -26,7 +26,7 @@ func TestInteractiveResolver(t *testing.T) {
 		resolver := parameter.NewInteractiveResolver(t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", Description: "The greeting message", Example: "Hello"}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, []string{
@@ -37,7 +37,7 @@ func TestInteractiveResolver(t *testing.T) {
 	t.Run("does not create a change for an empty input on an absent parameter", func(t *testing.T) {
 		resolver := parameter.NewInteractiveResolver(t.Context(), promptValues(""), term.NewPalette(false), nil, nil, false)
 
-		got, err := resolver.Resolve([]parameter.Parameter{{Name: "OPTIONAL"}})
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "OPTIONAL"}}})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -47,7 +47,7 @@ func TestInteractiveResolver(t *testing.T) {
 		resolver := parameter.NewInteractiveResolver(t.Context(), acceptPromptInitial, term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("hello")}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -57,7 +57,7 @@ func TestInteractiveResolver(t *testing.T) {
 		resolver := parameter.NewInteractiveResolver(t.Context(), acceptPromptInitial, term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("")}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -67,7 +67,7 @@ func TestInteractiveResolver(t *testing.T) {
 		resolver := parameter.NewInteractiveResolver(t.Context(), promptValues(""), term.NewPalette(false), nil, nil, false)
 		parameters := []parameter.Parameter{{Name: "GREETING", ExistingValue: new("hello")}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"GREETING": nil}, got)
@@ -80,7 +80,7 @@ func TestInteractiveResolver(t *testing.T) {
 			{Path: "app", Expression: "${GREETING:-default}/${GREETING:-other}"},
 		}}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Contains(t, prompt.Content, `         app: "${GREETING:-default}/${GREETING:-other}"`)
@@ -93,7 +93,7 @@ func TestInteractiveResolver(t *testing.T) {
 			{Expression: "${GREETING:-hello}/${GREETING:-${OTHER:?required}}"},
 		}}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.NoError(t, prompt.Validate(""))
@@ -107,7 +107,7 @@ func TestInteractiveResolver(t *testing.T) {
 			{Expression: "${REQUIRED:?required}"},
 		}}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		validationErr := prompt.Validate("")
@@ -131,7 +131,7 @@ func TestInteractiveResolver(t *testing.T) {
 			Name: "DEVICE_ARCH", Description: "Architecture of the deployment target.",
 		}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"DEVICE_ARCH": new("aarch64")}, got)
@@ -154,7 +154,7 @@ func TestInteractiveResolver(t *testing.T) {
 		)
 		parameters := []parameter.Parameter{{Name: "DEVICE_ARCH", ExistingValue: new("arm64")}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -171,7 +171,7 @@ func TestInteractiveResolver(t *testing.T) {
 		)
 		parameters := []parameter.Parameter{{Name: "DEVICE_ARCH", ExistingValue: new("arm64")}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 		require.NoError(t, err)
 
 		hintForExistingValue := prompt.Hint("arm64", "")
@@ -191,7 +191,7 @@ func TestInteractiveResolver(t *testing.T) {
 			BrowserPicker: new("https://picker.example/models"),
 		}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Len(t, prompt.Actions, 1)
@@ -208,7 +208,7 @@ func TestInteractiveResolver(t *testing.T) {
 			BrowserPicker: new("https://picker.example/models?memory={{ target.memory.total }}"),
 		}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Empty(t, prompt.Actions)
@@ -221,7 +221,7 @@ func TestInteractiveResolver(t *testing.T) {
 			t.Context(), promptValues("arm64"), term.NewPalette(false), prefillResolver, nil, false,
 		)
 
-		got, err := resolver.Resolve([]parameter.Parameter{{Name: "DEVICE_ARCH"}})
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "DEVICE_ARCH"}}})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"DEVICE_ARCH": new("arm64")}, got)
@@ -237,7 +237,7 @@ func TestInteractiveResolver(t *testing.T) {
 			Name: "DEVICE_LABEL", References: []parameter.Reference{{Expression: "${DEVICE_LABEL?required}"}},
 		}}
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.NoError(t, prompt.Validate(""))
