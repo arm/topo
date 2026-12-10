@@ -35,9 +35,6 @@ type FeatureWithCompatibility struct {
 }
 
 func annotateRequirements(values map[string]map[string]any, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
-	if len(requirements) == 0 {
-		return nil, CompatibilitySupported
-	}
 	compatibility := CompatibilitySupported
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {
