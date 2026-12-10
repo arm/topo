@@ -28,9 +28,9 @@ This works in any editor that uses yaml-language-server, including:
 
 ## Validating Schema Compliance using CLI
 
-You can validate any Project `compose.yaml` from the command line with `check-jsonschema` in your own virtual environment:
+You can validate any Project `compose.yaml` with `check-jsonschema`. From the Topo repository root, run these commands in your virtual environment:
 
 ```sh
 pip install check-jsonschema
-check-jsonschema --schemafile schema/topo-project-specification.json path/to/compose.yaml
+check-jsonschema --schemafile docs/project-specification/schema/topo-project-specification.json path/to/compose.yaml
 ```

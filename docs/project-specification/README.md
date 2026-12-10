@@ -7,7 +7,7 @@ description: Learn how Topo Projects use Compose and metadata for discovery, con
 
 # Specification overview
 
-A [Topo Project](../introduction/glossary.md#topo-project) is a containerized sample project for Arm-based Linux systems. At minimum, it is a directory containing a `compose.yaml`, Dockerfiles, and source code, with an [`x-topo`](../introduction/glossary.md#x-topo) metadata block that describes what the Project does, what hardware [features](../introduction/glossary.md#feature) it requires, and what parameters a user can configure.
+A [Topo Project](../introduction/glossary.md#topo-project) is a containerized sample project for Arm-based Linux systems. Its Compose file (`compose.yaml` or `compose.yml`) contains an [`x-topo`](../introduction/glossary.md#x-topo) metadata block that describes what the Project does, what hardware [features](../introduction/glossary.md#feature) it requires, and what parameters a user can configure. Services can use published images or include Dockerfiles and source code to build images locally.
 
 This specification defines the `x-topo` extension. It was developed for use with [Topo CLI](https://github.com/arm/topo/), but this is an open spec and any tool can read and act on `x-topo` metadata to discover, validate, and deploy Projects.
 

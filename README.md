@@ -127,7 +127,7 @@ Choose a Topo Project you wish to try, then clone it:
 topo clone https://github.com/Arm-Examples/topo-welcome.git
 ```
 
-If the project requires parameters, Topo will prompt you for them.
+Topo prompts for project parameters during cloning. To change them later, run `topo configure` in the cloned project directory.
 
 ### 4. Deploy to your target
 

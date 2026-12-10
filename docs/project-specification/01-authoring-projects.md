@@ -12,7 +12,7 @@ This guide details how to create [Topo Projects](../introduction/glossary.md#top
 
 ```
 my-project/
-├── compose.yaml   # REQUIRED: The definition file
+├── compose.yaml   # Required Compose file (compose.yml is also supported)
 ├── Dockerfile     # Optional, but typical for Projects defining custom images
 └── ...            # Any other files supporting the service, e.g. source code
 ```

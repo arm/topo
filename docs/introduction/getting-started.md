@@ -32,7 +32,7 @@ topo setup-keys --target user@target.example
 
 This command creates a dedicated key, copies the public key to the target, and updates your SSH configuration. The target must permit password authentication for the initial key transfer. If it does not, configure a public key through your existing device management process.
 
-Run `topo health` again and confirm that no checks report an error. You can ignore a [Remoteproc Runtime](glossary.md#remoteproc-runtime) warning if you do not plan to deploy firmware to a [remote processor](glossary.md#remote-processor).
+Run `topo health --target user@target.example` again and confirm that no checks report an error. You can ignore a [Remoteproc Runtime](glossary.md#remoteproc-runtime) warning if you do not plan to deploy firmware to a [remote processor](glossary.md#remote-processor).
 
 ## Find a compatible Topo Project
 
@@ -52,7 +52,13 @@ Clone the project:
 topo clone https://github.com/Arm-Examples/topo-welcome.git
 ```
 
-When you run the `topo clone` command, Topo prompts for values that configure the project. Alternatively, you can also pass values through the command line directly.
+Topo prompts for project parameters during cloning. To change the welcome message later, run the following command from the cloned project directory:
+
+```sh
+topo configure GREETING_NAME="World"
+```
+
+Run `topo configure` without arguments to review the parameters interactively. Deploy again to apply changes to a running project.
 
 ## Deploy the project
 
@@ -63,7 +69,7 @@ cd topo-welcome
 topo deploy --target user@target.example
 ```
 
-Topo builds or pulls the images on the host, transfers them to the target, and starts the services. Run commands that manage the deployment from the project directory. These commands use the `compose.yaml` file in the current directory.
+Topo builds or pulls the images on the host, transfers them to the target, and starts the services. Run commands that manage the deployment from the project directory. By default, Topo looks for `compose.yaml` in the current directory, then `compose.yml`.
 
 ## Verify the deployment
 
