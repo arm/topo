@@ -2,9 +2,18 @@ package expression
 
 import (
 	"fmt"
+	"sync"
 
 	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/ext"
 )
+
+var Environment = sync.OnceValues(func() (*cel.Env, error) {
+	return cel.NewEnv(
+		ext.Strings(),
+		cel.Variable("facts", cel.MapType(cel.StringType, cel.MapType(cel.StringType, cel.DynType))),
+	)
+})
 
 func EvaluateBoolean(expression string, values map[string]map[string]any) (bool, error) {
 	environment, err := Environment()
