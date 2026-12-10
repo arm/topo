@@ -100,10 +100,9 @@ func TestProjectList(t *testing.T) {
 		reports := map[string]fact.Report{}
 		var outBuf bytes.Buffer
 
-		projects, annotationErr := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
+		projects := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
 		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
 
-		require.NoError(t, annotationErr)
 		require.NoError(t, err)
 		assert.Equal(t, "✗ mixed\n  Clone:\n    topo clone url.git\n  Requirements:\n    ✗ Missing capability\n    ✓ Available capability\n\n", outBuf.String())
 	})

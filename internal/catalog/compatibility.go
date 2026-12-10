@@ -98,17 +98,17 @@ func supportedFeatures(reports map[string]fact.Report) map[string]bool {
 	return supported
 }
 
-func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) ([]ProjectWithCompatibility, error) {
+func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) []ProjectWithCompatibility {
 	return annotateCompatibility(reports, projects, true)
 }
 
-func AnnotateFeatureCompatibility(reports map[string]fact.Report, projects []Project) ([]ProjectWithCompatibility, error) {
+func AnnotateFeatureCompatibility(reports map[string]fact.Report, projects []Project) []ProjectWithCompatibility {
 	return annotateCompatibility(reports, projects, false)
 }
 
-func annotateCompatibility(reports map[string]fact.Report, projects []Project, evaluateRequirements bool) ([]ProjectWithCompatibility, error) {
+func annotateCompatibility(reports map[string]fact.Report, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
 	if reports == nil {
-		return withCompatibility(projects), nil
+		return withCompatibility(projects)
 	}
 
 	var values map[string]map[string]any
@@ -135,7 +135,7 @@ func annotateCompatibility(reports map[string]fact.Report, projects []Project, e
 		}
 	}
 
-	return checked, nil
+	return checked
 }
 
 func withCompatibility(projects []Project) []ProjectWithCompatibility {
