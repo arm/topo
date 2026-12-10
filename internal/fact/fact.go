@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 	"strconv"
 
 	"github.com/arm/topo/internal/runner"
@@ -22,7 +21,7 @@ type Provider interface {
 
 func CollectTargetReports(ctx context.Context, r runner.CommandRunner) (map[string]Report, error) {
 	reports := make(map[string]Report)
-	for _, name := range slices.Sorted(maps.Keys(BuiltinTargetProviders)) {
+	for name := range maps.Keys(BuiltinTargetProviders) {
 		report, err := BuiltinTargetProviders[name].Facts(ctx, r)
 		if err != nil {
 			return nil, fmt.Errorf("collecting %s facts: %w", name, err)
