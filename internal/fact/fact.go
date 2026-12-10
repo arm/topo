@@ -18,6 +18,21 @@ type Provider interface {
 	Facts(ctx context.Context, targetRunner runner.CommandRunner) (Report, error)
 }
 
+func CollectTargetReports(ctx context.Context, r runner.CommandRunner) (map[string]Report, error) {
+	reports := make(map[string]Report)
+	for name, provider := range BuiltinTargetProviders {
+		report, err := provider.Facts(ctx, r)
+		if err != nil {
+			return nil, fmt.Errorf("collecting %s facts: %w", name, err)
+		}
+		if err := report.Validate(); err != nil {
+			return nil, fmt.Errorf("validating %s facts: %w", name, err)
+		}
+		reports[name] = report
+	}
+	return reports, nil
+}
+
 type Report map[string]Fact
 
 func (r Report) Validate() error {
@@ -43,6 +58,10 @@ type Value struct {
 	Boolean bool
 	Integer int64
 	Text    string
+}
+
+func (v Value) EqualBool(b bool) bool {
+	return v.Type == "boolean" && v.Boolean == b
 }
 
 func (v Value) String() string {

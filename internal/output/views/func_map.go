@@ -15,19 +15,23 @@ func getFuncMap(palette term.Palette) template.FuncMap {
 		"cyan":              func(s string) string { return palette.Color(term.Cyan, s) },
 		"blue":              func(s string) string { return palette.Color(term.Blue, s) },
 		"yellow":            func(s string) string { return palette.Color(term.Yellow, s) },
-		"compatibilityMark": plainCompatibilityMark,
+		"red":               func(s string) string { return palette.Color(term.Red, s) },
+		"compatibilityMark": func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, palette) },
 		"cloneCommand":      cloneCommand,
 	}
 
 	return f
 }
 
-func plainCompatibilityMark(c catalog.CompatibilityStatus) string {
+func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) string {
+	if c == catalog.CompatibilityError {
+		return palette.Color(term.Red, "!")
+	}
 	if c == catalog.CompatibilitySupported {
-		return "✅"
+		return palette.Color(term.Green, "✓")
 	}
 	if c == catalog.CompatibilityUnsupported {
-		return "❌"
+		return palette.Color(term.Red, "✗")
 	}
 	return ""
 }

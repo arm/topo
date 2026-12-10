@@ -17,8 +17,29 @@ const projectListTemplate = `
     {{ cloneCommand . }}
 {{- if .Features }}
   {{ blue "Features:" }}
+  {{- if .CheckedFeatures }}
+    {{- range .CheckedFeatures }}
+      {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Feature }}
+    {{- end }}
+  {{- else }}
   {{- range .Features }}
     {{ . }}
+  {{- end }}
+  {{- end }}
+{{- end }}
+{{- if .Requirements }}
+  {{ blue "Requirements:" }}
+  {{- if .CheckedRequirements }}
+  {{- range .CheckedRequirements }}
+    {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Expression }}
+    {{- if .Error }}
+      {{ red (printf "Error: %s" .Error) }}
+    {{- end }}
+  {{- end }}
+  {{- else }}
+  {{- range .Requirements }}
+    {{ or .Description .Expression }}
+  {{- end }}
   {{- end }}
 {{- end }}
 {{- if .Description }}
