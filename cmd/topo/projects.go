@@ -39,11 +39,10 @@ var projectsCmd = &cobra.Command{
 		var reports map[string]fact.Report
 		if targetSelection, exists := lookupTarget(cmd); exists {
 			r := runner.For(ssh.NewDestination(targetSelection.value))
-			targetReports, err := fact.CollectTargetReports(ctx, r)
+			reports, err = fact.CollectTargetReports(ctx, r)
 			if err != nil {
 				return err
 			}
-			reports = targetReports
 		}
 
 		annotate := catalog.AnnotateFeatureCompatibility

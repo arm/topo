@@ -3,7 +3,6 @@ package fact
 import (
 	"context"
 	"fmt"
-	"maps"
 	"strconv"
 
 	"github.com/arm/topo/internal/runner"
@@ -21,8 +20,8 @@ type Provider interface {
 
 func CollectTargetReports(ctx context.Context, r runner.CommandRunner) (map[string]Report, error) {
 	reports := make(map[string]Report)
-	for name := range maps.Keys(BuiltinTargetProviders) {
-		report, err := BuiltinTargetProviders[name].Facts(ctx, r)
+	for name, provider := range BuiltinTargetProviders {
+		report, err := provider.Facts(ctx, r)
 		if err != nil {
 			return nil, fmt.Errorf("collecting %s facts: %w", name, err)
 		}
