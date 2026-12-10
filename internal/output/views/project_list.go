@@ -31,14 +31,14 @@ const projectListTemplate = `
   {{ blue "Requirements:" }}
   {{- if .CheckedRequirements }}
   {{- range .CheckedRequirements }}
-    {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ if .Description }}{{ .Description }}{{ else }}{{ .Expression }}{{ end }}
+    {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Expression }}
     {{- if .Error }}
       {{ red (printf "Error: %s" .Error) }}
     {{- end }}
   {{- end }}
   {{- else }}
   {{- range .Requirements }}
-    {{ if .Description }}{{ .Description }}{{ else }}{{ .Expression }}{{ end }}
+    {{ or .Description .Expression }}
   {{- end }}
   {{- end }}
 {{- end }}
