@@ -9,6 +9,6 @@ func NewStaticResolver(changes Changes) *StaticResolver {
 	return &StaticResolver{changes: changes}
 }
 
-func (r *StaticResolver) Resolve(_ []Parameter) (Changes, error) {
+func (r *StaticResolver) Resolve(_ ProjectParameters) (Changes, error) {
 	return r.changes, nil
 }

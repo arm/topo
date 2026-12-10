@@ -18,9 +18,9 @@ func NewFactsResolver(ctx context.Context, evaluate fact.Evaluator) *FactsResolv
 	return &FactsResolver{ctx: ctx, evaluate: evaluate}
 }
 
-func (r *FactsResolver) Resolve(parameters []Parameter) (Changes, error) {
+func (r *FactsResolver) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
-	for _, parameter := range parameters {
+	for _, parameter := range input.Parameters {
 		if parameter.Source == nil {
 			continue
 		}

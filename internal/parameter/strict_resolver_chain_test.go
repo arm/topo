@@ -14,8 +14,8 @@ type mockResolver struct {
 	mock.Mock
 }
 
-func (m *mockResolver) Resolve(parameters []parameter.Parameter) (parameter.Changes, error) {
-	call := m.Called(parameters)
+func (m *mockResolver) Resolve(input parameter.ProjectParameters) (parameter.Changes, error) {
+	call := m.Called(input)
 	if call.Get(0) == nil {
 		return nil, call.Error(1)
 	}
@@ -28,10 +28,11 @@ func TestStrictResolverChain(t *testing.T) {
 		parameters := []parameter.Parameter{
 			{Name: "GREETING", References: []parameter.Reference{{Expression: "${GREETING:?required}"}}},
 		}
-		resolver.On("Resolve", parameters).Return(parameter.Changes{"GREETING": new("Hello")}, nil)
+		resolver.On("Resolve", parameter.ProjectParameters{Parameters: parameters}).
+			Return(parameter.Changes{"GREETING": new("Hello")}, nil)
 		chain := parameter.NewStrictResolverChain(resolver)
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		want := parameter.Changes{"GREETING": new("Hello")}
@@ -46,10 +47,11 @@ func TestStrictResolverChain(t *testing.T) {
 			missing,
 			{Name: "PORT"},
 		}
-		resolver.On("Resolve", parameters).Return(parameter.Changes{"PORT": new("8080")}, nil)
+		resolver.On("Resolve", parameter.ProjectParameters{Parameters: parameters}).
+			Return(parameter.Changes{"PORT": new("8080")}, nil)
 		chain := parameter.NewStrictResolverChain(resolver)
 
-		_, err := chain.Resolve(parameters)
+		_, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		assert.ErrorContains(t, err, "parameter validation failed")
 		resolver.AssertExpectations(t)
@@ -61,10 +63,11 @@ func TestStrictResolverChain(t *testing.T) {
 			{Name: "GREETING", References: []parameter.Reference{{Expression: "${GREETING:?required}"}}},
 			{Name: "PORT", References: []parameter.Reference{{Expression: "${PORT}"}}},
 		}
-		resolver.On("Resolve", parameters).Return(parameter.Changes{"GREETING": new("Hello")}, nil)
+		resolver.On("Resolve", parameter.ProjectParameters{Parameters: parameters}).
+			Return(parameter.Changes{"GREETING": new("Hello")}, nil)
 		chain := parameter.NewStrictResolverChain(resolver)
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		want := parameter.Changes{"GREETING": new("Hello")}
@@ -79,7 +82,7 @@ func TestStrictResolverChain(t *testing.T) {
 			References: []parameter.Reference{{Expression: "${PORT:-8080}"}, {Expression: "${PORT:-9090}"}},
 		}}
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -92,7 +95,7 @@ func TestStrictResolverChain(t *testing.T) {
 			References: []parameter.Reference{{Expression: "${PORT:-8080}"}, {Expression: "${PORT?required}"}},
 		}
 
-		_, err := chain.Resolve([]parameter.Parameter{missing})
+		_, err := chain.Resolve(parameter.ProjectParameters{Parameters: []parameter.Parameter{missing}})
 
 		assert.ErrorContains(t, err, "parameter validation failed")
 	})
@@ -105,7 +108,7 @@ func TestStrictResolverChain(t *testing.T) {
 		resolver.On("Resolve", mock.Anything).Return(nil, errors.New("big bang"))
 		chain := parameter.NewStrictResolverChain(resolver)
 
-		_, err := chain.Resolve(parameters)
+		_, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.Error(t, err)
 		assert.EqualError(t, err, "big bang")
@@ -119,10 +122,11 @@ func TestStrictResolverChain(t *testing.T) {
 			{Name: "GREETING"},
 			{Name: "PORT"},
 		}
-		resolver1.On("Resolve", parameters).Return(parameter.Changes{"GREETING": new("Hello"), "PORT": new("8080")}, nil)
+		resolver1.On("Resolve", parameter.ProjectParameters{Parameters: parameters}).
+			Return(parameter.Changes{"GREETING": new("Hello"), "PORT": new("8080")}, nil)
 		chain := parameter.NewStrictResolverChain(resolver1, resolver2)
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		want := parameter.Changes{"GREETING": new("Hello"), "PORT": new("8080")}
@@ -143,11 +147,13 @@ func TestStrictResolverChain(t *testing.T) {
 			{Name: "NAME"},
 			{Name: "PORT", ExistingValue: new("8080"), References: []parameter.Reference{{Expression: "${PORT}"}}},
 		}
-		resolver1.On("Resolve", all).Return(parameter.Changes{"GREETING": new("Hello")}, nil)
-		resolver2.On("Resolve", remaining).Return(parameter.Changes{"NAME": new("World")}, nil)
+		resolver1.On("Resolve", parameter.ProjectParameters{ProjectName: "demo", Parameters: all}).
+			Return(parameter.Changes{"GREETING": new("Hello")}, nil)
+		resolver2.On("Resolve", parameter.ProjectParameters{ProjectName: "demo", Parameters: remaining}).
+			Return(parameter.Changes{"NAME": new("World")}, nil)
 		chain := parameter.NewStrictResolverChain(resolver1, resolver2)
 
-		got, err := chain.Resolve(all)
+		got, err := chain.Resolve(parameter.ProjectParameters{ProjectName: "demo", Parameters: all})
 
 		require.NoError(t, err)
 		want := parameter.Changes{
@@ -163,7 +169,7 @@ func TestStrictResolverChain(t *testing.T) {
 		chain := parameter.NewStrictResolverChain(parameter.NewStaticResolver(nil))
 		parameters := []parameter.Parameter{{Name: "PORT", ExistingValue: new("8080"), References: []parameter.Reference{{Expression: "${PORT:?required}"}}}}
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -174,7 +180,7 @@ func TestStrictResolverChain(t *testing.T) {
 		chain := parameter.NewStrictResolverChain(parameter.NewStaticResolver(changes))
 		parameters := []parameter.Parameter{{Name: "PORT", References: []parameter.Reference{{Expression: "${PORT?required}"}}}}
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, changes, got)
@@ -185,7 +191,7 @@ func TestStrictResolverChain(t *testing.T) {
 		chain := parameter.NewStrictResolverChain(parameter.NewStaticResolver(changes))
 		parameters := []parameter.Parameter{{Name: "PORT", References: []parameter.Reference{{Expression: "${PORT:?required}"}}}}
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.Error(t, err)
 		assert.Empty(t, got)
@@ -195,7 +201,7 @@ func TestStrictResolverChain(t *testing.T) {
 		chain := parameter.NewStrictResolverChain(parameter.NewStaticResolver(parameter.Changes{"PORT": new("")}))
 		parameters := []parameter.Parameter{{Name: "PORT", ExistingValue: new("8080")}}
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"PORT": new("")}, got)
@@ -216,7 +222,7 @@ func TestStrictResolverChain(t *testing.T) {
 			},
 		}
 
-		got, err := chain.Resolve(parameters)
+		got, err := chain.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.EqualError(t, err, `parameter validation failed:
 GREETING:
@@ -236,11 +242,11 @@ PORT:
 		unset := parameter.NewStaticResolver(parameter.Changes{"FOO": nil})
 		next := new(mockResolver)
 		remaining := []parameter.Parameter{{Name: "BAR"}}
-		next.On("Resolve", remaining).Return(parameter.Changes{"BAR": new("")}, nil)
+		next.On("Resolve", parameter.ProjectParameters{Parameters: remaining}).Return(parameter.Changes{"BAR": new("")}, nil)
 		resolver := parameter.NewStrictResolverChain(unset, next)
 		parameters := append([]parameter.Parameter{{Name: "FOO", ExistingValue: new("old")}}, remaining...)
 
-		got, err := resolver.Resolve(parameters)
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"FOO": nil, "BAR": new("")}, got)
@@ -251,7 +257,7 @@ PORT:
 		resolver := parameter.NewStrictResolverChain(parameter.NewStaticResolver(parameter.Changes{"FOO": nil}))
 		parameters := []parameter.Parameter{{Name: "FOO", ExistingValue: new("old"), References: []parameter.Reference{{Expression: "${FOO?required}"}}}}
 
-		_, err := resolver.Resolve(parameters)
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "FOO")

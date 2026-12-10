@@ -16,12 +16,12 @@ func NewStrictResolverChain(resolvers ...Resolver) *StrictResolverChain {
 	return &StrictResolverChain{resolvers: resolvers}
 }
 
-func (r *StrictResolverChain) Resolve(parameters []Parameter) (Changes, error) {
+func (r *StrictResolverChain) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
-	remaining := parameters
+	remaining := input
 
 	for _, resolver := range r.resolvers {
-		if len(remaining) == 0 {
+		if len(remaining.Parameters) == 0 {
 			break
 		}
 
@@ -31,10 +31,10 @@ func (r *StrictResolverChain) Resolve(parameters []Parameter) (Changes, error) {
 		}
 
 		maps.Copy(changes, resolvedChanges)
-		remaining = withoutChanges(remaining, changes)
+		remaining.Parameters = withoutChanges(remaining.Parameters, changes)
 	}
 
-	if err := validateRequiredValues(parameters, changes); err != nil {
+	if err := validateRequiredValues(input.Parameters, changes); err != nil {
 		return nil, err
 	}
 

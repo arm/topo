@@ -44,18 +44,18 @@ func NewInteractiveResolver(
 	}
 }
 
-func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
+func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) {
 	var detected Changes
 	if r.prefillResolver != nil {
 		var err error
-		detected, err = r.prefillResolver.Resolve(parameters)
+		detected, err = r.prefillResolver.Resolve(input)
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	changes := Changes{}
-	for i, parameter := range parameters {
+	for i, parameter := range input.Parameters {
 		detectedValue := detected[parameter.Name]
 		initial := ""
 		if parameter.ExistingValue != nil {
@@ -81,18 +81,18 @@ func (r *InteractiveResolver) Resolve(parameters []Parameter) (Changes, error) {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
 		}
 		offerBrowser := false
-		if r.experimentalFeatures && parameter.BrowserPicker != nil {
-			destination, err := Substitute(r.ctx, *parameter.BrowserPicker, r.evaluate)
+		if picker := parameter.BrowserPicker; r.experimentalFeatures && picker != nil {
+			destination, err := Substitute(r.ctx, *picker, r.evaluate)
 			if err == nil {
 				offerBrowser = true
 				actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
-					return browser_picker.Pick(ctx, destination)
+					return browser_picker.Pick(ctx, destination, input.ProjectName)
 				}))
 			}
 		}
 		value, err := r.readPrompt(term.Prompt{
 			Validate: validate,
-			Content:  formatParameterPromptContent(parameter, i+1, len(parameters), detectedValue, r.palette),
+			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, r.palette),
 			Hint: func(input, errorMsg string) string {
 				offerDetectedValue := detectedValue != nil && input != *detectedValue
 				canSubmit := errorMsg == "" && validate(input) == nil
