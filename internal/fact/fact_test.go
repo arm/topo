@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCollectTarget(t *testing.T) {
+func TestCollectTargetReport(t *testing.T) {
 	const remoteprocCommand = "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name"
 	newRunner := func() *runner.Fake {
 		return &runner.Fake{
