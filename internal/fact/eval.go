@@ -22,7 +22,7 @@ func NoTargetEvaluator(context.Context, string) (any, error) {
 // NewLazyEvaluator reads each Target provider on demand and caches successful results.
 func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
 	var lock sync.Mutex
-	var cached Fact
+	var cached TargetReport
 	loaded := map[string]bool{}
 	return func(ctx context.Context, key string) (any, error) {
 		name, err := targetProviderFor(key)

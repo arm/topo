@@ -7,13 +7,13 @@ import (
 	"github.com/arm/topo/internal/runner"
 )
 
-type Fact struct {
+type TargetReport struct {
 	CPU        []CPU             `cel:"cpu"`
 	Memory     Memory            `cel:"memory"`
 	Remoteproc []RemoteProcessor `cel:"remoteproc"`
 }
 
-func CollectFact(ctx context.Context, r runner.CommandRunner) (*Fact, error) {
+func CollectTargetReport(ctx context.Context, r runner.CommandRunner) (*TargetReport, error) {
 	processors, err := (CPUProvider{}).Facts(ctx, r)
 	if err != nil {
 		return nil, fmt.Errorf("collecting target.cpu: %w", err)
@@ -26,7 +26,7 @@ func CollectFact(ctx context.Context, r runner.CommandRunner) (*Fact, error) {
 	if err != nil {
 		return nil, fmt.Errorf("collecting target.remoteproc: %w", err)
 	}
-	return &Fact{
+	return &TargetReport{
 		CPU:        processors,
 		Memory:     memory,
 		Remoteproc: remoteProcessors,

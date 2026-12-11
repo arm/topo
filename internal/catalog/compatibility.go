@@ -79,7 +79,7 @@ func annotateFeatures(supported map[string]bool, features []string) []FeatureWit
 	return checked
 }
 
-func supportedFeatures(target *fact.Fact) map[string]bool {
+func supportedFeatures(target *fact.TargetReport) map[string]bool {
 	supported := make(map[string]bool)
 	features := map[string]string{"asimd": "neon", "sve": "sve", "sve2": "sve2", "sme": "sme", "sme2": "sme2"}
 	for _, processor := range target.CPU {
@@ -96,15 +96,15 @@ func supportedFeatures(target *fact.Fact) map[string]bool {
 	return supported
 }
 
-func AnnotateCompatibility(target *fact.Fact, projects []Project) []ProjectWithCompatibility {
+func AnnotateCompatibility(target *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
 	return annotateCompatibility(target, projects, true)
 }
 
-func AnnotateFeatureCompatibility(target *fact.Fact, projects []Project) []ProjectWithCompatibility {
+func AnnotateFeatureCompatibility(target *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
 	return annotateCompatibility(target, projects, false)
 }
 
-func annotateCompatibility(target *fact.Fact, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
+func annotateCompatibility(target *fact.TargetReport, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
 	if target == nil {
 		return withCompatibility(projects)
 	}

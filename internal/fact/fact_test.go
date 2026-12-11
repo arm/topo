@@ -30,13 +30,13 @@ func TestCollectTarget(t *testing.T) {
 
 	t.Run("combines provider results into a typed target", func(t *testing.T) {
 		r := newRunner()
-		want := &fact.Fact{
+		want := &fact.TargetReport{
 			CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 2, Features: []string{"asimd", "aes"}}},
 			Memory:     fact.Memory{Total: 8192},
 			Remoteproc: []fact.RemoteProcessor{{Name: "Cortex M4"}},
 		}
 
-		got, err := fact.CollectFact(t.Context(), r)
+		got, err := fact.CollectTargetReport(t.Context(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -59,7 +59,7 @@ func TestCollectTarget(t *testing.T) {
 			}
 			responses[test.command] = runner.FakeResult{Err: assert.AnError}
 
-			got, err := fact.CollectFact(t.Context(), r)
+			got, err := fact.CollectTargetReport(t.Context(), r)
 
 			assert.Nil(t, got)
 			assert.ErrorIs(t, err, assert.AnError)
