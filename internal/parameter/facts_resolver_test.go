@@ -13,22 +13,19 @@ import (
 )
 
 func TestFactsResolver(t *testing.T) {
-	t.Run("rejects a whole memory object from the target evaluator", func(t *testing.T) {
-		r := &runner.Fake{
-			Commands: map[string]runner.FakeResult{
-				"lscpu --json":        {Output: `{"lscpu":[{"field":"Model name:","data":"Cortex-A55"},{"field":"Core(s) per cluster:","data":"2"},{"field":"Cluster(s):","data":"1"}]}`},
-				"cat '/proc/meminfo'": {Output: "MemTotal: 4096 kB\n"},
-			},
-			Scripts: map[string]runner.FakeResult{
-				"LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name": {},
-			},
+	t.Run("reports a scalar validation error with the parameter name and source", func(t *testing.T) {
+		scalarError := errors.New("expected a scalar value")
+		evaluate := func(_ context.Context, key string) (string, error) {
+			require.Equal(t, "target.memory", key)
+			return "", scalarError
 		}
-		resolver := parameter.NewFactsResolver(t.Context(), fact.NewTargetEvaluator(r))
+		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		parameters := []parameter.Parameter{{Name: "MEMORY_OBJECT", Source: new("target.memory")}}
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
-		require.ErrorContains(t, err, `failed to resolve MEMORY_OBJECT from "target.memory": CEL expression "target.memory": expected a scalar value`)
+		require.ErrorContains(t, err, `failed to resolve MEMORY_OBJECT from "target.memory": expected a scalar value`)
+		assert.ErrorIs(t, err, scalarError)
 		assert.Nil(t, got)
 	})
 
