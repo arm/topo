@@ -62,11 +62,34 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 	for _, test := range []struct {
 		name                string
+		features            []string
 		requirements        []catalog.Requirement
 		targetFacts         *fact.TargetReport
 		compatibility       catalog.CompatibilityStatus
 		requirementStatuses []catalog.CompatibilityStatus
 	}{
+		{
+			name:          "ignores legacy features when there are no requirements",
+			features:      []string{"SVE"},
+			targetFacts:   &fact.TargetReport{},
+			compatibility: catalog.CompatibilitySupported,
+		},
+		{
+			name:                "supports passing requirements despite unsupported legacy features",
+			features:            []string{"SVE"},
+			requirements:        []catalog.Requirement{neon},
+			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
+			compatibility:       catalog.CompatibilitySupported,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilitySupported},
+		},
+		{
+			name:                "rejects failing requirements despite supported legacy features",
+			features:            []string{"NEON"},
+			requirements:        []catalog.Requirement{sve},
+			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
+			compatibility:       catalog.CompatibilityUnsupported,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityUnsupported},
+		},
 		{
 			name:                "supports project requiring SVE when target has SVE",
 			requirements:        []catalog.Requirement{sve},
@@ -141,7 +164,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			project := catalog.Project{Name: "test-project", Requirements: test.requirements}
+			project := catalog.Project{Name: "test-project", Features: test.features, Requirements: test.requirements}
 			want := []catalog.ProjectWithCompatibility{{
 				Project: project, Compatibility: test.compatibility,
 			}}

@@ -97,20 +97,28 @@ func supportedFeatures(targetFacts fact.TargetReport) map[string]bool {
 }
 
 func AnnotateCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(targetFacts, projects, true)
+	if targetFacts == nil {
+		return withCompatibility(projects)
+	}
+
+	values := targetFacts.AsCEL()
+	checked := make([]ProjectWithCompatibility, len(projects))
+	for i, project := range projects {
+		checked[i].Project = project
+		checked[i].Compatibility = CompatibilitySupported
+		if len(project.Requirements) > 0 {
+			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
+		}
+	}
+	return checked
 }
 
 func AnnotateFeatureCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(targetFacts, projects, false)
-}
-
-func annotateCompatibility(targetFacts *fact.TargetReport, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
 	if targetFacts == nil {
 		return withCompatibility(projects)
 	}
 
 	supported := supportedFeatures(*targetFacts)
-	values := targetFacts.AsCEL()
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
@@ -124,9 +132,6 @@ func annotateCompatibility(targetFacts *fact.TargetReport, projects []Project, e
 					break
 				}
 			}
-		}
-		if evaluateRequirements && len(project.Requirements) > 0 {
-			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
 		}
 	}
 
