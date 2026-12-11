@@ -13,11 +13,17 @@ import (
 )
 
 func TestFactsResolver(t *testing.T) {
-	t.Run("rejects a whole memory object from the lazy evaluator", func(t *testing.T) {
-		r := &runner.Fake{Commands: map[string]runner.FakeResult{
-			"cat '/proc/meminfo'": {Output: "MemTotal: 4096 kB\n"},
-		}}
-		resolver := parameter.NewFactsResolver(t.Context(), fact.NewLazyEvaluator(r))
+	t.Run("rejects a whole memory object from the target evaluator", func(t *testing.T) {
+		r := &runner.Fake{
+			Commands: map[string]runner.FakeResult{
+				"lscpu --json":        {Output: `{"lscpu":[{"field":"Model name:","data":"Cortex-A55"},{"field":"Core(s) per cluster:","data":"2"},{"field":"Cluster(s):","data":"1"}]}`},
+				"cat '/proc/meminfo'": {Output: "MemTotal: 4096 kB\n"},
+			},
+			Scripts: map[string]runner.FakeResult{
+				"LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name": {},
+			},
+		}
+		resolver := parameter.NewFactsResolver(t.Context(), fact.NewTargetEvaluator(r))
 		parameters := []parameter.Parameter{{Name: "MEMORY_OBJECT", Source: new("target.memory")}}
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
@@ -70,11 +76,17 @@ func TestFactsResolver(t *testing.T) {
 		})
 	}
 
-	t.Run("resolves memory total as a scalar through the lazy evaluator", func(t *testing.T) {
-		r := &runner.Fake{Commands: map[string]runner.FakeResult{
-			"cat '/proc/meminfo'": {Output: "MemTotal: 4096 kB\n"},
-		}}
-		resolver := parameter.NewFactsResolver(t.Context(), fact.NewLazyEvaluator(r))
+	t.Run("resolves memory total as a scalar through the target evaluator", func(t *testing.T) {
+		r := &runner.Fake{
+			Commands: map[string]runner.FakeResult{
+				"lscpu --json":        {Output: `{"lscpu":[{"field":"Model name:","data":"Cortex-A55"},{"field":"Core(s) per cluster:","data":"2"},{"field":"Cluster(s):","data":"1"}]}`},
+				"cat '/proc/meminfo'": {Output: "MemTotal: 4096 kB\n"},
+			},
+			Scripts: map[string]runner.FakeResult{
+				"LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name": {},
+			},
+		}
+		resolver := parameter.NewFactsResolver(t.Context(), fact.NewTargetEvaluator(r))
 		parameters := []parameter.Parameter{
 			{Name: "MEMORY", Source: new("target.memory.total")},
 		}

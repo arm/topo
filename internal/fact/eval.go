@@ -3,8 +3,6 @@ package fact
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strings"
 	"sync"
 
 	"github.com/arm/topo/internal/expression"
@@ -19,53 +17,24 @@ func NoTargetEvaluator(context.Context, string) (any, error) {
 	return nil, ErrNoTarget
 }
 
-// NewLazyEvaluator reads each Target provider on demand and caches successful results.
-func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
+// NewTargetEvaluator collects and caches a target report for evaluating CEL expressions.
+func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 	var lock sync.Mutex
-	var cached TargetReport
-	loaded := map[string]bool{}
-	return func(ctx context.Context, key string) (any, error) {
-		name, err := targetProviderFor(key)
-		if err != nil {
-			return nil, err
-		}
+	var targetValues map[string]any
+	return func(ctx context.Context, sourceCELExpression string) (any, error) {
 		lock.Lock()
 		defer lock.Unlock()
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if !loaded[name] {
-			var err error
-			switch name {
-			case "cpu":
-				cached.CPU, err = (CPUProvider{}).Facts(ctx, r)
-			case "memory":
-				cached.Memory, err = (MemoryProvider{}).Facts(ctx, r)
-			case "remoteproc":
-				cached.Remoteproc, err = (RemoteprocProvider{}).Facts(ctx, r)
-			default:
-				return nil, fmt.Errorf("unknown target provider %q", name)
-			}
+		if targetValues == nil {
+			report, err := CollectTargetReport(ctx, r)
 			if err != nil {
-				return nil, fmt.Errorf("failed to read target facts from %q: %w", name, err)
+				return nil, err
 			}
-			loaded[name] = true
+			targetValues = CELValues(report)
 		}
 
-		component := CELValues(&cached)[name]
-		return expression.Evaluate(key, map[string]any{name: component})
+		return expression.Evaluate(sourceCELExpression, targetValues)
 	}
-}
-
-func targetProviderFor(key string) (string, error) {
-	path, ok := strings.CutPrefix(key, "target.")
-	end := strings.IndexAny(path, ".[")
-	if end < 0 {
-		end = len(path)
-	}
-	name := path[:end]
-	if !ok || name == "" {
-		return "", fmt.Errorf("invalid target fact key %q", key)
-	}
-	return name, nil
 }
