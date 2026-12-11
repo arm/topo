@@ -79,17 +79,17 @@ func annotateFeatures(supported map[string]bool, features []string) []FeatureWit
 	return checked
 }
 
-func supportedFeatures(target *fact.TargetReport) map[string]bool {
+func supportedFeatures(targetFacts fact.TargetReport) map[string]bool {
 	supported := make(map[string]bool)
 	features := map[string]string{"asimd": "neon", "sve": "sve", "sve2": "sve2", "sme": "sme", "sme2": "sme2"}
-	for _, processor := range target.CPU {
+	for _, processor := range targetFacts.CPU {
 		for _, flag := range processor.Features {
 			if feature, known := features[flag]; known {
 				supported[feature] = true
 			}
 		}
 	}
-	if len(target.Remoteproc) > 0 {
+	if len(targetFacts.Remoteproc) > 0 {
 		supported["remoteproc"] = true
 		supported["remoteproc-runtime"] = true
 	}
@@ -109,7 +109,7 @@ func annotateCompatibility(target *fact.TargetReport, projects []Project, evalua
 		return withCompatibility(projects)
 	}
 
-	supported := supportedFeatures(target)
+	supported := supportedFeatures(*target)
 	values := target.AsCEL()
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
