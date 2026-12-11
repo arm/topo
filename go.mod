@@ -1,6 +1,6 @@
 module github.com/arm/topo
 
-go 1.26.11
+go 1.26.12
 
 require (
 	cel.dev/cel-go v0.33.2
