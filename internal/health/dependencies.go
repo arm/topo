@@ -295,7 +295,7 @@ func NewDependencyOnRemoteproc(r runner.Runner) Dependency {
 		ID:    DependencyIDRemoteproc,
 		Label: "Processing Domain Driver (remoteproc)",
 		Check: func(ctx context.Context) DependencyCheckResult {
-			report, err := fact.CollectRemoteproc(ctx, r)
+			remoteprocs, err := fact.CollectRemoteproc(ctx, r)
 			if err != nil {
 				return DependencyCheckResult{
 					Failure: &DependencyCheckFailure{
@@ -304,9 +304,9 @@ func NewDependencyOnRemoteproc(r runner.Runner) Dependency {
 					},
 				}
 			}
-			if len(report) > 0 {
-				names := make([]string, len(report))
-				for i, processor := range report {
+			if len(remoteprocs) > 0 {
+				names := make([]string, len(remoteprocs))
+				for i, processor := range remoteprocs {
 					names[i] = processor.Name
 				}
 				return DependencyCheckResult{
