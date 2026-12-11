@@ -34,7 +34,7 @@ type FeatureWithCompatibility struct {
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
-func annotateRequirements(values map[string]any, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
+func annotateRequirements(values *expression.Target, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
 	compatibility := CompatibilitySupported
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {

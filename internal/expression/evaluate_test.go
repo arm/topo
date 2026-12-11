@@ -3,11 +3,40 @@ package expression_test
 import (
 	"testing"
 
+	"cel.dev/cel-go/cel"
 	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestEnvironment(t *testing.T) {
+	t.Run("compiles a typed requirement without target data", func(t *testing.T) {
+		environment, err := expression.Environment()
+		require.NoError(t, err)
+
+		syntaxTree, issues := environment.Compile(`target.memory.total > 4096 && target.cpu.exists(cpu, "sve" in cpu.features)`)
+
+		require.NoError(t, issues.Err())
+		assert.Equal(t, cel.BoolType, syntaxTree.OutputType())
+	})
+
+	for _, source := range []string{
+		"target.memory.missing",
+		`target.memory.total + "KiB"`,
+		"target.cpu.exists(cpu, cpu.missing > 0)",
+		"target.cpu.exists(cpu, cpu.features > 0)",
+	} {
+		t.Run("rejects invalid fields or types during compilation: "+source, func(t *testing.T) {
+			environment, err := expression.Environment()
+			require.NoError(t, err)
+
+			_, issues := environment.Compile(source)
+
+			assert.Error(t, issues.Err())
+		})
+	}
+}
 
 func TestEvaluateBoolean(t *testing.T) {
 	t.Run("supports a feature present on at least one collected CPU", func(t *testing.T) {

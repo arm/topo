@@ -1,21 +1,23 @@
 package fact
 
-func CELValues(report *TargetReport) map[string]any {
-	processors := make([]map[string]any, len(report.CPU))
+import "github.com/arm/topo/internal/expression"
+
+func CELValues(report *TargetReport) *expression.Target {
+	processors := make([]expression.CPU, len(report.CPU))
 	for i, processor := range report.CPU {
-		processors[i] = map[string]any{
-			"name":     processor.Name,
-			"cores":    processor.Cores,
-			"features": processor.Features,
+		processors[i] = expression.CPU{
+			Name:     processor.Name,
+			Cores:    processor.Cores,
+			Features: processor.Features,
 		}
 	}
-	remoteProcessors := make([]map[string]any, len(report.Remoteproc))
+	remoteProcessors := make([]expression.RemoteProcessor, len(report.Remoteproc))
 	for i, processor := range report.Remoteproc {
-		remoteProcessors[i] = map[string]any{"name": processor.Name}
+		remoteProcessors[i] = expression.RemoteProcessor{Name: processor.Name}
 	}
-	return map[string]any{
-		"cpu":        processors,
-		"memory":     map[string]any{"total": report.Memory.Total},
-		"remoteproc": remoteProcessors,
+	return &expression.Target{
+		CPU:        processors,
+		Memory:     expression.Memory{Total: report.Memory.Total},
+		Remoteproc: remoteProcessors,
 	}
 }

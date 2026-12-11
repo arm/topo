@@ -2,6 +2,7 @@ package expression
 
 import (
 	"fmt"
+	"reflect"
 	"sync"
 
 	"cel.dev/cel-go/cel"
@@ -11,11 +12,12 @@ import (
 var Environment = sync.OnceValues(func() (*cel.Env, error) {
 	return cel.NewEnv(
 		ext.Strings(),
-		cel.Variable("target", cel.MapType(cel.StringType, cel.DynType)),
+		ext.NativeTypes(reflect.TypeOf(Target{}), ext.ParseStructTags(true)),
+		cel.Variable("target", cel.ObjectType("expression.Target")),
 	)
 })
 
-func Evaluate(expression string, values map[string]any) (any, error) {
+func Evaluate(expression string, values *Target) (any, error) {
 	environment, err := Environment()
 	if err != nil {
 		return nil, fmt.Errorf("create compatibility environment: %w", err)
@@ -35,7 +37,7 @@ func Evaluate(expression string, values map[string]any) (any, error) {
 	return result.Value(), nil
 }
 
-func EvaluateBoolean(expression string, values map[string]any) (bool, error) {
+func EvaluateBoolean(expression string, values *Target) (bool, error) {
 	value, err := Evaluate(expression, values)
 	if err != nil {
 		return false, err
