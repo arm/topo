@@ -16,8 +16,10 @@ services:
   app:
     image: alpine
 `)
+		composeProject, err := project.Read(project.Scope{ComposeFiles: []string{composeFile}})
+		require.NoError(t, err)
 
-		err := podman.EnsureNoRuntimeSet(project.Scope{ComposeFiles: []string{composeFile}})
+		err = podman.EnsureNoRuntimeSet(composeProject)
 
 		require.NoError(t, err)
 	})
@@ -29,8 +31,10 @@ services:
     image: alpine
     runtime: io.containerd.remoteproc.v1
 `)
+		composeProject, err := project.Read(project.Scope{ComposeFiles: []string{composeFile}})
+		require.NoError(t, err)
 
-		err := podman.EnsureNoRuntimeSet(project.Scope{ComposeFiles: []string{composeFile}})
+		err = podman.EnsureNoRuntimeSet(composeProject)
 
 		require.EqualError(t, err, `specifying "runtime:" in Compose files is unsupported for Podman deployments: "firmware" service uses "io.containerd.remoteproc.v1"`)
 	})
@@ -45,8 +49,10 @@ services:
     image: alpine
     runtime: io.containerd.remoteproc.v1
 `)
+		composeProject, err := project.Read(project.Scope{ComposeFiles: []string{composeFile}})
+		require.NoError(t, err)
 
-		err := podman.EnsureNoRuntimeSet(project.Scope{ComposeFiles: []string{composeFile}})
+		err = podman.EnsureNoRuntimeSet(composeProject)
 
 		require.EqualError(t, err, `specifying "runtime:" in Compose files is unsupported for Podman deployments: "application" service uses "kata", "firmware" service uses "io.containerd.remoteproc.v1"`)
 	})
