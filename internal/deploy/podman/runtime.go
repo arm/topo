@@ -5,15 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/arm/topo/internal/project"
+	"github.com/compose-spec/compose-go/v2/types"
 )
 
-func EnsureNoRuntimeSet(scope project.Scope) error {
-	runtimes, err := listCustomServiceRuntimes(scope)
-	if err != nil {
-		return err
-	}
-
+func EnsureNoRuntimeSet(composeProject *types.Project) error {
+	runtimes := listCustomServiceRuntimes(composeProject)
 	if len(runtimes) == 0 {
 		return nil
 	}
@@ -26,12 +22,7 @@ type serviceRuntime struct {
 	runtime     string
 }
 
-func listCustomServiceRuntimes(scope project.Scope) ([]serviceRuntime, error) {
-	composeProject, err := project.Read(scope)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load compose project: %w", err)
-	}
-
+func listCustomServiceRuntimes(composeProject *types.Project) []serviceRuntime {
 	var collected []serviceRuntime
 	for _, serviceName := range composeProject.ServiceNames() {
 		runtime := strings.TrimSpace(composeProject.Services[serviceName].Runtime)
@@ -43,7 +34,7 @@ func listCustomServiceRuntimes(scope project.Scope) ([]serviceRuntime, error) {
 		}
 	}
 
-	return collected, nil
+	return collected
 }
 
 func formatServiceRuntimes(runtimes []serviceRuntime) string {

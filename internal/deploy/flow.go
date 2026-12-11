@@ -31,6 +31,10 @@ func Deploy(ctx context.Context, output io.Writer, scope project.Scope, options 
 	if engine != EngineDocker && engine != EnginePodman {
 		return fmt.Errorf("invalid engine %q: must be docker or podman", engine)
 	}
+	composeProject, err := project.Read(scope)
+	if err != nil {
+		return fmt.Errorf("failed to load compose project: %w", err)
+	}
 	progress := term.NewProgress(output)
 	var localEngine Engine
 	var clean func() error
@@ -40,13 +44,17 @@ func Deploy(ctx context.Context, output io.Writer, scope project.Scope, options 
 		localEngine = docker.Engine{Host: docker.LocalHost}
 		portConflictMessages = docker.ContainerPortConflictMessages
 	} else {
-		if err := podman.EnsureNoRuntimeSet(scope); err != nil {
+		if err := podman.EnsureNoRuntimeSet(composeProject); err != nil {
 			return err
 		}
 		localEngine = podman.Engine{Socket: podman.LocalSocket}
 		portConflictMessages = podman.ContainerPortConflictMessages
 	}
 
+	successMessage, err := post_deploy.SuccessMessage(composeProject, options.DefaultSuccessMessage)
+	if err != nil {
+		return fmt.Errorf("failed to read deployment success message: %w", err)
+	}
 	if err := PrepareImages(ctx, progress, scope, localEngine); err != nil {
 		return err
 	}
@@ -108,11 +116,8 @@ func Deploy(ctx context.Context, output io.Writer, scope project.Scope, options 
 	if err := progress.Header("Deployment Success"); err != nil {
 		return err
 	}
-	return post_deploy.PrintDeploySuccess(
-		output,
-		scope,
-		options.DefaultSuccessMessage,
-	)
+	_, err = fmt.Fprintln(output, successMessage)
+	return err
 }
 
 func Stop(

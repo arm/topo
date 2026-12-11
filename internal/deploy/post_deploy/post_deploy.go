@@ -1,37 +1,17 @@
 package post_deploy
 
 import (
-	"fmt"
-	"io"
+	"cmp"
 
-	"github.com/arm/topo/internal/project"
+	"github.com/compose-spec/compose-go/v2/types"
 )
 
-func getSuccessMessage(scope project.Scope) (string, error) {
-	composeProject, err := project.Read(scope)
-	if err != nil {
-		return "", err
-	}
-
+func SuccessMessage(composeProject *types.Project, defaultMessage string) (string, error) {
 	var metadata struct {
 		DeploymentSuccessMessage string `mapstructure:"deployment_success_message"`
 	}
-	found, err := composeProject.Extensions.Get("x-topo", &metadata)
-	if err != nil || !found {
+	if _, err := composeProject.Extensions.Get("x-topo", &metadata); err != nil {
 		return "", err
 	}
-	return metadata.DeploymentSuccessMessage, nil
-}
-
-func PrintDeploySuccess(output io.Writer, scope project.Scope, defaultMessage string) error {
-	successMessage, err := getSuccessMessage(scope)
-	if err != nil {
-		return err
-	}
-	if successMessage == "" {
-		successMessage = defaultMessage
-	}
-
-	_, err = fmt.Fprintln(output, successMessage)
-	return err
+	return cmp.Or(metadata.DeploymentSuccessMessage, defaultMessage), nil
 }
