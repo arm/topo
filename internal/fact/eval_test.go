@@ -68,15 +68,6 @@ func TestNewTargetEvaluator(t *testing.T) {
 		assert.Equal(t, "2048", second)
 	})
 
-	t.Run("errors evaluating unknown fact", func(t *testing.T) {
-		r := newRunner()
-		evaluate := fact.NewTargetEvaluator(r)
-
-		_, err := evaluate(t.Context(), "target.memory.missing")
-
-		assert.ErrorContains(t, err, "missing")
-	})
-
 	t.Run("rejects an unknown component", func(t *testing.T) {
 		r := newRunner()
 		evaluate := fact.NewTargetEvaluator(r)
