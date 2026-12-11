@@ -17,7 +17,6 @@ func NoTargetEvaluator(context.Context, string) (string, error) {
 	return "", ErrNoTarget
 }
 
-// NewTargetEvaluator caches a target report or collection error for evaluating CEL expressions.
 func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 	var lock sync.Mutex
 	var targetValues *expression.CELTarget
