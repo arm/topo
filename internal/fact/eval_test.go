@@ -68,7 +68,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		assert.Equal(t, "2048", second)
 	})
 
-	t.Run("rejects an unknown memory field", func(t *testing.T) {
+	t.Run("errors evaluating unknown fact", func(t *testing.T) {
 		r := newRunner()
 		evaluate := fact.NewTargetEvaluator(r)
 
