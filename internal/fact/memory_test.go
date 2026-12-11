@@ -1,11 +1,11 @@
-package target_test
+package fact_test
 
 import (
 	"context"
 	"testing"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/runner"
-	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,9 +15,9 @@ func TestMemoryProvider(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{
 			"cat '/proc/meminfo'": {Output: "MemFree: 1024 kB\nMemTotal:       16384000 kB\n"},
 		}}
-		want := target.Memory{Total: 16384000}
+		want := fact.Memory{Total: 16384000}
 
-		got, err := (target.MemoryProvider{}).Facts(context.Background(), r)
+		got, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -30,7 +30,7 @@ func TestMemoryProvider(t *testing.T) {
 			},
 		}
 
-		_, err := (target.MemoryProvider{}).Facts(context.Background(), r)
+		_, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
 
 		assert.Error(t, err)
 	})
@@ -42,7 +42,7 @@ func TestMemoryProvider(t *testing.T) {
 			},
 		}
 
-		_, err := (target.MemoryProvider{}).Facts(context.Background(), r)
+		_, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
 
 		assert.Error(t, err)
 	})
@@ -54,7 +54,7 @@ func TestMemoryProvider(t *testing.T) {
 			},
 		}
 
-		_, err := (target.MemoryProvider{}).Facts(context.Background(), r)
+		_, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
 
 		assert.Error(t, err)
 	})

@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/arm/topo/internal/catalog"
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/output/views"
-	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -97,14 +97,9 @@ func TestProjectList(t *testing.T) {
 			{Description: new("Missing capability"), Expression: "false"},
 			{Description: new("Available capability"), Expression: "true"},
 		}}
-		evaluate := func(name string) (any, error) {
-			return map[string]any{
-				"cpu": []target.CPU{}, "memory": target.Memory{}, "remoteproc": []target.RemoteProcessor{},
-			}[name], nil
-		}
 		var outBuf bytes.Buffer
 
-		projects := catalog.AnnotateCompatibility(evaluate, []catalog.Project{project})
+		projects := catalog.AnnotateCompatibility(&fact.Fact{}, []catalog.Project{project})
 		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
 
 		require.NoError(t, err)

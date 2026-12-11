@@ -9,11 +9,11 @@ import (
 	"strings"
 
 	"github.com/arm/topo/internal/command"
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/logger"
 	"github.com/arm/topo/internal/probe"
 	"github.com/arm/topo/internal/runner"
 	"github.com/arm/topo/internal/ssh"
-	"github.com/arm/topo/internal/target"
 	"github.com/arm/topo/internal/upgrade"
 	"github.com/arm/topo/internal/version"
 )
@@ -295,7 +295,7 @@ func NewDependencyOnRemoteproc(r runner.Runner) Dependency {
 		ID:    DependencyIDRemoteproc,
 		Label: "Processing Domain Driver (remoteproc)",
 		Check: func(ctx context.Context) DependencyCheckResult {
-			provider := target.RemoteprocProvider{}
+			provider := fact.RemoteprocProvider{}
 			report, err := provider.Facts(ctx, r)
 			if err != nil {
 				return DependencyCheckResult{
@@ -305,7 +305,7 @@ func NewDependencyOnRemoteproc(r runner.Runner) Dependency {
 					},
 				}
 			}
-			if names := target.RemoteprocNames(report); len(names) > 0 {
+			if names := fact.RemoteprocNames(report); len(names) > 0 {
 				return DependencyCheckResult{
 					SuccessValue: strings.Join(names, ", "),
 				}

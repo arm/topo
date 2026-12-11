@@ -1,4 +1,4 @@
-package target
+package fact
 
 import (
 	"context"
@@ -17,18 +17,10 @@ func NoTargetEvaluator(context.Context, string) (any, error) {
 	return nil, ErrNoTarget
 }
 
-// NewLazyCELEvaluator binds a context to a cached target evaluator.
-func NewLazyCELEvaluator(ctx context.Context, r runner.CommandRunner) func(string) (any, error) {
-	evaluate := NewLazyEvaluator(r)
-	return func(name string) (any, error) {
-		return evaluate(ctx, name)
-	}
-}
-
 // NewLazyEvaluator reads each Target provider on demand and caches successful results.
 func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
 	var lock sync.Mutex
-	var cached Target
+	var cached Fact
 	loaded := map[string]bool{}
 	return func(ctx context.Context, name string) (any, error) {
 		lock.Lock()

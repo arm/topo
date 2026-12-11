@@ -5,8 +5,8 @@ import (
 	"os/exec"
 	"testing"
 
+	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
-	"github.com/arm/topo/internal/target/lscpu"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

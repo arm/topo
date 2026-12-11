@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
-	"github.com/arm/topo/internal/target"
-	"github.com/arm/topo/internal/target/lscpu"
 )
 
 type HardwareProfile struct {
@@ -56,7 +56,7 @@ func Hardware(ctx context.Context, r runner.Runner) (HardwareProfile, error) {
 }
 
 func memoryTotal(ctx context.Context, r runner.Runner) (int64, error) {
-	provider := target.MemoryProvider{}
+	provider := fact.MemoryProvider{}
 	memory, err := provider.Facts(ctx, r)
 	if err != nil {
 		return 0, err
@@ -65,14 +65,14 @@ func memoryTotal(ctx context.Context, r runner.Runner) (int64, error) {
 }
 
 func remoteProcessors(ctx context.Context, r runner.Runner) ([]RemoteProcessor, error) {
-	provider := target.RemoteprocProvider{}
+	provider := fact.RemoteprocProvider{}
 	report, err := provider.Facts(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 
 	var remoteProcs []RemoteProcessor
-	for _, name := range target.RemoteprocNames(report) {
+	for _, name := range fact.RemoteprocNames(report) {
 		remoteProcs = append(remoteProcs, RemoteProcessor{Name: name})
 	}
 	return remoteProcs, nil

@@ -1,10 +1,10 @@
-package target
+package fact
 
 import (
 	"context"
 
+	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
-	"github.com/arm/topo/internal/target/lscpu"
 )
 
 type CPUProvider struct{}

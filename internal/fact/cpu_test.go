@@ -1,10 +1,10 @@
-package target_test
+package fact_test
 
 import (
 	"testing"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/runner"
-	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -25,12 +25,12 @@ func TestCPUProvider(t *testing.T) {
 			},
 		}
 
-		want := []target.CPU{
+		want := []fact.CPU{
 			{Name: "A", Cores: 2, Features: []string{"asimd", "sve", "sve2", "aes"}},
 			{Name: "B", Cores: 1, Features: []string{"asimd"}},
 		}
 
-		got, err := (target.CPUProvider{}).Facts(t.Context(), r)
+		got, err := (fact.CPUProvider{}).Facts(t.Context(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -39,7 +39,7 @@ func TestCPUProvider(t *testing.T) {
 	t.Run("returns no processors without detected models", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{"lscpu --json": {Output: `{"lscpu":[]}`}}}
 
-		got, err := (target.CPUProvider{}).Facts(t.Context(), r)
+		got, err := (fact.CPUProvider{}).Facts(t.Context(), r)
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -48,7 +48,7 @@ func TestCPUProvider(t *testing.T) {
 	t.Run("propagates probe failure", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{"lscpu --json": {Err: assert.AnError}}}
 
-		_, err := (target.CPUProvider{}).Facts(t.Context(), r)
+		_, err := (fact.CPUProvider{}).Facts(t.Context(), r)
 
 		assert.ErrorIs(t, err, assert.AnError)
 	})

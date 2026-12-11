@@ -1,10 +1,10 @@
-package target_test
+package fact_test
 
 import (
 	"testing"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/runner"
-	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -30,13 +30,13 @@ func TestCollectTarget(t *testing.T) {
 
 	t.Run("combines provider results into a typed target", func(t *testing.T) {
 		r := newRunner()
-		want := &target.Target{
-			CPU:        []target.CPU{{Name: "Cortex-A55", Cores: 2, Features: []string{"asimd", "aes"}}},
-			Memory:     target.Memory{Total: 8192},
-			Remoteproc: []target.RemoteProcessor{{Name: "Cortex M4"}},
+		want := &fact.Fact{
+			CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 2, Features: []string{"asimd", "aes"}}},
+			Memory:     fact.Memory{Total: 8192},
+			Remoteproc: []fact.RemoteProcessor{{Name: "Cortex M4"}},
 		}
 
-		got, err := target.CollectTarget(t.Context(), r)
+		got, err := fact.CollectTarget(t.Context(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -59,7 +59,7 @@ func TestCollectTarget(t *testing.T) {
 			}
 			responses[test.command] = runner.FakeResult{Err: assert.AnError}
 
-			got, err := target.CollectTarget(t.Context(), r)
+			got, err := fact.CollectTarget(t.Context(), r)
 
 			assert.Nil(t, got)
 			assert.ErrorIs(t, err, assert.AnError)

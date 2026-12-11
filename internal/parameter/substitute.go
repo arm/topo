@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/arm/topo/internal/target"
+	"github.com/arm/topo/internal/fact"
 )
 
 // Substitute replaces each {{ key }} with the fact value as text, without escaping it.
-func Substitute(ctx context.Context, input string, evaluate target.Evaluator) (string, error) {
+func Substitute(ctx context.Context, input string, evaluate fact.Evaluator) (string, error) {
 	if !strings.Contains(input, "{{") {
 		return input, nil
 	}

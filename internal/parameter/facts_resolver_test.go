@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/parameter"
-	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -49,7 +49,7 @@ func TestFactsResolver(t *testing.T) {
 
 	t.Run("leaves direct sources unset without a target", func(t *testing.T) {
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu.cpu0.cores")}}
-		resolver := parameter.NewFactsResolver(t.Context(), target.NoTargetEvaluator)
+		resolver := parameter.NewFactsResolver(t.Context(), fact.NoTargetEvaluator)
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 

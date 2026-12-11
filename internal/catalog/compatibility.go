@@ -3,9 +3,8 @@ package catalog
 import (
 	"strings"
 
-	"cel.dev/cel-go/interpreter"
 	"github.com/arm/topo/internal/expression"
-	"github.com/arm/topo/internal/target"
+	"github.com/arm/topo/internal/fact"
 )
 
 type CompatibilityStatus string
@@ -35,16 +34,16 @@ type FeatureWithCompatibility struct {
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
-func annotateRequirements(activation interpreter.Activation, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
+func annotateRequirements(values map[string]any, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
 	compatibility := CompatibilitySupported
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {
 		checked[i].Requirement = requirement
-		if activation == nil {
+		if values == nil {
 			compatibility = CompatibilityUnknown
 			continue
 		}
-		supported, err := expression.EvaluateBoolean(requirement.Expression, activation)
+		supported, err := expression.EvaluateBoolean(requirement.Expression, values)
 		if err != nil {
 			compatibility = CompatibilityError
 			checked[i].Compatibility = CompatibilityError
@@ -80,50 +79,40 @@ func annotateFeatures(supported map[string]bool, features []string) []FeatureWit
 	return checked
 }
 
-func supportedFeatures(evaluate func(string) (any, error)) map[string]bool {
-	processors, err := evaluate("cpu")
-	if err != nil {
-		return nil
-	}
-	remoteProcessors, err := evaluate("remoteproc")
-	if err != nil {
-		return nil
-	}
+func supportedFeatures(target *fact.Fact) map[string]bool {
 	supported := make(map[string]bool)
 	features := map[string]string{"asimd": "neon", "sve": "sve", "sve2": "sve2", "sme": "sme", "sme2": "sme2"}
-	for _, processor := range processors.([]target.CPU) {
+	for _, processor := range target.CPU {
 		for _, flag := range processor.Features {
 			if feature, known := features[flag]; known {
 				supported[feature] = true
 			}
 		}
 	}
-	if len(remoteProcessors.([]target.RemoteProcessor)) > 0 {
+	if len(target.Remoteproc) > 0 {
 		supported["remoteproc"] = true
 		supported["remoteproc-runtime"] = true
 	}
 	return supported
 }
 
-func AnnotateCompatibility(evaluate func(string) (any, error), projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(evaluate, projects, true)
+func AnnotateCompatibility(target *fact.Fact, projects []Project) []ProjectWithCompatibility {
+	return annotateCompatibility(target, projects, true)
 }
 
-func AnnotateFeatureCompatibility(evaluate func(string) (any, error), projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(evaluate, projects, false)
+func AnnotateFeatureCompatibility(target *fact.Fact, projects []Project) []ProjectWithCompatibility {
+	return annotateCompatibility(target, projects, false)
 }
 
-func annotateCompatibility(evaluate func(string) (any, error), projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
-	if evaluate == nil {
+func annotateCompatibility(target *fact.Fact, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
+	if target == nil {
 		return withCompatibility(projects)
 	}
 
-	supported := supportedFeatures(evaluate)
-	environment, err := expression.Environment()
-	if err != nil {
-		panic(err) // The environment uses only static types and options.
+	supported := supportedFeatures(target)
+	values := map[string]any{
+		"cpu": target.CPU, "memory": target.Memory, "remoteproc": target.Remoteproc,
 	}
-	activation := target.NewCELActivation(evaluate, environment.CELTypeAdapter())
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
@@ -137,12 +126,9 @@ func annotateCompatibility(evaluate func(string) (any, error), projects []Projec
 					break
 				}
 			}
-			if supported == nil {
-				checked[i].Compatibility = CompatibilityUnknown
-			}
 		}
 		if evaluateRequirements && len(project.Requirements) > 0 {
-			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(activation, project.Requirements)
+			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
 		}
 	}
 

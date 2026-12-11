@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter/browser_picker"
-	"github.com/arm/topo/internal/target"
 )
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
@@ -17,12 +17,12 @@ type InteractiveResolver struct {
 	readPrompt           func(term.Prompt) (string, error)
 	palette              term.Palette
 	prefillResolver      Resolver
-	evaluate             target.Evaluator
+	evaluate             fact.Evaluator
 	experimentalFeatures bool
 }
 
 func NewInteractiveResolverForTerminal(
-	ctx context.Context, in, out *os.File, prefillResolver Resolver, evaluate target.Evaluator, experimentalFeatures bool,
+	ctx context.Context, in, out *os.File, prefillResolver Resolver, evaluate fact.Evaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	readPrompt := func(prompt term.Prompt) (string, error) {
 		return term.ReadPrompt(in, out, prompt)
@@ -32,7 +32,7 @@ func NewInteractiveResolverForTerminal(
 
 func NewInteractiveResolver(
 	ctx context.Context, readPrompt func(term.Prompt) (string, error), palette term.Palette,
-	prefillResolver Resolver, evaluate target.Evaluator, experimentalFeatures bool,
+	prefillResolver Resolver, evaluate fact.Evaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	return &InteractiveResolver{
 		ctx:                  ctx,

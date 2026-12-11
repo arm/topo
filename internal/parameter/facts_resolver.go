@@ -5,16 +5,16 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/logger"
-	"github.com/arm/topo/internal/target"
 )
 
 type FactsResolver struct {
 	ctx      context.Context
-	evaluate target.Evaluator
+	evaluate fact.Evaluator
 }
 
-func NewFactsResolver(ctx context.Context, evaluate target.Evaluator) *FactsResolver {
+func NewFactsResolver(ctx context.Context, evaluate fact.Evaluator) *FactsResolver {
 	return &FactsResolver{ctx: ctx, evaluate: evaluate}
 }
 
@@ -26,7 +26,7 @@ func (r *FactsResolver) Resolve(input ProjectParameters) (Changes, error) {
 		}
 		source := *parameter.Source
 		value, err := r.evaluate(r.ctx, source)
-		if errors.Is(err, target.ErrNoTarget) {
+		if errors.Is(err, fact.ErrNoTarget) {
 			logger.Warn(fmt.Sprintf("cannot automatically configure parameter %q without a target; "+
 				"provide a target or supply this parameter manually", parameter.Name))
 			continue

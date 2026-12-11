@@ -1,11 +1,11 @@
-package target_test
+package fact_test
 
 import (
 	"context"
 	"testing"
 
+	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/runner"
-	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,9 +21,9 @@ func TestRemoteprocProvider(t *testing.T) {
 `,
 			},
 		}}
-		want := []target.RemoteProcessor{{Name: "Cortex M4"}, {Name: "Cortex M4"}}
+		want := []fact.RemoteProcessor{{Name: "Cortex M4"}, {Name: "Cortex M4"}}
 
-		got, err := (target.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -34,7 +34,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Err: assert.AnError, Stderr: "grep: /sys/class/remoteproc/*/name: No such file or directory\n"},
 		}}
 
-		got, err := (target.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -47,7 +47,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			},
 		}}
 
-		got, err := (target.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
 
 		require.ErrorContains(t, err, "duplicate remoteproc fact key")
 		assert.Nil(t, got)
@@ -58,7 +58,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Output: "/sys/class/remoteproc/remoteproc2/name: "},
 		}}
 
-		_, err := (target.RemoteprocProvider{}).Facts(context.Background(), r)
+		_, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
 
 		assert.ErrorContains(t, err, "empty remoteproc name")
 	})
@@ -68,7 +68,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Err: assert.AnError, Stderr: "Permission denied"},
 		}}
 
-		_, err := (target.RemoteprocProvider{}).Facts(context.Background(), r)
+		_, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
 
 		assert.ErrorIs(t, err, assert.AnError)
 	})
@@ -76,12 +76,12 @@ func TestRemoteprocProvider(t *testing.T) {
 
 func TestRemoteprocNames(t *testing.T) {
 	t.Run("returns names in processor order", func(t *testing.T) {
-		processors := []target.RemoteProcessor{
+		processors := []fact.RemoteProcessor{
 			{Name: "Cortex M4"},
 			{Name: "Cortex M55"},
 		}
 
-		got := target.RemoteprocNames(processors)
+		got := fact.RemoteprocNames(processors)
 
 		assert.Equal(t, []string{"Cortex M4", "Cortex M55"}, got)
 	})
