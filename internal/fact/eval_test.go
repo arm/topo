@@ -105,21 +105,25 @@ func TestNewTargetEvaluator(t *testing.T) {
 		assert.ErrorIs(t, err, context.Canceled)
 	})
 
-	for _, key := range []string{
-		"target.remoteproc[0].missing",
-		"target.remoteproc[1].name",
-		"target.remoteproc[-1].name",
-		"target.remoteproc[invalid].name",
-		"target.remoteproc[0",
-		"remoteproc[0].name",
+	for _, test := range []struct {
+		key       string
+		wantError string
+	}{
+		{"target.remoteproc[0].missing", "undefined field 'missing'"},
+		{"target.remoteproc[1].name", "index out of bounds: 1"},
+		{"target.remoteproc[-1].name", "index out of bounds: -1"},
+		{"target.remoteproc[invalid].name", "undeclared reference to 'invalid'"},
+		{"target.remoteproc[0", "Syntax error: missing ']' at '<EOF>'"},
+		{"remoteproc[0].name", "undeclared reference to 'remoteproc'"},
 	} {
-		t.Run("rejects invalid expression "+key, func(t *testing.T) {
+		t.Run("rejects invalid expression "+test.key, func(t *testing.T) {
 			r := newRunner()
 			evaluate := fact.NewTargetEvaluator(r)
 
-			got, err := evaluate(t.Context(), key)
+			got, err := evaluate(t.Context(), test.key)
 
-			assert.Error(t, err)
+			assert.ErrorContains(t, err, test.wantError)
+			assert.ErrorContains(t, err, `CEL expression "`+test.key+`"`)
 			assert.Empty(t, got)
 		})
 	}
