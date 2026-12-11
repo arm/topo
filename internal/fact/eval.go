@@ -17,19 +17,24 @@ func NoTargetEvaluator(context.Context, string) (string, error) {
 	return "", ErrNoTarget
 }
 
-// NewTargetEvaluator collects and caches a target report for evaluating CEL expressions.
+// NewTargetEvaluator caches a target report or collection error for evaluating CEL expressions.
 func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 	var lock sync.Mutex
 	var targetValues *expression.CELTarget
+	var collectionErr error
 	return func(ctx context.Context, sourceCELExpression string) (string, error) {
 		lock.Lock()
 		defer lock.Unlock()
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
+		if collectionErr != nil {
+			return "", collectionErr
+		}
 		if targetValues == nil {
 			report, err := CollectTargetReport(ctx, r)
 			if err != nil {
+				collectionErr = err
 				return "", err
 			}
 			targetValues = report.AsCEL()

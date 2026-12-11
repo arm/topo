@@ -77,24 +77,21 @@ func TestNewTargetEvaluator(t *testing.T) {
 		assert.ErrorContains(t, err, "missing")
 	})
 
-	t.Run("returns collection errors and retries on the next evaluation", func(t *testing.T) {
+	t.Run("reuses a collection error without retrying on the next evaluation", func(t *testing.T) {
 		r := newRunner()
 		memory := r.Commands["cat '/proc/meminfo'"]
 		r.Commands["cat '/proc/meminfo'"] = runner.FakeResult{Err: assert.AnError}
 		evaluate := fact.NewTargetEvaluator(r)
 
-		got, err := evaluate(t.Context(), "target.memory.total")
-
-		assert.Empty(t, got)
-		assert.ErrorIs(t, err, assert.AnError)
-		assert.ErrorContains(t, err, "collecting target.memory")
-
+		first, firstErr := evaluate(t.Context(), "target.memory.total")
 		r.Commands["cat '/proc/meminfo'"] = memory
+		second, secondErr := evaluate(t.Context(), "target.cpu[0].name")
 
-		got, err = evaluate(t.Context(), "target.memory.total")
-
-		require.NoError(t, err)
-		assert.Equal(t, "4096", got)
+		assert.Empty(t, first)
+		assert.ErrorIs(t, firstErr, assert.AnError)
+		assert.ErrorContains(t, firstErr, "collecting target.memory")
+		assert.Empty(t, second)
+		assert.ErrorIs(t, secondErr, firstErr)
 	})
 
 	t.Run("rejects evaluation with a cancelled context", func(t *testing.T) {
