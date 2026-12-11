@@ -3,97 +3,93 @@ package fact_test
 import (
 	"testing"
 
+	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/runner"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestValue(t *testing.T) {
-	t.Run("String", func(t *testing.T) {
-		for _, tc := range []struct {
-			value fact.Value
-			want  string
-		}{
-			{fact.Value{Type: "boolean"}, "false"},
-			{fact.Value{Type: "boolean", Boolean: true}, "true"},
-			{fact.Value{Type: "integer"}, "0"},
-			{fact.Value{Type: "integer", Integer: -42}, "-42"},
-			{fact.Value{Type: "string"}, ""},
-			{fact.Value{Type: "string", Text: "example"}, "example"},
-		} {
-			got := tc.value.String()
-
-			assert.Equal(t, tc.want, got)
+func TestCollectTargetReport(t *testing.T) {
+	const remoteprocCommand = "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name"
+	newRunner := func() *runner.Fake {
+		return &runner.Fake{
+			Commands: map[string]runner.FakeResult{
+				"lscpu --json": {Output: `{"lscpu": [
+					{"field": "Model name:", "data": "Cortex-A55"},
+					{"field": "Core(s) per cluster:", "data": "2"},
+					{"field": "Cluster(s):", "data": "1"},
+					{"field": "Flags:", "data": "asimd aes"}
+				]}`},
+				"cat '/proc/meminfo'": {Output: "MemTotal: 8192 kB\n"},
+			},
+			Scripts: map[string]runner.FakeResult{
+				remoteprocCommand: {Output: "/sys/class/remoteproc/remoteproc0/name:Cortex M4\n"},
+			},
 		}
+	}
+
+	t.Run("combines provider results into a typed target", func(t *testing.T) {
+		r := newRunner()
+		want := &fact.TargetReport{
+			CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 2, Features: []string{"asimd", "aes"}}},
+			Memory:     fact.Memory{Total: 8192},
+			Remoteproc: []fact.RemoteProcessor{{Name: "Cortex M4"}},
+		}
+
+		got, err := fact.CollectTargetReport(t.Context(), r)
+
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
 	})
 
-	t.Run("String panics for an unsupported type", func(t *testing.T) {
-		value := fact.Value{Type: "unknown"}
-
-		assert.PanicsWithValue(t, `unsupported value type: "unknown"`, func() {
-			_ = value.String()
-		})
-	})
-
-	t.Run("Validate", func(t *testing.T) {
-		t.Run("accepts typed scalars including zero values", func(t *testing.T) {
-			for _, value := range []fact.Value{
-				{Type: "boolean"},
-				{Type: "boolean", Boolean: true},
-				{Type: "integer"},
-				{Type: "integer", Integer: -1},
-				{Type: "string"},
-				{Type: "string", Text: "example"},
-			} {
-				err := value.Validate()
-
-				assert.NoError(t, err, "%+v", value)
+	for _, test := range []struct {
+		provider string
+		command  string
+		shell    bool
+	}{
+		{provider: "cpu", command: "lscpu --json"},
+		{provider: "memory", command: "cat '/proc/meminfo'"},
+		{provider: "remoteproc", command: remoteprocCommand, shell: true},
+	} {
+		t.Run("returns no target when "+test.provider+" fails", func(t *testing.T) {
+			r := newRunner()
+			responses := r.Commands
+			if test.shell {
+				responses = r.Scripts
 			}
-		})
+			responses[test.command] = runner.FakeResult{Err: assert.AnError}
 
-		t.Run("rejects unknown types and conflicting fields", func(t *testing.T) {
-			for _, value := range []fact.Value{
-				{},
-				{Type: "array"},
-				{Type: "boolean", Integer: 1},
-				{Type: "boolean", Text: "false"},
-				{Type: "integer", Boolean: true},
-				{Type: "integer", Text: "1"},
-				{Type: "string", Boolean: true},
-				{Type: "string", Integer: 1},
-			} {
-				err := value.Validate()
+			got, err := fact.CollectTargetReport(t.Context(), r)
 
-				assert.Error(t, err, "%+v", value)
-			}
+			assert.Nil(t, got)
+			assert.ErrorIs(t, err, assert.AnError)
+			assert.ErrorContains(t, err, "collecting "+test.provider)
 		})
-	})
+	}
 }
 
-func TestReport(t *testing.T) {
-	t.Run("Validate", func(t *testing.T) {
-		t.Run("accepts empty reports and valid facts", func(t *testing.T) {
-			for _, report := range []fact.Report{
-				nil,
-				{"example": {Value: fact.Value{Type: "boolean"}}},
-			} {
-				err := report.Validate()
-
-				assert.NoError(t, err)
+func TestTargetReport(t *testing.T) {
+	t.Run("AsCEL", func(t *testing.T) {
+		t.Run("preserves the public target fields and value types", func(t *testing.T) {
+			report := &fact.TargetReport{
+				CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 4, Features: []string{"asimd", "sve"}}},
+				Memory:     fact.Memory{Total: 4096},
+				Remoteproc: []fact.RemoteProcessor{{Name: "m4-control"}},
 			}
+			want := &expression.CELTarget{
+				CPU: []expression.CELCPU{{
+					Name:     "Cortex-A55",
+					Cores:    4,
+					Features: []string{"asimd", "sve"},
+				}},
+				Memory:     expression.CELMemory{Total: 4096},
+				Remoteproc: []expression.CELRemoteProcessor{{Name: "m4-control"}},
+			}
+
+			got := report.AsCEL()
+
+			assert.Equal(t, want, got)
 		})
-
-		for _, test := range []struct {
-			name   string
-			report fact.Report
-		}{
-			{"rejects empty fact keys", fact.Report{"": {Value: fact.Value{Type: "boolean"}}}},
-			{"rejects invalid values", fact.Report{"example": {}}},
-		} {
-			t.Run(test.name, func(t *testing.T) {
-				err := test.report.Validate()
-
-				assert.Error(t, err)
-			})
-		}
 	})
 }

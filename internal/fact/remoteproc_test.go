@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRemoteprocProvider(t *testing.T) {
+func TestCollectRemoteproc(t *testing.T) {
 	const probe = "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name"
 
 	t.Run("reports distinct devices with duplicate names and gaps in numbering", func(t *testing.T) {
@@ -21,24 +21,12 @@ func TestRemoteprocProvider(t *testing.T) {
 `,
 			},
 		}}
-		want := fact.Report{
-			"remoteproc2.name": {
-				Value:       fact.Value{Type: "string", Text: "Cortex M4"},
-				Label:       "Remote processor name",
-				Description: "Kernel-reported remote processor name",
-			},
-			"remoteproc7.name": {
-				Value:       fact.Value{Type: "string", Text: "Cortex M4"},
-				Label:       "Remote processor name",
-				Description: "Kernel-reported remote processor name",
-			},
-		}
+		want := []fact.RemoteProcessor{{Name: "Cortex M4"}, {Name: "Cortex M4"}}
 
-		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := fact.CollectRemoteproc(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
-		assert.NoError(t, got.Validate())
 	})
 
 	t.Run("returns empty when sysfs is unavailable", func(t *testing.T) {
@@ -46,7 +34,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Err: assert.AnError, Stderr: "grep: /sys/class/remoteproc/*/name: No such file or directory\n"},
 		}}
 
-		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := fact.CollectRemoteproc(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -59,7 +47,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			},
 		}}
 
-		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := fact.CollectRemoteproc(context.Background(), r)
 
 		require.ErrorContains(t, err, "duplicate remoteproc fact key")
 		assert.Nil(t, got)
@@ -70,7 +58,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Output: "/sys/class/remoteproc/remoteproc2/name: "},
 		}}
 
-		_, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		_, err := fact.CollectRemoteproc(context.Background(), r)
 
 		assert.ErrorContains(t, err, "empty remoteproc name")
 	})
@@ -80,23 +68,8 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Err: assert.AnError, Stderr: "Permission denied"},
 		}}
 
-		_, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		_, err := fact.CollectRemoteproc(context.Background(), r)
 
 		assert.ErrorIs(t, err, assert.AnError)
-	})
-}
-
-func TestRemoteprocNames(t *testing.T) {
-	t.Run("selects device names from a report with other facts", func(t *testing.T) {
-		report := fact.Report{
-			"remoteproc2.name":          {Value: fact.Value{Type: "string", Text: "Cortex M55"}},
-			"remoteproc0.firmware.name": {Value: fact.Value{Type: "string", Text: "demo.elf"}},
-			"remoteproc0.running":       {Value: fact.Value{Type: "boolean", Boolean: true}},
-			"remoteproc0.name":          {Value: fact.Value{Type: "string", Text: "Cortex M4"}},
-		}
-
-		got := fact.RemoteprocNames(report)
-
-		assert.Equal(t, []string{"Cortex M4", "Cortex M55"}, got)
 	})
 }

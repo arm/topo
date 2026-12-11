@@ -36,10 +36,10 @@ var projectsCmd = &cobra.Command{
 			return err
 		}
 
-		var reports map[string]fact.Report
+		var targetFacts *fact.TargetReport
 		if targetSelection, exists := lookupTarget(cmd); exists {
 			r := runner.For(ssh.NewDestination(targetSelection.value))
-			reports, err = fact.CollectTargetReports(ctx, r)
+			targetFacts, err = fact.CollectTargetReport(ctx, r)
 			if err != nil {
 				return err
 			}
@@ -47,9 +47,9 @@ var projectsCmd = &cobra.Command{
 
 		annotate := catalog.AnnotateFeatureCompatibility
 		if experimentalFeaturesEnabled() {
-			annotate = catalog.AnnotateCompatibility
+			annotate = catalog.AnnotateRequirementsCompatibility
 		}
-		projectsWithCompatibility := annotate(reports, projects)
+		projectsWithCompatibility := annotate(targetFacts, projects)
 		return views.Print(views.ProjectList(projectsWithCompatibility), os.Stdout, outputFormat)
 	},
 }

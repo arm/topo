@@ -34,7 +34,7 @@ func TestProjectList(t *testing.T) {
 	})
 
 	t.Run("reports requirement errors in JSON", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "facts."}
+		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "target."}
 		projects := views.ProjectList{{
 			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
 			Compatibility: catalog.CompatibilityError,
@@ -55,7 +55,7 @@ func TestProjectList(t *testing.T) {
 	})
 
 	t.Run("reports requirement errors in plain text", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "facts."}
+		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "target."}
 		projects := views.ProjectList{{
 			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
 			Compatibility: catalog.CompatibilityError,
@@ -97,10 +97,9 @@ func TestProjectList(t *testing.T) {
 			{Description: new("Missing capability"), Expression: "false"},
 			{Description: new("Available capability"), Expression: "true"},
 		}}
-		reports := map[string]fact.Report{}
 		var outBuf bytes.Buffer
 
-		projects := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
+		projects := catalog.AnnotateRequirementsCompatibility(&fact.TargetReport{}, []catalog.Project{project})
 		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
 
 		require.NoError(t, err)

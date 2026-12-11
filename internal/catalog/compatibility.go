@@ -34,7 +34,7 @@ type FeatureWithCompatibility struct {
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
-func annotateRequirements(values map[string]map[string]any, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
+func annotateRequirements(values *expression.CELTarget, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
 	compatibility := CompatibilitySupported
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {
@@ -79,40 +79,46 @@ func annotateFeatures(supported map[string]bool, features []string) []FeatureWit
 	return checked
 }
 
-func supportedFeatures(reports map[string]fact.Report) map[string]bool {
+func supportedFeatures(targetFacts fact.TargetReport) map[string]bool {
 	supported := make(map[string]bool)
 	features := map[string]string{"asimd": "neon", "sve": "sve", "sve2": "sve2", "sme": "sme", "sme2": "sme2"}
-	for key, entry := range reports["target.cpu"] {
-		_, flag, found := strings.Cut(key, ".features.")
-		if feature, known := features[flag]; found && known && entry.Value.EqualBool(true) {
-			supported[feature] = true
+	for _, processor := range targetFacts.CPU {
+		for _, flag := range processor.Features {
+			if feature, known := features[flag]; known {
+				supported[feature] = true
+			}
 		}
 	}
-	if len(fact.RemoteprocNames(reports["target.remoteproc"])) > 0 {
+	if len(targetFacts.Remoteproc) > 0 {
 		supported["remoteproc"] = true
 		supported["remoteproc-runtime"] = true
 	}
 	return supported
 }
 
-func AnnotateCompatibility(reports map[string]fact.Report, projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(reports, projects, true)
-}
-
-func AnnotateFeatureCompatibility(reports map[string]fact.Report, projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(reports, projects, false)
-}
-
-func annotateCompatibility(reports map[string]fact.Report, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
-	if reports == nil {
+func AnnotateRequirementsCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
+	if targetFacts == nil {
 		return withCompatibility(projects)
 	}
 
-	var values map[string]map[string]any
-	if evaluateRequirements {
-		values = fact.ReportsToValues(reports)
+	values := targetFacts.AsCEL()
+	checked := make([]ProjectWithCompatibility, len(projects))
+	for i, project := range projects {
+		checked[i].Project = project
+		checked[i].Compatibility = CompatibilitySupported
+		if len(project.Requirements) > 0 {
+			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
+		}
 	}
-	supported := supportedFeatures(reports)
+	return checked
+}
+
+func AnnotateFeatureCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
+	if targetFacts == nil {
+		return withCompatibility(projects)
+	}
+
+	supported := supportedFeatures(*targetFacts)
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
@@ -126,9 +132,6 @@ func annotateCompatibility(reports map[string]fact.Report, projects []Project, e
 					break
 				}
 			}
-		}
-		if evaluateRequirements && len(project.Requirements) > 0 {
-			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
 		}
 	}
 

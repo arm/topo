@@ -30,7 +30,7 @@ func Substitute(ctx context.Context, input string, evaluate fact.Evaluator) (str
 		if err != nil {
 			return "", fmt.Errorf("couldn't substitute %q: %w", key, err)
 		}
-		rendered.WriteString(value.String())
+		rendered.WriteString(value)
 		input = remaining
 	}
 }

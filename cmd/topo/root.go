@@ -301,7 +301,7 @@ func newConfigurationResolver(
 	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
 		if target.value != "" {
-			evaluate = fact.NewLazyEvaluator(runner.For(ssh.NewDestination(target.value)))
+			evaluate = fact.NewTargetEvaluator(runner.For(ssh.NewDestination(target.value)))
 		}
 		factsResolver = parameter.NewFactsResolver(cmd.Context(), evaluate)
 	}

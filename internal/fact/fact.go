@@ -3,94 +3,53 @@ package fact
 import (
 	"context"
 	"fmt"
-	"strconv"
 
+	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/runner"
 )
 
-var BuiltinTargetProviders = map[string]Provider{
-	"target.cpu":        CPUProvider{},
-	"target.memory":     MemoryProvider{},
-	"target.remoteproc": RemoteprocProvider{},
+type TargetReport struct {
+	CPU        []CPU
+	Memory     Memory
+	Remoteproc []RemoteProcessor
 }
 
-type Provider interface {
-	Facts(ctx context.Context, targetRunner runner.CommandRunner) (Report, error)
-}
-
-func CollectTargetReports(ctx context.Context, r runner.CommandRunner) (map[string]Report, error) {
-	reports := make(map[string]Report)
-	for name, provider := range BuiltinTargetProviders {
-		report, err := provider.Facts(ctx, r)
-		if err != nil {
-			return nil, fmt.Errorf("collecting %s facts: %w", name, err)
-		}
-		if err := report.Validate(); err != nil {
-			return nil, fmt.Errorf("validating %s facts: %w", name, err)
-		}
-		reports[name] = report
-	}
-	return reports, nil
-}
-
-type Report map[string]Fact
-
-func (r Report) Validate() error {
-	for key, fact := range r {
-		if key == "" {
-			return fmt.Errorf("invalid fact key: %q", key)
-		}
-		if err := fact.Value.Validate(); err != nil {
-			return fmt.Errorf("invalid fact %q: %w", key, err)
+func (report *TargetReport) AsCEL() *expression.CELTarget {
+	processors := make([]expression.CELCPU, len(report.CPU))
+	for i, processor := range report.CPU {
+		processors[i] = expression.CELCPU{
+			Name:     processor.Name,
+			Cores:    int64(processor.Cores),
+			Features: processor.Features,
 		}
 	}
-	return nil
-}
-
-type Fact struct {
-	Value       Value
-	Label       string
-	Description string
-}
-
-type Value struct {
-	Type    string
-	Boolean bool
-	Integer int64
-	Text    string
-}
-
-func (v Value) EqualBool(b bool) bool {
-	return v.Type == "boolean" && v.Boolean == b
-}
-
-func (v Value) String() string {
-	switch v.Type {
-	case "boolean":
-		return strconv.FormatBool(v.Boolean)
-	case "integer":
-		return strconv.FormatInt(v.Integer, 10)
-	case "string":
-		return v.Text
+	remoteProcessors := make([]expression.CELRemoteProcessor, len(report.Remoteproc))
+	for i, processor := range report.Remoteproc {
+		remoteProcessors[i] = expression.CELRemoteProcessor{Name: processor.Name}
 	}
-
-	panic(fmt.Sprintf("unsupported value type: %q", v.Type))
+	return &expression.CELTarget{
+		CPU:        processors,
+		Memory:     expression.CELMemory{Total: report.Memory.Total},
+		Remoteproc: remoteProcessors,
+	}
 }
 
-func (v Value) Validate() error {
-	switch v.Type {
-	case "boolean":
-		if v.Integer == 0 && v.Text == "" {
-			return nil
-		}
-	case "integer":
-		if !v.Boolean && v.Text == "" {
-			return nil
-		}
-	case "string":
-		if !v.Boolean && v.Integer == 0 {
-			return nil
-		}
+func CollectTargetReport(ctx context.Context, r runner.CommandRunner) (*TargetReport, error) {
+	processors, err := CollectCPU(ctx, r)
+	if err != nil {
+		return nil, fmt.Errorf("collecting cpu: %w", err)
 	}
-	return fmt.Errorf("invalid fact value type or fields: %q", v.Type)
+	memory, err := CollectMemory(ctx, r)
+	if err != nil {
+		return nil, fmt.Errorf("collecting memory: %w", err)
+	}
+	remoteProcessors, err := CollectRemoteproc(ctx, r)
+	if err != nil {
+		return nil, fmt.Errorf("collecting remoteproc: %w", err)
+	}
+	return &TargetReport{
+		CPU:        processors,
+		Memory:     memory,
+		Remoteproc: remoteProcessors,
+	}, nil
 }

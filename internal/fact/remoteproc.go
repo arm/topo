@@ -13,9 +13,11 @@ import (
 
 const remoteprocNameField = "name"
 
-type RemoteprocProvider struct{}
+type RemoteProcessor struct {
+	Name string
+}
 
-func (RemoteprocProvider) Facts(ctx context.Context, r runner.CommandRunner) (Report, error) {
+func CollectRemoteproc(ctx context.Context, r runner.CommandRunner) ([]RemoteProcessor, error) {
 	out, stderr, err := r.RunShell(ctx, "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name")
 	if err != nil {
 		if strings.Contains(stderr, "No such file or directory") {
@@ -24,7 +26,7 @@ func (RemoteprocProvider) Facts(ctx context.Context, r runner.CommandRunner) (Re
 		return nil, err
 	}
 
-	report := make(Report)
+	devices := make(map[string]RemoteProcessor)
 	for line := range strings.SplitSeq(out, "\n") {
 		if line == "" {
 			continue
@@ -34,27 +36,16 @@ func (RemoteprocProvider) Facts(ctx context.Context, r runner.CommandRunner) (Re
 			return nil, err
 		}
 		key := deviceID + "." + remoteprocNameField
-		if _, exists := report[key]; exists {
+		if _, exists := devices[key]; exists {
 			return nil, fmt.Errorf("duplicate remoteproc fact key: %q", key)
 		}
-		report[key] = Fact{
-			Value:       Value{Type: "string", Text: name},
-			Label:       "Remote processor name",
-			Description: "Kernel-reported remote processor name",
-		}
+		devices[key] = RemoteProcessor{Name: name}
 	}
-	return report, nil
-}
-
-func RemoteprocNames(report Report) []string {
-	var names []string
-	for _, key := range slices.Sorted(maps.Keys(report)) {
-		deviceID, field, _ := strings.Cut(key, ".")
-		if deviceID != "" && field == remoteprocNameField {
-			names = append(names, report[key].Value.String())
-		}
+	processors := make([]RemoteProcessor, 0, len(devices))
+	for _, key := range slices.Sorted(maps.Keys(devices)) {
+		processors = append(processors, devices[key])
 	}
-	return names
+	return processors, nil
 }
 
 func parseRemoteprocLine(line string) (string, string, error) {
