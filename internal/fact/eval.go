@@ -25,7 +25,7 @@ func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
 	var cached Fact
 	loaded := map[string]bool{}
 	return func(ctx context.Context, key string) (any, error) {
-		name, field, err := targetProviderFor(key)
+		name, err := targetProviderFor(key)
 		if err != nil {
 			return nil, err
 		}
@@ -57,19 +57,19 @@ func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
 			"memory":     cached.Memory,
 			"remoteproc": cached.Remoteproc,
 		}[name]
-		return expression.Evaluate("target.component"+field, map[string]any{"component": component})
+		return expression.Evaluate(key, map[string]any{name: component})
 	}
 }
 
-func targetProviderFor(key string) (string, string, error) {
+func targetProviderFor(key string) (string, error) {
 	path, ok := strings.CutPrefix(key, "target.")
 	end := strings.IndexAny(path, ".[")
 	if end < 0 {
 		end = len(path)
 	}
-	name, field := path[:end], path[end:]
+	name := path[:end]
 	if !ok || name == "" {
-		return "", "", fmt.Errorf("invalid target fact key %q", key)
+		return "", fmt.Errorf("invalid target fact key %q", key)
 	}
-	return name, field, nil
+	return name, nil
 }
