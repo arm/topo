@@ -24,7 +24,6 @@ func TestCollectCPU(t *testing.T) {
 				]}`},
 			},
 		}
-
 		want := []fact.CPU{
 			{Name: "A", Cores: 2, Features: []string{"asimd", "sve", "sve2", "aes"}},
 			{Name: "B", Cores: 1, Features: []string{"asimd"}},
