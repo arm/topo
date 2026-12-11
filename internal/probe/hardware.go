@@ -56,8 +56,7 @@ func Hardware(ctx context.Context, r runner.Runner) (HardwareProfile, error) {
 }
 
 func memoryTotal(ctx context.Context, r runner.Runner) (int64, error) {
-	provider := fact.MemoryProvider{}
-	memory, err := provider.Facts(ctx, r)
+	memory, err := fact.CollectMemory(ctx, r)
 	if err != nil {
 		return 0, err
 	}
@@ -65,8 +64,7 @@ func memoryTotal(ctx context.Context, r runner.Runner) (int64, error) {
 }
 
 func remoteProcessors(ctx context.Context, r runner.Runner) ([]RemoteProcessor, error) {
-	provider := fact.RemoteprocProvider{}
-	report, err := provider.Facts(ctx, r)
+	report, err := fact.CollectRemoteproc(ctx, r)
 	if err != nil {
 		return nil, err
 	}

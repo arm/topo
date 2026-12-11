@@ -13,13 +13,11 @@ import (
 
 const remoteprocNameField = "name"
 
-type RemoteprocProvider struct{}
-
 type RemoteProcessor struct {
 	Name string
 }
 
-func (RemoteprocProvider) Facts(ctx context.Context, r runner.CommandRunner) ([]RemoteProcessor, error) {
+func CollectRemoteproc(ctx context.Context, r runner.CommandRunner) ([]RemoteProcessor, error) {
 	out, stderr, err := r.RunShell(ctx, "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name")
 	if err != nil {
 		if strings.Contains(stderr, "No such file or directory") {

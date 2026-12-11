@@ -10,14 +10,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestMemoryProvider(t *testing.T) {
+func TestCollectMemory(t *testing.T) {
 	t.Run("Facts reports total memory in KiB", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{
 			"cat '/proc/meminfo'": {Output: "MemFree: 1024 kB\nMemTotal:       16384000 kB\n"},
 		}}
 		want := fact.Memory{Total: 16384000}
 
-		got, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
+		got, err := fact.CollectMemory(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -30,7 +30,7 @@ func TestMemoryProvider(t *testing.T) {
 			},
 		}
 
-		_, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
+		_, err := fact.CollectMemory(context.Background(), r)
 
 		assert.Error(t, err)
 	})
@@ -42,7 +42,7 @@ func TestMemoryProvider(t *testing.T) {
 			},
 		}
 
-		_, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
+		_, err := fact.CollectMemory(context.Background(), r)
 
 		assert.Error(t, err)
 	})
@@ -54,7 +54,7 @@ func TestMemoryProvider(t *testing.T) {
 			},
 		}
 
-		_, err := (fact.MemoryProvider{}).Facts(context.Background(), r)
+		_, err := fact.CollectMemory(context.Background(), r)
 
 		assert.Error(t, err)
 	})

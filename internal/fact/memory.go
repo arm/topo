@@ -11,13 +11,11 @@ import (
 
 const FactMemoryTotal = "total"
 
-type MemoryProvider struct{}
-
 type Memory struct {
 	Total int64 // KiB
 }
 
-func (MemoryProvider) Facts(ctx context.Context, r runner.CommandRunner) (Memory, error) {
+func CollectMemory(ctx context.Context, r runner.CommandRunner) (Memory, error) {
 	path := "/proc/meminfo"
 	out, _, err := r.Run(ctx, "cat", path)
 	if err != nil {

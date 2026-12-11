@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRemoteprocProvider(t *testing.T) {
+func TestCollectRemoteproc(t *testing.T) {
 	const probe = "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name"
 
 	t.Run("reports distinct devices with duplicate names and gaps in numbering", func(t *testing.T) {
@@ -23,7 +23,7 @@ func TestRemoteprocProvider(t *testing.T) {
 		}}
 		want := []fact.RemoteProcessor{{Name: "Cortex M4"}, {Name: "Cortex M4"}}
 
-		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := fact.CollectRemoteproc(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -34,7 +34,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Err: assert.AnError, Stderr: "grep: /sys/class/remoteproc/*/name: No such file or directory\n"},
 		}}
 
-		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := fact.CollectRemoteproc(context.Background(), r)
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -47,7 +47,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			},
 		}}
 
-		got, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		got, err := fact.CollectRemoteproc(context.Background(), r)
 
 		require.ErrorContains(t, err, "duplicate remoteproc fact key")
 		assert.Nil(t, got)
@@ -58,7 +58,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Output: "/sys/class/remoteproc/remoteproc2/name: "},
 		}}
 
-		_, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		_, err := fact.CollectRemoteproc(context.Background(), r)
 
 		assert.ErrorContains(t, err, "empty remoteproc name")
 	})
@@ -68,7 +68,7 @@ func TestRemoteprocProvider(t *testing.T) {
 			probe: {Err: assert.AnError, Stderr: "Permission denied"},
 		}}
 
-		_, err := (fact.RemoteprocProvider{}).Facts(context.Background(), r)
+		_, err := fact.CollectRemoteproc(context.Background(), r)
 
 		assert.ErrorIs(t, err, assert.AnError)
 	})

@@ -7,15 +7,13 @@ import (
 	"github.com/arm/topo/internal/runner"
 )
 
-type CPUProvider struct{}
-
 type CPU struct {
 	Name     string
 	Cores    int64
 	Features []string
 }
 
-func (CPUProvider) Facts(ctx context.Context, r runner.CommandRunner) ([]CPU, error) {
+func CollectCPU(ctx context.Context, r runner.CommandRunner) ([]CPU, error) {
 	models, err := lscpu.Read(ctx, r)
 	if err != nil {
 		return nil, err

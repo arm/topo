@@ -295,8 +295,7 @@ func NewDependencyOnRemoteproc(r runner.Runner) Dependency {
 		ID:    DependencyIDRemoteproc,
 		Label: "Processing Domain Driver (remoteproc)",
 		Check: func(ctx context.Context) DependencyCheckResult {
-			provider := fact.RemoteprocProvider{}
-			report, err := provider.Facts(ctx, r)
+			report, err := fact.CollectRemoteproc(ctx, r)
 			if err != nil {
 				return DependencyCheckResult{
 					Failure: &DependencyCheckFailure{
