@@ -1,8 +1,8 @@
 package project
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 	"sort"
 
 	"github.com/compose-spec/compose-go/v2/cli"
@@ -10,28 +10,16 @@ import (
 	"github.com/compose-spec/compose-go/v2/types"
 )
 
-func ImageNames(scope Scope) ([]string, error) {
-	composeProject, err := Read(scope)
-	if err != nil {
-		return nil, err
-	}
+func ImageNames(composeProject *types.Project) []string {
 	var names []string
 	for name, svc := range composeProject.Services {
-		if svc.Image != "" {
-			names = append(names, svc.Image)
-		} else {
-			names = append(names, fmt.Sprintf("%s-%s", composeProject.Name, name))
-		}
+		names = append(names, cmp.Or(svc.Image, composeProject.Name+"-"+name))
 	}
 	sort.Strings(names)
-	return names, nil
+	return names
 }
 
-func PullableServices(scope Scope) ([]string, error) {
-	composeProject, err := Read(scope)
-	if err != nil {
-		return nil, err
-	}
+func PullableServices(composeProject *types.Project) []string {
 	var names []string
 	for name, svc := range composeProject.Services {
 		if svc.Build == nil {
@@ -39,7 +27,7 @@ func PullableServices(scope Scope) ([]string, error) {
 		}
 	}
 	sort.Strings(names)
-	return names, nil
+	return names
 }
 
 func Read(scope Scope) (*types.Project, error) {

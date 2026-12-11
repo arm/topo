@@ -422,16 +422,10 @@ func (fake *registryExecutorFake) RunCommand(_ context.Context, output io.Writer
 }
 
 func TestTransferImagesViaRegistry(t *testing.T) {
+	const image = "busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
 	t.Run("transfers every image by digest and restores its original name on the target", func(t *testing.T) {
-		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `
-name: transfer
-services:
-  built:
-    build: .
-  pulled:
-    image: team/web:latest
-`)
-		scope := project.Scope{ComposeFiles: []string{composeFile}}
+		images := []string{"team/web:latest", "transfer-built"}
 		var calls [][]string
 		source := &registryTransferFake{
 			name: "source", calls: &calls,
@@ -443,7 +437,7 @@ services:
 		target := &registryTransferFake{name: "target", calls: &calls}
 		progress := term.NewProgress(io.Discard)
 
-		err := deploy.TransferImagesViaRegistry(t.Context(), progress, scope, "12345", source, target)
+		err := deploy.TransferImagesViaRegistry(t.Context(), progress, images, "12345", source, target)
 
 		require.NoError(t, err)
 		want := [][]string{
@@ -461,8 +455,6 @@ services:
 	})
 
 	t.Run("restores a pinned image using its original tag", func(t *testing.T) {
-		image := "busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), "services:\n  app:\n    image: "+image+"\n")
 		var calls [][]string
 		source := &registryTransferFake{
 			name:    "source",
@@ -471,7 +463,7 @@ services:
 		}
 		target := &registryTransferFake{name: "target", calls: &calls}
 
-		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), project.Scope{ComposeFiles: []string{composeFile}}, "12345", source, target)
+		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), []string{image}, "12345", source, target)
 
 		require.NoError(t, err)
 		assert.Equal(t, [][]string{
@@ -484,10 +476,6 @@ services:
 	})
 
 	t.Run("rejects a changed digest before pulling on the target", func(t *testing.T) {
-		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `services:
-  app:
-    image: busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-`)
 		var calls [][]string
 		source := &registryTransferFake{
 			name:    "source",
@@ -496,7 +484,7 @@ services:
 		}
 		target := &registryTransferFake{name: "target", calls: &calls}
 
-		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), project.Scope{ComposeFiles: []string{composeFile}}, "12345", source, target)
+		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), []string{image}, "12345", source, target)
 
 		require.ErrorContains(t, err, "pin the linux/arm64 image manifest digest")
 		require.Len(t, calls, 3)
@@ -504,15 +492,11 @@ services:
 	})
 
 	t.Run("propagates target capability errors before transferring", func(t *testing.T) {
-		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `services:
-  app:
-    image: busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-`)
 		var calls [][]string
 		source := &registryTransferFake{calls: &calls}
 		target := &registryTransferFake{name: "target", calls: &calls, digestPreservationError: errors.New("legacy image store")}
 
-		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), project.Scope{ComposeFiles: []string{composeFile}}, "12345", source, target)
+		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), []string{image}, "12345", source, target)
 
 		require.ErrorIs(t, err, target.digestPreservationError)
 		assert.Equal(t, [][]string{{"target", preservesDigestOnTag}}, calls)

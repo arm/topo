@@ -25,12 +25,8 @@ func BuildImages(ctx context.Context, progress *term.Progress, scope project.Sco
 	return runner.RunComposeCommand(ctx, progress.Output(), scope, "build")
 }
 
-func PullImages(ctx context.Context, progress *term.Progress, scope project.Scope, runner ComposeCommandRunner) error {
+func PullImages(ctx context.Context, progress *term.Progress, scope project.Scope, services []string, runner ComposeCommandRunner) error {
 	if err := progress.Header("Pull images"); err != nil {
-		return err
-	}
-	services, err := project.PullableServices(scope)
-	if err != nil {
 		return err
 	}
 	if len(services) == 0 {

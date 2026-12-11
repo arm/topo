@@ -16,30 +16,12 @@ import (
 )
 
 func TestPullImages(t *testing.T) {
-	t.Run("skips services that have a build context", func(t *testing.T) {
-		composeRunner := &fakeComposeCommandRunner{}
+	runner := &fakeComposeCommandRunner{}
 
-		composeFilePath := testutil.RequireWriteComposeFile(t, t.TempDir(), `
-services:
-  locally-built:
-    build:
-      context: .
-      dockerfile_inline: "FROM alpine:latest"
-    image: this-image-does-not-exist-on-docker-hub
-  to-pull:
-    image: whatever
-`)
-		err := deploy.PullImages(
-			t.Context(),
-			term.NewProgress(io.Discard),
-			project.Scope{ComposeFiles: []string{composeFilePath}},
-			composeRunner,
-		)
+	err := deploy.PullImages(t.Context(), term.NewProgress(io.Discard), project.Scope{}, []string{"to-pull"}, runner)
 
-		require.NoError(t, err)
-		want := []string{"pull", "to-pull"}
-		assert.Equal(t, want, composeRunner.calls)
-	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"pull", "to-pull"}, runner.calls)
 }
 
 func TestLogServices(t *testing.T) {

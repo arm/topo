@@ -55,7 +55,7 @@ func Deploy(ctx context.Context, output io.Writer, scope project.Scope, options 
 	if err != nil {
 		return fmt.Errorf("failed to read deployment success message: %w", err)
 	}
-	if err := PrepareImages(ctx, progress, scope, localEngine); err != nil {
+	if err := PrepareImages(ctx, progress, scope, project.PullableServices(composeProject), localEngine); err != nil {
 		return err
 	}
 
@@ -75,8 +75,9 @@ func Deploy(ctx context.Context, output io.Writer, scope project.Scope, options 
 			targetEngine = podman.Engine{Socket: socket}
 		}
 
+		images := project.ImageNames(composeProject)
 		if options.Registry == nil {
-			if err := TransferImagesViaPipe(ctx, progress, scope, localEngine, targetEngine); err != nil {
+			if err := TransferImagesViaPipe(ctx, progress, images, localEngine, targetEngine); err != nil {
 				return err
 			}
 		} else {
@@ -92,7 +93,7 @@ func Deploy(ctx context.Context, output io.Writer, scope project.Scope, options 
 			transferErr := TransferImagesViaRegistry(
 				ctx,
 				progress,
-				scope,
+				images,
 				registryConfig.Port,
 				localEngine,
 				targetEngine,
@@ -174,11 +175,11 @@ func openPodmanSocketTunnel(
 	return podman.NewSocket(tunnel.SocketURL()), closeTunnel, nil
 }
 
-func PrepareImages(ctx context.Context, progress *term.Progress, scope project.Scope, runner ComposeCommandRunner) error {
+func PrepareImages(ctx context.Context, progress *term.Progress, scope project.Scope, services []string, runner ComposeCommandRunner) error {
 	if err := BuildImages(ctx, progress, scope, runner); err != nil {
 		return err
 	}
-	return PullImages(ctx, progress, scope, runner)
+	return PullImages(ctx, progress, scope, services, runner)
 }
 
 type CommandRunner interface {
@@ -189,16 +190,11 @@ type CommandRunner interface {
 func TransferImagesViaPipe(
 	ctx context.Context,
 	progress *term.Progress,
-	scope project.Scope,
+	images []string,
 	sourceEx CommandRunner,
 	targetEx CommandRunner,
 ) error {
 	if err := progress.Header("Transfer images"); err != nil {
-		return err
-	}
-
-	images, err := project.ImageNames(scope)
-	if err != nil {
 		return err
 	}
 
@@ -398,17 +394,12 @@ type RegistryClient interface {
 func TransferImagesViaRegistry(
 	ctx context.Context,
 	progress *term.Progress,
-	scope project.Scope,
+	images []string,
 	localRegistryPort string,
 	sourceEx RegistryClient,
 	targetEx RegistryClient,
 ) error {
 	if err := progress.Header("Transfer via registry"); err != nil {
-		return err
-	}
-
-	images, err := project.ImageNames(scope)
-	if err != nil {
 		return err
 	}
 
