@@ -89,7 +89,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 		assert.Empty(t, first)
 		assert.ErrorIs(t, firstErr, assert.AnError)
-		assert.ErrorContains(t, firstErr, "collecting target.memory")
+		assert.ErrorContains(t, firstErr, "collecting memory")
 		assert.Empty(t, second)
 		assert.ErrorIs(t, secondErr, firstErr)
 	})

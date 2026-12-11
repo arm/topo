@@ -48,9 +48,9 @@ func TestCollectTargetReport(t *testing.T) {
 		command  string
 		shell    bool
 	}{
-		{provider: "target.cpu", command: "lscpu --json"},
-		{provider: "target.memory", command: "cat '/proc/meminfo'"},
-		{provider: "target.remoteproc", command: remoteprocCommand, shell: true},
+		{provider: "cpu", command: "lscpu --json"},
+		{provider: "memory", command: "cat '/proc/meminfo'"},
+		{provider: "remoteproc", command: remoteprocCommand, shell: true},
 	} {
 		t.Run("returns no target when "+test.provider+" fails", func(t *testing.T) {
 			r := newRunner()

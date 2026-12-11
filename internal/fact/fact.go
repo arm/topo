@@ -37,15 +37,15 @@ func (report *TargetReport) AsCEL() *expression.CELTarget {
 func CollectTargetReport(ctx context.Context, r runner.CommandRunner) (*TargetReport, error) {
 	processors, err := CollectCPU(ctx, r)
 	if err != nil {
-		return nil, fmt.Errorf("collecting target.cpu: %w", err)
+		return nil, fmt.Errorf("collecting cpu: %w", err)
 	}
 	memory, err := CollectMemory(ctx, r)
 	if err != nil {
-		return nil, fmt.Errorf("collecting target.memory: %w", err)
+		return nil, fmt.Errorf("collecting memory: %w", err)
 	}
 	remoteProcessors, err := CollectRemoteproc(ctx, r)
 	if err != nil {
-		return nil, fmt.Errorf("collecting target.remoteproc: %w", err)
+		return nil, fmt.Errorf("collecting remoteproc: %w", err)
 	}
 	return &TargetReport{
 		CPU:        processors,
