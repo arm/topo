@@ -14,7 +14,7 @@ type TargetReport struct {
 	Remoteproc []RemoteProcessor
 }
 
-func (report *TargetReport) ToCEL() *expression.CELTarget {
+func (report *TargetReport) AsCEL() *expression.CELTarget {
 	processors := make([]expression.CELCPU, len(report.CPU))
 	for i, processor := range report.CPU {
 		processors[i] = expression.CELCPU{

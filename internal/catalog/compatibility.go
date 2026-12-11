@@ -110,7 +110,7 @@ func annotateCompatibility(target *fact.TargetReport, projects []Project, evalua
 	}
 
 	supported := supportedFeatures(target)
-	values := target.ToCEL()
+	values := target.AsCEL()
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project

@@ -70,7 +70,7 @@ func TestCollectTarget(t *testing.T) {
 }
 
 func TestTargetReport(t *testing.T) {
-	t.Run("ToCEL", func(t *testing.T) {
+	t.Run("AsCEL", func(t *testing.T) {
 		t.Run("preserves the public target fields and value types", func(t *testing.T) {
 			report := &fact.TargetReport{
 				CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 4, Features: []string{"asimd", "sve"}}},
@@ -87,7 +87,7 @@ func TestTargetReport(t *testing.T) {
 				Remoteproc: []expression.CELRemoteProcessor{{Name: "m4-control"}},
 			}
 
-			got := report.ToCEL()
+			got := report.AsCEL()
 
 			assert.Equal(t, want, got)
 		})

@@ -32,7 +32,7 @@ func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 			if err != nil {
 				return nil, err
 			}
-			targetValues = report.ToCEL()
+			targetValues = report.AsCEL()
 		}
 
 		return expression.Evaluate(sourceCELExpression, targetValues)

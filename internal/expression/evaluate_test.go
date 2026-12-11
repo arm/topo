@@ -45,7 +45,7 @@ func TestEvaluateBoolean(t *testing.T) {
 				{Features: []string{"asimd"}},
 				{Features: []string{"sve"}},
 			},
-		}).ToCEL()
+		}).AsCEL()
 
 		got, err := expression.EvaluateBoolean(`target.cpu.exists(cpu, "sve" in cpu.features)`, values)
 
@@ -80,7 +80,7 @@ func TestEvaluate(t *testing.T) {
 					{Name: "m4-control"},
 					{Name: "dsp-audio"},
 				},
-			}).ToCEL()
+			}).AsCEL()
 
 			got, err := expression.Evaluate(test.expression, values)
 
