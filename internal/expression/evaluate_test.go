@@ -24,3 +24,26 @@ func TestEvaluateBoolean(t *testing.T) {
 		assert.True(t, got)
 	})
 }
+
+func TestEvaluate(t *testing.T) {
+	for _, test := range []struct {
+		expression string
+		want       any
+	}{
+		{"target.cpu[0].name", "Cortex-A55"},
+		{"target.memory.total", int64(4096)},
+		{`"sve" in target.cpu[0].features`, true},
+	} {
+		t.Run(test.expression, func(t *testing.T) {
+			values := map[string]any{
+				"cpu":    []fact.CPU{{Name: "Cortex-A55", Features: []string{"sve"}}},
+				"memory": fact.Memory{Total: 4096},
+			}
+
+			got, err := expression.Evaluate(test.expression, values)
+
+			require.NoError(t, err)
+			assert.Equal(t, test.want, got)
+		})
+	}
+}

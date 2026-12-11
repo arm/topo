@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
+	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/runner"
 )
 
@@ -22,7 +24,11 @@ func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
 	var lock sync.Mutex
 	var cached Fact
 	loaded := map[string]bool{}
-	return func(ctx context.Context, name string) (any, error) {
+	return func(ctx context.Context, key string) (any, error) {
+		name, field, err := targetProviderFor(key)
+		if err != nil {
+			return nil, err
+		}
 		lock.Lock()
 		defer lock.Unlock()
 		if err := ctx.Err(); err != nil {
@@ -46,10 +52,24 @@ func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
 			loaded[name] = true
 		}
 
-		return map[string]any{
+		component := map[string]any{
 			"cpu":        cached.CPU,
 			"memory":     cached.Memory,
 			"remoteproc": cached.Remoteproc,
-		}[name], nil
+		}[name]
+		return expression.Evaluate("target.component"+field, map[string]any{"component": component})
 	}
+}
+
+func targetProviderFor(key string) (string, string, error) {
+	path, ok := strings.CutPrefix(key, "target.")
+	end := strings.IndexAny(path, ".[")
+	if end < 0 {
+		end = len(path)
+	}
+	name, field := path[:end], path[end:]
+	if !ok || name == "" {
+		return "", "", fmt.Errorf("invalid target fact key %q", key)
+	}
+	return name, field, nil
 }

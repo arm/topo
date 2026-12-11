@@ -14,14 +14,14 @@ func TestSubstitute(t *testing.T) {
 	t.Run("substitutes multiple facts in plain text", func(t *testing.T) {
 		facts := map[string]any{
 			"target.board.colour": "red",
-			"target.cpu.cores":    int64(4),
+			"target.cpu[0].cores": int64(4),
 		}
 		evaluate := func(_ context.Context, key string) (any, error) {
 			require.Contains(t, facts, key)
 			return facts[key], nil
 		}
 
-		got, err := parameter.Substitute(t.Context(), "Board: {{ target.board.colour }}, cores: {{target.cpu.cores}}.", evaluate)
+		got, err := parameter.Substitute(t.Context(), "Board: {{ target.board.colour }}, cores: {{target.cpu[0].cores}}.", evaluate)
 
 		require.NoError(t, err)
 		assert.Equal(t, "Board: red, cores: 4.", got)
