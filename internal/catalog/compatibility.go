@@ -96,21 +96,21 @@ func supportedFeatures(targetFacts fact.TargetReport) map[string]bool {
 	return supported
 }
 
-func AnnotateCompatibility(target *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(target, projects, true)
+func AnnotateCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
+	return annotateCompatibility(targetFacts, projects, true)
 }
 
-func AnnotateFeatureCompatibility(target *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
-	return annotateCompatibility(target, projects, false)
+func AnnotateFeatureCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
+	return annotateCompatibility(targetFacts, projects, false)
 }
 
-func annotateCompatibility(target *fact.TargetReport, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
-	if target == nil {
+func annotateCompatibility(targetFacts *fact.TargetReport, projects []Project, evaluateRequirements bool) []ProjectWithCompatibility {
+	if targetFacts == nil {
 		return withCompatibility(projects)
 	}
 
-	supported := supportedFeatures(*target)
-	values := target.AsCEL()
+	supported := supportedFeatures(*targetFacts)
+	values := targetFacts.AsCEL()
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
