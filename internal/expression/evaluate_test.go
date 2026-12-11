@@ -39,6 +39,30 @@ func TestEnvironment(t *testing.T) {
 }
 
 func TestEvaluateBoolean(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		cpu  []expression.CELCPU
+	}{
+		{"no CPUs", nil},
+		{"one CPU", []expression.CELCPU{{Name: "Cortex-A55"}}},
+	} {
+		t.Run("rejects a dynamic result type with "+test.name, func(t *testing.T) {
+			values := &expression.CELTarget{CPU: test.cpu}
+
+			got, err := expression.EvaluateBoolean("target.cpu.size() == 0 ? true : dyn(1)", values)
+
+			assert.ErrorContains(t, err, "must return a boolean")
+			assert.False(t, got)
+		})
+	}
+
+	t.Run("rejects a non-boolean type before accessing target data", func(t *testing.T) {
+		got, err := expression.EvaluateBoolean("target.cpu[0].cores", &expression.CELTarget{})
+
+		assert.ErrorContains(t, err, "must return a boolean")
+		assert.False(t, got)
+	})
+
 	t.Run("supports a feature present on at least one collected CPU", func(t *testing.T) {
 		values := (&fact.TargetReport{
 			CPU: []fact.CPU{
@@ -68,6 +92,7 @@ func TestEvaluate(t *testing.T) {
 		{"target.remoteproc[0].name", "m4-control"},
 		{"target.remoteproc[1].name", "dsp-audio"},
 		{`"sve" in target.cpu[0].features`, true},
+		{"target.cpu.size() == 0 ? true : dyn(1)", int64(1)},
 	} {
 		t.Run(test.expression, func(t *testing.T) {
 			values := (&fact.TargetReport{

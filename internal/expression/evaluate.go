@@ -18,6 +18,33 @@ var Environment = sync.OnceValues(func() (*cel.Env, error) {
 })
 
 func Evaluate(expression string, values *CELTarget) (any, error) {
+	syntaxTree, err := compileExpression(expression)
+	if err != nil {
+		return nil, err
+	}
+	return evaluateExpression(expression, syntaxTree, values)
+}
+
+func EvaluateBoolean(expression string, values *CELTarget) (bool, error) {
+	syntaxTree, err := compileExpression(expression)
+	if err != nil {
+		return false, err
+	}
+	if !syntaxTree.OutputType().IsExactType(cel.BoolType) {
+		return false, fmt.Errorf("CEL expression %q must return a boolean", expression)
+	}
+	value, err := evaluateExpression(expression, syntaxTree, values)
+	if err != nil {
+		return false, err
+	}
+	supported, ok := value.(bool)
+	if !ok {
+		return false, fmt.Errorf("CEL expression %q must return a boolean", expression)
+	}
+	return supported, nil
+}
+
+func compileExpression(expression string) (*cel.Ast, error) {
 	environment, err := Environment()
 	if err != nil {
 		return nil, fmt.Errorf("create CEL environment: %w", err)
@@ -25,6 +52,14 @@ func Evaluate(expression string, values *CELTarget) (any, error) {
 	syntaxTree, issues := environment.Compile(expression)
 	if issues.Err() != nil {
 		return nil, fmt.Errorf("compile CEL expression %q: %w", expression, issues.Err())
+	}
+	return syntaxTree, nil
+}
+
+func evaluateExpression(expression string, syntaxTree *cel.Ast, values *CELTarget) (any, error) {
+	environment, err := Environment()
+	if err != nil {
+		return nil, fmt.Errorf("create CEL environment: %w", err)
 	}
 	program, err := environment.Program(syntaxTree)
 	if err != nil {
@@ -35,16 +70,4 @@ func Evaluate(expression string, values *CELTarget) (any, error) {
 		return nil, fmt.Errorf("evaluate CEL expression %q: %w", expression, err)
 	}
 	return result.Value(), nil
-}
-
-func EvaluateBoolean(expression string, values *CELTarget) (bool, error) {
-	value, err := Evaluate(expression, values)
-	if err != nil {
-		return false, err
-	}
-	supported, ok := value.(bool)
-	if !ok {
-		return false, fmt.Errorf("CEL expression %q must return a boolean", expression)
-	}
-	return supported, nil
 }
