@@ -96,7 +96,7 @@ func supportedFeatures(targetFacts fact.TargetReport) map[string]bool {
 	return supported
 }
 
-func AnnotateCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
+func AnnotateRequirementsCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
 	if targetFacts == nil {
 		return withCompatibility(projects)
 	}

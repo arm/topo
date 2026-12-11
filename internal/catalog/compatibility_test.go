@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestAnnotateCompatibility(t *testing.T) {
+func TestAnnotateRequirementsCompatibility(t *testing.T) {
 	t.Run("errors take precedence and do not skip later requirements", func(t *testing.T) {
 		project := catalog.Project{Requirements: []catalog.Requirement{
 			{Expression: "false"}, {Expression: "target."}, {Expression: "false"}, {Expression: "true"},
@@ -19,7 +19,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 			{Requirement: project.Requirements[3], Compatibility: catalog.CompatibilitySupported},
 		}
 
-		got := catalog.AnnotateCompatibility(&fact.TargetReport{}, []catalog.Project{project})
+		got := catalog.AnnotateRequirementsCompatibility(&fact.TargetReport{}, []catalog.Project{project})
 
 		assert.Equal(t, catalog.CompatibilityError, got[0].Compatibility)
 		assert.Equal(t, want, []catalog.RequirementWithCompatibility{got[0].CheckedRequirements[0], got[0].CheckedRequirements[2], got[0].CheckedRequirements[3]})
@@ -40,7 +40,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 			targetFacts := &fact.TargetReport{}
 
 			other := catalog.Project{Requirements: []catalog.Requirement{{Expression: "false"}, {Expression: "true"}}}
-			got := catalog.AnnotateCompatibility(targetFacts, []catalog.Project{project, other})
+			got := catalog.AnnotateRequirementsCompatibility(targetFacts, []catalog.Project{project, other})
 
 			assert.Equal(t, catalog.CompatibilityError, got[0].Compatibility)
 			assert.Equal(t, catalog.CompatibilityError, got[0].CheckedRequirements[0].Compatibility)
@@ -174,7 +174,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 				})
 			}
 
-			got := catalog.AnnotateCompatibility(test.targetFacts, []catalog.Project{project})
+			got := catalog.AnnotateRequirementsCompatibility(test.targetFacts, []catalog.Project{project})
 
 			assert.Equal(t, want, got)
 		})

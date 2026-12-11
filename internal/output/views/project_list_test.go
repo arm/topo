@@ -99,7 +99,7 @@ func TestProjectList(t *testing.T) {
 		}}
 		var outBuf bytes.Buffer
 
-		projects := catalog.AnnotateCompatibility(&fact.TargetReport{}, []catalog.Project{project})
+		projects := catalog.AnnotateRequirementsCompatibility(&fact.TargetReport{}, []catalog.Project{project})
 		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
 
 		require.NoError(t, err)

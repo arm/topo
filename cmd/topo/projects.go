@@ -47,7 +47,7 @@ var projectsCmd = &cobra.Command{
 
 		annotate := catalog.AnnotateFeatureCompatibility
 		if experimentalFeaturesEnabled() {
-			annotate = catalog.AnnotateCompatibility
+			annotate = catalog.AnnotateRequirementsCompatibility
 		}
 		projectsWithCompatibility := annotate(targetFacts, projects)
 		return views.Print(views.ProjectList(projectsWithCompatibility), os.Stdout, outputFormat)
