@@ -50,14 +50,6 @@ func (RemoteprocProvider) Facts(ctx context.Context, r runner.CommandRunner) ([]
 	return processors, nil
 }
 
-func RemoteprocNames(processors []RemoteProcessor) []string {
-	var names []string
-	for _, processor := range processors {
-		names = append(names, processor.Name)
-	}
-	return names
-}
-
 func parseRemoteprocLine(line string) (string, string, error) {
 	filename, name, ok := strings.Cut(line, ":")
 	if !ok {

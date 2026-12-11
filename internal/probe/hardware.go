@@ -72,8 +72,8 @@ func remoteProcessors(ctx context.Context, r runner.Runner) ([]RemoteProcessor, 
 	}
 
 	var remoteProcs []RemoteProcessor
-	for _, name := range fact.RemoteprocNames(report) {
-		remoteProcs = append(remoteProcs, RemoteProcessor{Name: name})
+	for _, processor := range report {
+		remoteProcs = append(remoteProcs, RemoteProcessor{Name: processor.Name})
 	}
 	return remoteProcs, nil
 }

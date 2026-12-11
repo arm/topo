@@ -305,7 +305,11 @@ func NewDependencyOnRemoteproc(r runner.Runner) Dependency {
 					},
 				}
 			}
-			if names := fact.RemoteprocNames(report); len(names) > 0 {
+			if len(report) > 0 {
+				names := make([]string, len(report))
+				for i, processor := range report {
+					names[i] = processor.Name
+				}
 				return DependencyCheckResult{
 					SuccessValue: strings.Join(names, ", "),
 				}

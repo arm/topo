@@ -73,16 +73,3 @@ func TestRemoteprocProvider(t *testing.T) {
 		assert.ErrorIs(t, err, assert.AnError)
 	})
 }
-
-func TestRemoteprocNames(t *testing.T) {
-	t.Run("returns names in processor order", func(t *testing.T) {
-		processors := []fact.RemoteProcessor{
-			{Name: "Cortex M4"},
-			{Name: "Cortex M55"},
-		}
-
-		got := fact.RemoteprocNames(processors)
-
-		assert.Equal(t, []string{"Cortex M4", "Cortex M55"}, got)
-	})
-}
