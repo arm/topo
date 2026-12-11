@@ -27,7 +27,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		}
 	}
 
-	t.Run("evaluates CEL expressions against the collected target", func(t *testing.T) {
+	t.Run("evaluates CEL expressions against the collected target report", func(t *testing.T) {
 		r := newRunner()
 		evaluate := fact.NewTargetEvaluator(r)
 		for _, test := range []struct {
