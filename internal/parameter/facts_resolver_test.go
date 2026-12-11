@@ -13,6 +13,63 @@ import (
 )
 
 func TestFactsResolver(t *testing.T) {
+	t.Run("rejects a whole memory object from the lazy evaluator", func(t *testing.T) {
+		r := &runner.Fake{Commands: map[string]runner.FakeResult{
+			"cat '/proc/meminfo'": {Output: "MemTotal: 4096 kB\n"},
+		}}
+		resolver := parameter.NewFactsResolver(t.Context(), fact.NewLazyEvaluator(r))
+		parameters := []parameter.Parameter{{Name: "MEMORY_OBJECT", Source: new("target.memory")}}
+
+		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
+
+		require.ErrorContains(t, err, `failed to resolve MEMORY_OBJECT from "target.memory": expected a scalar value`)
+		assert.Nil(t, got)
+	})
+
+	for _, test := range []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{"empty string", "", ""},
+		{"false", false, "false"},
+		{"zero", int64(0), "0"},
+		{"negative integer", int64(-4), "-4"},
+		{"unsigned integer", uint64(4), "4"},
+		{"decimal", 1.5, "1.5"},
+	} {
+		t.Run("formats scalar "+test.name, func(t *testing.T) {
+			evaluate := func(context.Context, string) (any, error) { return test.value, nil }
+			resolver := parameter.NewFactsResolver(t.Context(), evaluate)
+			parameters := []parameter.Parameter{{Name: "VALUE", Source: new("target.value")}}
+
+			got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
+
+			require.NoError(t, err)
+			assert.Equal(t, parameter.Changes{"VALUE": new(test.want)}, got)
+		})
+	}
+
+	for _, test := range []struct {
+		name  string
+		value any
+	}{
+		{"list", []string{"asimd", "sve"}},
+		{"struct", fact.Memory{Total: 4096}},
+		{"null", nil},
+	} {
+		t.Run("rejects a "+test.name+" source value", func(t *testing.T) {
+			evaluate := func(context.Context, string) (any, error) { return test.value, nil }
+			resolver := parameter.NewFactsResolver(t.Context(), evaluate)
+			parameters := []parameter.Parameter{{Name: "VALUE", Source: new("target.value")}}
+
+			got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
+
+			require.ErrorContains(t, err, `failed to resolve VALUE from "target.value": expected a scalar value`)
+			assert.Nil(t, got)
+		})
+	}
+
 	t.Run("resolves memory total as a scalar through the lazy evaluator", func(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{
 			"cat '/proc/meminfo'": {Output: "MemTotal: 4096 kB\n"},

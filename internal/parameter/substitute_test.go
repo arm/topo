@@ -11,6 +11,24 @@ import (
 )
 
 func TestSubstitute(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value any
+	}{
+		{"object", map[string]any{"total": int64(4096)}},
+		{"list", []string{"asimd", "sve"}},
+		{"null", nil},
+	} {
+		t.Run("rejects a "+test.name+" without returning partial text", func(t *testing.T) {
+			evaluate := func(context.Context, string) (any, error) { return test.value, nil }
+
+			got, err := parameter.Substitute(t.Context(), "Prefix {{ target.value }}", evaluate)
+
+			require.ErrorContains(t, err, `couldn't substitute "target.value": expected a scalar value`)
+			assert.Empty(t, got)
+		})
+	}
+
 	t.Run("substitutes multiple facts in plain text", func(t *testing.T) {
 		facts := map[string]any{
 			"target.board.colour": "red",
