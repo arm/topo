@@ -19,7 +19,7 @@ func (report *TargetReport) AsCEL() *expression.CELTarget {
 	for i, processor := range report.CPU {
 		processors[i] = expression.CELCPU{
 			Name:     processor.Name,
-			Cores:    processor.Cores,
+			Cores:    int64(processor.Cores),
 			Features: processor.Features,
 		}
 	}

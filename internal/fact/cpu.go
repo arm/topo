@@ -9,7 +9,7 @@ import (
 
 type CPU struct {
 	Name     string
-	Cores    int64
+	Cores    int
 	Features []string
 }
 
@@ -22,7 +22,7 @@ func CollectCPU(ctx context.Context, r runner.CommandRunner) ([]CPU, error) {
 	for i, model := range models {
 		processors[i] = CPU{
 			Name:     model.Model,
-			Cores:    int64(model.Cores),
+			Cores:    model.Cores,
 			Features: model.Features,
 		}
 	}
