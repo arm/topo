@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/arm/topo/internal/fact"
-	"github.com/arm/topo/internal/fact/lscpu"
 	"github.com/arm/topo/internal/runner"
+	"github.com/arm/topo/internal/target"
+	"github.com/arm/topo/internal/target/lscpu"
 )
 
 type HardwareProfile struct {
@@ -56,27 +56,23 @@ func Hardware(ctx context.Context, r runner.Runner) (HardwareProfile, error) {
 }
 
 func memoryTotal(ctx context.Context, r runner.Runner) (int64, error) {
-	provider := fact.MemoryProvider{}
-	report, err := provider.Facts(ctx, r)
+	provider := target.MemoryProvider{}
+	memory, err := provider.Facts(ctx, r)
 	if err != nil {
 		return 0, err
 	}
-	memory, ok := report[fact.FactMemoryTotal]
-	if !ok || memory.Value.Type != "integer" {
-		return 0, fmt.Errorf("memory provider did not return an integer %s fact", fact.FactMemoryTotal)
-	}
-	return memory.Value.Integer, nil
+	return memory.Total, nil
 }
 
 func remoteProcessors(ctx context.Context, r runner.Runner) ([]RemoteProcessor, error) {
-	provider := fact.RemoteprocProvider{}
+	provider := target.RemoteprocProvider{}
 	report, err := provider.Facts(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 
 	var remoteProcs []RemoteProcessor
-	for _, name := range fact.RemoteprocNames(report) {
+	for _, name := range target.RemoteprocNames(report) {
 		remoteProcs = append(remoteProcs, RemoteProcessor{Name: name})
 	}
 	return remoteProcs, nil

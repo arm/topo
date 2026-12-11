@@ -5,19 +5,19 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/parameter"
+	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestFactsResolver(t *testing.T) {
 	t.Run("resolves direct sources from the evaluator", func(t *testing.T) {
-		facts := map[string]fact.Value{
-			"target.cpu.cpu0.cores": {Type: "integer", Integer: 4},
-			"target.cpu.cpu0.name":  {Type: "string", Text: "Cortex-A72"},
+		facts := map[string]any{
+			"target.cpu.cpu0.cores": int64(4),
+			"target.cpu.cpu0.name":  "Cortex-A72",
 		}
-		evaluate := func(_ context.Context, key string) (fact.Value, error) {
+		evaluate := func(_ context.Context, key string) (any, error) {
 			require.Contains(t, facts, key)
 			return facts[key], nil
 		}
@@ -36,7 +36,7 @@ func TestFactsResolver(t *testing.T) {
 
 	t.Run("reports a missing fact with the parameter name", func(t *testing.T) {
 		missing := errors.New("fact not found")
-		evaluate := func(context.Context, string) (fact.Value, error) { return fact.Value{}, missing }
+		evaluate := func(context.Context, string) (any, error) { return nil, missing }
 		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu.cpu0.cores")}}
 
@@ -49,7 +49,7 @@ func TestFactsResolver(t *testing.T) {
 
 	t.Run("leaves direct sources unset without a target", func(t *testing.T) {
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu.cpu0.cores")}}
-		resolver := parameter.NewFactsResolver(t.Context(), fact.NoTargetEvaluator)
+		resolver := parameter.NewFactsResolver(t.Context(), target.NoTargetEvaluator)
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
@@ -60,9 +60,9 @@ func TestFactsResolver(t *testing.T) {
 	t.Run("CLI assignments and removals override fact sources", func(t *testing.T) {
 		cliResolver, err := parameter.NewCLIResolver([]string{"OVERRIDE=manual"}, []string{"REMOVE"})
 		require.NoError(t, err)
-		evaluate := func(_ context.Context, key string) (fact.Value, error) {
+		evaluate := func(_ context.Context, key string) (any, error) {
 			t.Fatalf("unexpected lookup of %q", key)
-			return fact.Value{}, nil
+			return nil, nil
 		}
 		factsResolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		resolver := parameter.NewStrictResolverChain(cliResolver, factsResolver)
