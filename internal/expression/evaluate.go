@@ -25,6 +25,19 @@ func Evaluate(expression string, values *CELTarget) (any, error) {
 	return evaluateExpression(expression, syntaxTree, values)
 }
 
+func EvaluateScalar(expression string, values *CELTarget) (string, error) {
+	value, err := Evaluate(expression, values)
+	if err != nil {
+		return "", err
+	}
+	switch value.(type) {
+	case string, bool, int64, uint64, float64:
+		return fmt.Sprint(value), nil
+	default:
+		return "", fmt.Errorf("CEL expression %q: expected a scalar value (string, boolean, or number), got %T", expression, value)
+	}
+}
+
 func EvaluateBoolean(expression string, values *CELTarget) (bool, error) {
 	syntaxTree, err := compileExpression(expression)
 	if err != nil {

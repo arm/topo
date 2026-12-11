@@ -28,53 +28,9 @@ func TestFactsResolver(t *testing.T) {
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
-		require.ErrorContains(t, err, `failed to resolve MEMORY_OBJECT from "target.memory": expected a scalar value`)
+		require.ErrorContains(t, err, `failed to resolve MEMORY_OBJECT from "target.memory": CEL expression "target.memory": expected a scalar value`)
 		assert.Nil(t, got)
 	})
-
-	for _, test := range []struct {
-		name  string
-		value any
-		want  string
-	}{
-		{"empty string", "", ""},
-		{"false", false, "false"},
-		{"zero", int64(0), "0"},
-		{"negative integer", int64(-4), "-4"},
-		{"unsigned integer", uint64(4), "4"},
-		{"decimal", 1.5, "1.5"},
-	} {
-		t.Run("formats scalar "+test.name, func(t *testing.T) {
-			evaluate := func(context.Context, string) (any, error) { return test.value, nil }
-			resolver := parameter.NewFactsResolver(t.Context(), evaluate)
-			parameters := []parameter.Parameter{{Name: "VALUE", Source: new("target.value")}}
-
-			got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
-
-			require.NoError(t, err)
-			assert.Equal(t, parameter.Changes{"VALUE": new(test.want)}, got)
-		})
-	}
-
-	for _, test := range []struct {
-		name  string
-		value any
-	}{
-		{"list", []string{"asimd", "sve"}},
-		{"struct", fact.Memory{Total: 4096}},
-		{"null", nil},
-	} {
-		t.Run("rejects a "+test.name+" source value", func(t *testing.T) {
-			evaluate := func(context.Context, string) (any, error) { return test.value, nil }
-			resolver := parameter.NewFactsResolver(t.Context(), evaluate)
-			parameters := []parameter.Parameter{{Name: "VALUE", Source: new("target.value")}}
-
-			got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
-
-			require.ErrorContains(t, err, `failed to resolve VALUE from "target.value": expected a scalar value`)
-			assert.Nil(t, got)
-		})
-	}
 
 	t.Run("resolves memory total as a scalar through the target evaluator", func(t *testing.T) {
 		r := &runner.Fake{
@@ -98,11 +54,11 @@ func TestFactsResolver(t *testing.T) {
 	})
 
 	t.Run("resolves direct sources from the evaluator", func(t *testing.T) {
-		facts := map[string]any{
-			"target.cpu[0].cores": int64(4),
+		facts := map[string]string{
+			"target.cpu[0].cores": "4",
 			"target.cpu[0].name":  "Cortex-A72",
 		}
-		evaluate := func(_ context.Context, key string) (any, error) {
+		evaluate := func(_ context.Context, key string) (string, error) {
 			require.Contains(t, facts, key)
 			return facts[key], nil
 		}
@@ -121,7 +77,7 @@ func TestFactsResolver(t *testing.T) {
 
 	t.Run("reports a missing fact with the parameter name", func(t *testing.T) {
 		missing := errors.New("fact not found")
-		evaluate := func(context.Context, string) (any, error) { return nil, missing }
+		evaluate := func(context.Context, string) (string, error) { return "", missing }
 		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu[0].cores")}}
 
@@ -145,9 +101,9 @@ func TestFactsResolver(t *testing.T) {
 	t.Run("CLI assignments and removals override fact sources", func(t *testing.T) {
 		cliResolver, err := parameter.NewCLIResolver([]string{"OVERRIDE=manual"}, []string{"REMOVE"})
 		require.NoError(t, err)
-		evaluate := func(_ context.Context, key string) (any, error) {
+		evaluate := func(_ context.Context, key string) (string, error) {
 			t.Fatalf("unexpected lookup of %q", key)
-			return nil, nil
+			return "", nil
 		}
 		factsResolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		resolver := parameter.NewStrictResolverChain(cliResolver, factsResolver)

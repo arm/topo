@@ -32,15 +32,15 @@ func TestNewTargetEvaluator(t *testing.T) {
 		evaluate := fact.NewTargetEvaluator(r)
 		for _, test := range []struct {
 			key  string
-			want any
+			want string
 		}{
 			{"target.cpu[0].name", "Cortex-A55"},
-			{"target.cpu[0].cores", int64(2)},
+			{"target.cpu[0].cores", "2"},
 			{"target.cpu[0].features[1]", "sve"},
 			{"target.remoteproc[0].name", "Cortex M4"},
-			{"target.memory.total / target.cpu[0].cores", int64(2048)},
-			{`target.cpu.exists(cpu, "sve" in cpu.features)`, true},
-			{"(target.memory.total)", int64(4096)},
+			{"target.memory.total / target.cpu[0].cores", "2048"},
+			{`target.cpu.exists(cpu, "sve" in cpu.features)`, "true"},
+			{"(target.memory.total)", "4096"},
 		} {
 			t.Run(test.key, func(t *testing.T) {
 				got, err := evaluate(t.Context(), test.key)
@@ -53,7 +53,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 	t.Run("reuses the collected target for later expressions", func(t *testing.T) {
 		const memoryKey = "target.memory.total"
-		want := int64(4096)
+		want := "4096"
 		r := newRunner()
 		evaluate := fact.NewTargetEvaluator(r)
 
@@ -65,7 +65,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		require.NoError(t, firstErr)
 		require.NoError(t, secondErr)
 		assert.Equal(t, want, first)
-		assert.Equal(t, int64(2048), second)
+		assert.Equal(t, "2048", second)
 	})
 
 	t.Run("rejects an unknown memory field", func(t *testing.T) {
@@ -94,7 +94,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 		got, err := evaluate(t.Context(), "target.memory.total")
 
-		assert.Nil(t, got)
+		assert.Empty(t, got)
 		assert.ErrorIs(t, err, assert.AnError)
 		assert.ErrorContains(t, err, "collecting target.memory")
 
@@ -103,7 +103,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		got, err = evaluate(t.Context(), "target.memory.total")
 
 		require.NoError(t, err)
-		assert.Equal(t, int64(4096), got)
+		assert.Equal(t, "4096", got)
 	})
 
 	t.Run("rejects evaluation with a cancelled context", func(t *testing.T) {
@@ -113,7 +113,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 		got, err := evaluate(ctx, "target.memory.total")
 
-		assert.Nil(t, got)
+		assert.Empty(t, got)
 		assert.ErrorIs(t, err, context.Canceled)
 	})
 
@@ -132,7 +132,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 			got, err := evaluate(t.Context(), key)
 
 			assert.Error(t, err)
-			assert.Nil(t, got)
+			assert.Empty(t, got)
 		})
 	}
 }

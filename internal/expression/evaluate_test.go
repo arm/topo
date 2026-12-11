@@ -38,6 +38,61 @@ func TestEnvironment(t *testing.T) {
 	}
 }
 
+func TestEvaluateScalar(t *testing.T) {
+	for _, test := range []struct {
+		expression string
+		want       string
+	}{
+		{`""`, ""},
+		{`"hello"`, "hello"},
+		{"false", "false"},
+		{"true", "true"},
+		{"0", "0"},
+		{"-4", "-4"},
+		{"4u", "4"},
+		{"1.5", "1.5"},
+		{"target.memory.total / 2", "2048"},
+	} {
+		t.Run("formats scalar expression "+test.expression, func(t *testing.T) {
+			values := &expression.CELTarget{Memory: expression.CELMemory{Total: 4096}}
+
+			got, err := expression.EvaluateScalar(test.expression, values)
+
+			require.NoError(t, err)
+			assert.Equal(t, test.want, got)
+		})
+	}
+
+	for _, source := range []string{"target.memory", "[]", "{}", "null"} {
+		t.Run("rejects non-scalar expression "+source, func(t *testing.T) {
+			values := &expression.CELTarget{}
+
+			got, err := expression.EvaluateScalar(source, values)
+
+			assert.ErrorContains(t, err, "expected a scalar value")
+			assert.ErrorContains(t, err, source)
+			assert.Empty(t, got)
+		})
+	}
+
+	for _, test := range []struct {
+		expression string
+		wantError  string
+	}{
+		{"target.memory.missing", "compile CEL expression"},
+		{"target.cpu[0].name", "evaluate CEL expression"},
+	} {
+		t.Run("reports errors for "+test.expression, func(t *testing.T) {
+			values := &expression.CELTarget{}
+
+			got, err := expression.EvaluateScalar(test.expression, values)
+
+			assert.ErrorContains(t, err, test.wantError)
+			assert.Empty(t, got)
+		})
+	}
+}
+
 func TestEvaluateBoolean(t *testing.T) {
 	for _, test := range []struct {
 		name string
