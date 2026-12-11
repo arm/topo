@@ -20,19 +20,19 @@ var Environment = sync.OnceValues(func() (*cel.Env, error) {
 func Evaluate(expression string, values *CELTarget) (any, error) {
 	environment, err := Environment()
 	if err != nil {
-		return nil, fmt.Errorf("create compatibility environment: %w", err)
+		return nil, fmt.Errorf("create CEL environment: %w", err)
 	}
 	syntaxTree, issues := environment.Compile(expression)
 	if issues.Err() != nil {
-		return nil, fmt.Errorf("compile requirement %q: %w", expression, issues.Err())
+		return nil, fmt.Errorf("compile CEL expression %q: %w", expression, issues.Err())
 	}
 	program, err := environment.Program(syntaxTree)
 	if err != nil {
-		return nil, fmt.Errorf("prepare requirement %q: %w", expression, err)
+		return nil, fmt.Errorf("prepare CEL expression %q: %w", expression, err)
 	}
 	result, _, err := program.Eval(map[string]any{"target": values})
 	if err != nil {
-		return nil, fmt.Errorf("evaluate requirement %q: %w", expression, err)
+		return nil, fmt.Errorf("evaluate CEL expression %q: %w", expression, err)
 	}
 	return result.Value(), nil
 }
@@ -44,7 +44,7 @@ func EvaluateBoolean(expression string, values *CELTarget) (bool, error) {
 	}
 	supported, ok := value.(bool)
 	if !ok {
-		return false, fmt.Errorf("requirement %q must return a boolean", expression)
+		return false, fmt.Errorf("CEL expression %q must return a boolean", expression)
 	}
 	return supported, nil
 }

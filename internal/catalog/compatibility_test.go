@@ -30,10 +30,10 @@ func TestAnnotateCompatibility(t *testing.T) {
 		expression string
 		message    string
 	}{
-		{"rejects malformed CEL", "target.", "compile requirement"},
+		{"rejects malformed CEL", "target.", "compile CEL expression"},
 		{"rejects non-boolean results", `target.memory.total`, "must return a boolean"},
-		{"rejects unknown fields", `target.memory.missing > 0`, "compile requirement"},
-		{"returns runtime errors", `target.cpu[0].cores > 0`, "evaluate requirement"},
+		{"rejects unknown fields", `target.memory.missing > 0`, "compile CEL expression"},
+		{"returns runtime errors", `target.cpu[0].cores > 0`, "evaluate CEL expression"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			project := catalog.Project{Requirements: []catalog.Requirement{{Expression: test.expression}}}
