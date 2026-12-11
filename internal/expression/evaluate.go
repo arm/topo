@@ -2,20 +2,24 @@ package expression
 
 import (
 	"fmt"
+	"reflect"
 	"sync"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/ext"
+	"cel.dev/cel-go/interpreter"
+	"github.com/arm/topo/internal/target"
 )
 
 var Environment = sync.OnceValues(func() (*cel.Env, error) {
 	return cel.NewEnv(
 		ext.Strings(),
-		cel.Variable("facts", cel.MapType(cel.StringType, cel.MapType(cel.StringType, cel.DynType))),
+		ext.NativeTypes(reflect.TypeOf(target.Target{}), ext.ParseStructTags(true)),
+		cel.Variable("target", cel.MapType(cel.StringType, cel.DynType)),
 	)
 })
 
-func EvaluateBoolean(expression string, values map[string]map[string]any) (bool, error) {
+func EvaluateBoolean(expression string, activation interpreter.Activation) (bool, error) {
 	environment, err := Environment()
 	if err != nil {
 		return false, fmt.Errorf("create compatibility environment: %w", err)
@@ -31,7 +35,7 @@ func EvaluateBoolean(expression string, values map[string]map[string]any) (bool,
 	if err != nil {
 		return false, fmt.Errorf("prepare requirement %q: %w", expression, err)
 	}
-	result, _, err := program.Eval(map[string]any{"facts": values})
+	result, _, err := program.Eval(activation)
 	if err != nil {
 		return false, fmt.Errorf("evaluate requirement %q: %w", expression, err)
 	}

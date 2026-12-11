@@ -5,10 +5,10 @@ import (
 	"os"
 
 	"github.com/arm/topo/internal/catalog"
-	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/views"
 	"github.com/arm/topo/internal/runner"
 	"github.com/arm/topo/internal/ssh"
+	"github.com/arm/topo/internal/target"
 	"github.com/spf13/cobra"
 )
 
@@ -36,20 +36,17 @@ var projectsCmd = &cobra.Command{
 			return err
 		}
 
-		var reports map[string]fact.Report
+		var evaluate func(string) (any, error)
 		if targetSelection, exists := lookupTarget(cmd); exists {
 			r := runner.For(ssh.NewDestination(targetSelection.value))
-			reports, err = fact.CollectTargetReports(ctx, r)
-			if err != nil {
-				return err
-			}
+			evaluate = target.NewLazyCELEvaluator(ctx, r)
 		}
 
 		annotate := catalog.AnnotateFeatureCompatibility
 		if experimentalFeaturesEnabled() {
 			annotate = catalog.AnnotateCompatibility
 		}
-		projectsWithCompatibility := annotate(reports, projects)
+		projectsWithCompatibility := annotate(evaluate, projects)
 		return views.Print(views.ProjectList(projectsWithCompatibility), os.Stdout, outputFormat)
 	},
 }

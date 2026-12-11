@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/arm/topo/internal/catalog"
-	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/output/views"
+	"github.com/arm/topo/internal/target"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -97,7 +97,7 @@ func TestProjectList(t *testing.T) {
 			{Description: new("Missing capability"), Expression: "false"},
 			{Description: new("Available capability"), Expression: "true"},
 		}}
-		reports := map[string]fact.Report{}
+		reports := map[string]target.Report{}
 		var outBuf bytes.Buffer
 
 		projects := catalog.AnnotateCompatibility(reports, []catalog.Project{project})
