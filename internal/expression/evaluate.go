@@ -12,12 +12,12 @@ import (
 var Environment = sync.OnceValues(func() (*cel.Env, error) {
 	return cel.NewEnv(
 		ext.Strings(),
-		ext.NativeTypes(reflect.TypeOf(Target{}), ext.ParseStructTags(true)),
-		cel.Variable("target", cel.ObjectType("expression.Target")),
+		ext.NativeTypes(reflect.TypeOf(CELTarget{}), ext.ParseStructTags(true)),
+		cel.Variable("target", cel.ObjectType("expression.CELTarget")),
 	)
 })
 
-func Evaluate(expression string, values *Target) (any, error) {
+func Evaluate(expression string, values *CELTarget) (any, error) {
 	environment, err := Environment()
 	if err != nil {
 		return nil, fmt.Errorf("create compatibility environment: %w", err)
@@ -37,7 +37,7 @@ func Evaluate(expression string, values *Target) (any, error) {
 	return result.Value(), nil
 }
 
-func EvaluateBoolean(expression string, values *Target) (bool, error) {
+func EvaluateBoolean(expression string, values *CELTarget) (bool, error) {
 	value, err := Evaluate(expression, values)
 	if err != nil {
 		return false, err

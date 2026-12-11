@@ -20,7 +20,7 @@ func NoTargetEvaluator(context.Context, string) (any, error) {
 // NewTargetEvaluator collects and caches a target report for evaluating CEL expressions.
 func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 	var lock sync.Mutex
-	var targetValues *expression.Target
+	var targetValues *expression.CELTarget
 	return func(ctx context.Context, sourceCELExpression string) (any, error) {
 		lock.Lock()
 		defer lock.Unlock()
@@ -32,7 +32,7 @@ func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 			if err != nil {
 				return nil, err
 			}
-			targetValues = CELValues(report)
+			targetValues = report.ToCEL()
 		}
 
 		return expression.Evaluate(sourceCELExpression, targetValues)

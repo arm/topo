@@ -3,6 +3,7 @@ package fact_test
 import (
 	"testing"
 
+	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/runner"
 	"github.com/stretchr/testify/assert"
@@ -66,4 +67,27 @@ func TestCollectTarget(t *testing.T) {
 			assert.ErrorContains(t, err, "collecting "+test.provider)
 		})
 	}
+}
+
+func TestTargetReport(t *testing.T) {
+	t.Run("ToCEL preserves the public target fields and value types", func(t *testing.T) {
+		report := &fact.TargetReport{
+			CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 4, Features: []string{"asimd", "sve"}}},
+			Memory:     fact.Memory{Total: 4096},
+			Remoteproc: []fact.RemoteProcessor{{Name: "m4-control"}},
+		}
+		want := &expression.CELTarget{
+			CPU: []expression.CELCPU{{
+				Name:     "Cortex-A55",
+				Cores:    4,
+				Features: []string{"asimd", "sve"},
+			}},
+			Memory:     expression.CELMemory{Total: 4096},
+			Remoteproc: []expression.CELRemoteProcessor{{Name: "m4-control"}},
+		}
+
+		got := report.ToCEL()
+
+		assert.Equal(t, want, got)
+	})
 }

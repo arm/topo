@@ -40,12 +40,12 @@ func TestEnvironment(t *testing.T) {
 
 func TestEvaluateBoolean(t *testing.T) {
 	t.Run("supports a feature present on at least one collected CPU", func(t *testing.T) {
-		values := fact.CELValues(&fact.TargetReport{
+		values := (&fact.TargetReport{
 			CPU: []fact.CPU{
 				{Features: []string{"asimd"}},
 				{Features: []string{"sve"}},
 			},
-		})
+		}).ToCEL()
 
 		got, err := expression.EvaluateBoolean(`target.cpu.exists(cpu, "sve" in cpu.features)`, values)
 
@@ -70,7 +70,7 @@ func TestEvaluate(t *testing.T) {
 		{`"sve" in target.cpu[0].features`, true},
 	} {
 		t.Run(test.expression, func(t *testing.T) {
-			values := fact.CELValues(&fact.TargetReport{
+			values := (&fact.TargetReport{
 				CPU: []fact.CPU{
 					{Name: "Cortex-A55", Cores: 4, Features: []string{"sve"}},
 					{Name: "Neoverse V2", Cores: 8, Features: []string{"asimd", "sve2"}},
@@ -80,7 +80,7 @@ func TestEvaluate(t *testing.T) {
 					{Name: "m4-control"},
 					{Name: "dsp-audio"},
 				},
-			})
+			}).ToCEL()
 
 			got, err := expression.Evaluate(test.expression, values)
 
