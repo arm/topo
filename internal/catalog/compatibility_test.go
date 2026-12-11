@@ -31,8 +31,8 @@ func TestAnnotateCompatibility(t *testing.T) {
 		message    string
 	}{
 		{"rejects malformed CEL", "target.", "compile requirement"},
-		{"rejects non-boolean results", `target["memory"]["total"]`, "must return a boolean"},
-		{"returns runtime errors", `target["memory"]["missing"] > 0`, "evaluate requirement"},
+		{"rejects non-boolean results", `target.memory.total`, "must return a boolean"},
+		{"returns runtime errors", `target.memory.missing > 0`, "evaluate requirement"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			project := catalog.Project{Requirements: []catalog.Requirement{{Expression: test.expression}}}
@@ -51,10 +51,10 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 	sve := catalog.Requirement{
 		Description: new("SVE is enabled"),
-		Expression:  `target["cpu"].exists(cpu, "sve" in cpu["features"])`,
+		Expression:  `target.cpu.exists(cpu, "sve" in cpu.features)`,
 	}
-	neon := catalog.Requirement{Expression: `target["cpu"].exists(cpu, "asimd" in cpu["features"])`}
-	remoteproc := catalog.Requirement{Expression: `size(target["remoteproc"]) > 0`}
+	neon := catalog.Requirement{Expression: `target.cpu.exists(cpu, "asimd" in cpu.features)`}
+	remoteproc := catalog.Requirement{Expression: `size(target.remoteproc) > 0`}
 	sveProcessors := []fact.CPU{{Features: []string{"sve"}}}
 	neonProcessors := []fact.CPU{{Features: []string{"asimd"}}}
 	remoteProcessors := []fact.RemoteProcessor{{Name: "m3"}}

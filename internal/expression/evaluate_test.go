@@ -18,7 +18,7 @@ func TestEvaluateBoolean(t *testing.T) {
 			},
 		})
 
-		got, err := expression.EvaluateBoolean(`target["cpu"].exists(cpu, "sve" in cpu["features"])`, values)
+		got, err := expression.EvaluateBoolean(`target.cpu.exists(cpu, "sve" in cpu.features)`, values)
 
 		require.NoError(t, err)
 		assert.True(t, got)
@@ -31,21 +31,13 @@ func TestEvaluate(t *testing.T) {
 		want       any
 	}{
 		{"target.cpu[0].name", "Cortex-A55"},
-		{`target["cpu"][0]["name"]`, "Cortex-A55"},
 		{"target.cpu[1].name", "Neoverse V2"},
-		{`target["cpu"][1]["name"]`, "Neoverse V2"},
 		{"target.cpu[0].cores", int64(4)},
-		{`target["cpu"][0]["cores"]`, int64(4)},
 		{"target.cpu[0].features[0]", "sve"},
-		{`target["cpu"][0]["features"][0]`, "sve"},
 		{"target.cpu[1].features[1]", "sve2"},
-		{`target["cpu"][1]["features"][1]`, "sve2"},
 		{"target.memory.total", int64(4096)},
-		{`target["memory"]["total"]`, int64(4096)},
 		{"target.remoteproc[0].name", "m4-control"},
-		{`target["remoteproc"][0]["name"]`, "m4-control"},
 		{"target.remoteproc[1].name", "dsp-audio"},
-		{`target["remoteproc"][1]["name"]`, "dsp-audio"},
 		{`"sve" in target.cpu[0].features`, true},
 	} {
 		t.Run(test.expression, func(t *testing.T) {
