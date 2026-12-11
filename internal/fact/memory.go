@@ -14,7 +14,7 @@ const FactMemoryTotal = "total"
 type MemoryProvider struct{}
 
 type Memory struct {
-	Total int64 `cel:"total"` // KiB
+	Total int64 // KiB
 }
 
 func (MemoryProvider) Facts(ctx context.Context, r runner.CommandRunner) (Memory, error) {

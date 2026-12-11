@@ -16,7 +16,7 @@ const remoteprocNameField = "name"
 type RemoteprocProvider struct{}
 
 type RemoteProcessor struct {
-	Name string `cel:"name"`
+	Name string
 }
 
 func (RemoteprocProvider) Facts(ctx context.Context, r runner.CommandRunner) ([]RemoteProcessor, error) {

@@ -8,9 +8,9 @@ import (
 )
 
 type TargetReport struct {
-	CPU        []CPU             `cel:"cpu"`
-	Memory     Memory            `cel:"memory"`
-	Remoteproc []RemoteProcessor `cel:"remoteproc"`
+	CPU        []CPU
+	Memory     Memory
+	Remoteproc []RemoteProcessor
 }
 
 func CollectTargetReport(ctx context.Context, r runner.CommandRunner) (*TargetReport, error) {

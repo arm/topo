@@ -52,11 +52,7 @@ func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
 			loaded[name] = true
 		}
 
-		component := map[string]any{
-			"cpu":        cached.CPU,
-			"memory":     cached.Memory,
-			"remoteproc": cached.Remoteproc,
-		}[name]
+		component := CELValues(&cached)[name]
 		return expression.Evaluate(key, map[string]any{name: component})
 	}
 }

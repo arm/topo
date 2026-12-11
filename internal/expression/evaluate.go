@@ -2,7 +2,6 @@ package expression
 
 import (
 	"fmt"
-	"reflect"
 	"sync"
 
 	"cel.dev/cel-go/cel"
@@ -20,23 +19,6 @@ func Evaluate(expression string, values map[string]any) (any, error) {
 	environment, err := Environment()
 	if err != nil {
 		return nil, fmt.Errorf("create compatibility environment: %w", err)
-	}
-	nativeTypes := []any{ext.ParseStructTags(true)}
-	for _, value := range values {
-		valueType := reflect.TypeOf(value)
-		if valueType == nil {
-			continue
-		}
-		for valueType.Kind() == reflect.Slice || valueType.Kind() == reflect.Pointer {
-			valueType = valueType.Elem()
-		}
-		if valueType.Kind() == reflect.Struct {
-			nativeTypes = append(nativeTypes, valueType)
-		}
-	}
-	environment, err = environment.Extend(ext.NativeTypes(nativeTypes...))
-	if err != nil {
-		return nil, fmt.Errorf("register expression types: %w", err)
 	}
 	syntaxTree, issues := environment.Compile(expression)
 	if issues.Err() != nil {

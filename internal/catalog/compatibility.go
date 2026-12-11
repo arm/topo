@@ -110,9 +110,7 @@ func annotateCompatibility(target *fact.TargetReport, projects []Project, evalua
 	}
 
 	supported := supportedFeatures(target)
-	values := map[string]any{
-		"cpu": target.CPU, "memory": target.Memory, "remoteproc": target.Remoteproc,
-	}
+	values := fact.CELValues(target)
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project

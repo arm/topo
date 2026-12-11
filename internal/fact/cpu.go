@@ -10,9 +10,9 @@ import (
 type CPUProvider struct{}
 
 type CPU struct {
-	Name     string   `cel:"name"`
-	Cores    int64    `cel:"cores"`
-	Features []string `cel:"features"`
+	Name     string
+	Cores    int64
+	Features []string
 }
 
 func (CPUProvider) Facts(ctx context.Context, r runner.CommandRunner) ([]CPU, error) {
