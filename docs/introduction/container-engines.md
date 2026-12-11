@@ -28,7 +28,7 @@ See the setup instructions for your selected engine below.
 Install the following components:
 
 - On the host, install the Docker command-line interface (CLI), a running Docker-compatible engine, and Docker Compose 2.21.0 or later as a Docker CLI plugin.
-- On the target, install Docker Engine and the Docker CLI. Docker Compose is not required on the target.
+- On the target, install Docker Engine 29.9.0 or later and the Docker CLI. Docker Compose is not required on the target.
 
 ### Choose a host installation
 

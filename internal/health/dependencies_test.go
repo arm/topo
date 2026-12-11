@@ -115,8 +115,8 @@ func TestNewConnectivityDependency(t *testing.T) {
 func TestNewDependencyOnRemoteDockerDaemon(t *testing.T) {
 	t.Run("reports a reachable daemon", func(t *testing.T) {
 		target := ssh.NewDestination("user@example.com")
-		dependency := health.NewDependencyOnRemoteDockerDaemon(target, func(context.Context, ssh.Destination) error {
-			return nil
+		dependency := health.NewDependencyOnRemoteDockerDaemon(target, func(context.Context, ssh.Destination) (string, error) {
+			return "29.9.0\n", nil
 		})
 
 		got := dependency.Check(context.Background())
@@ -126,8 +126,8 @@ func TestNewDependencyOnRemoteDockerDaemon(t *testing.T) {
 
 	t.Run("reports a failed daemon probe", func(t *testing.T) {
 		target := ssh.NewDestination("user@example.com")
-		dependency := health.NewDependencyOnRemoteDockerDaemon(target, func(context.Context, ssh.Destination) error {
-			return errors.New("Boom!")
+		dependency := health.NewDependencyOnRemoteDockerDaemon(target, func(context.Context, ssh.Destination) (string, error) {
+			return "", errors.New("Boom!")
 		})
 
 		got := dependency.Check(context.Background())
@@ -136,6 +136,22 @@ func TestNewDependencyOnRemoteDockerDaemon(t *testing.T) {
 			Severity: health.SeverityError,
 			Message:  "Boom!",
 			Fix:      &health.Fix{Description: "Ensure docker is installed and running on the target. See https://github.com/arm/topo#install-a-container-engine"},
+		}}
+		assert.Equal(t, want, got)
+	})
+
+	t.Run("recommends upgrading an older daemon", func(t *testing.T) {
+		target := ssh.NewDestination("user@example.com")
+		dependency := health.NewDependencyOnRemoteDockerDaemon(target, func(context.Context, ssh.Destination) (string, error) {
+			return "29.8.9", nil
+		})
+
+		got := dependency.Check(t.Context())
+
+		want := health.DependencyCheckResult{Failure: &health.DependencyCheckFailure{
+			Severity: health.SeverityWarning,
+			Message:  `Docker Engine "29.8.9" may leave images incomplete on redeployment`,
+			Fix:      &health.Fix{Description: "Upgrade Docker Engine on the target to 29.9.0 or later."},
 		}}
 		assert.Equal(t, want, got)
 	})

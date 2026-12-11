@@ -2,8 +2,8 @@ package health
 
 import (
 	"context"
-	"io"
 
+	"github.com/arm/topo/internal/command"
 	"github.com/arm/topo/internal/deploy/docker"
 	"github.com/arm/topo/internal/probe"
 	"github.com/arm/topo/internal/runner"
@@ -158,8 +158,13 @@ func newChecks(options HealthCheckOptions) Checks {
 				return config.AsKnownHostsEntry(), nil
 			},
 		}),
-		Docker: NewDependencyOnRemoteDockerDaemon(target, func(ctx context.Context, target ssh.Destination) error {
-			return docker.RunCommand(ctx, io.Discard, docker.NewHostFromDestination(target), "info")
+		Docker: NewDependencyOnRemoteDockerDaemon(target, func(ctx context.Context, target ssh.Destination) (string, error) {
+			cmd := docker.Command(ctx, docker.NewHostFromDestination(target), "info", "--format", "{{.ServerVersion}}")
+			output, err := cmd.Output()
+			if err != nil {
+				return "", command.NewError(cmd, err)
+			}
+			return string(output), nil
 		}),
 		Hardware:              NewDependencyOnLscpu(targetRunner),
 		Remoteproc:            NewDependencyOnRemoteproc(targetRunner),
@@ -169,6 +174,10 @@ func newChecks(options HealthCheckOptions) Checks {
 		RemotePodmanAPI: NewDependencyOnRemotePodmanAPI(func(ctx context.Context) probe.RemotePodmanProbeResult {
 			return probe.CheckRemotePodmanAPI(ctx, target)
 		}),
+	}
+	if target.IsPlainLocalhost() {
+		// The host check also covers the target version on localhost.
+		checks.Host.Docker = checks.Target.Docker
 	}
 	return checks
 }

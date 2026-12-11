@@ -167,15 +167,26 @@ func NewDependencyOnDockerDaemon(r runner.Runner) Dependency {
 	}
 }
 
-func NewDependencyOnRemoteDockerDaemon(target ssh.Destination, probeInfo func(context.Context, ssh.Destination) error) Dependency {
+const recommendedTargetDockerVersion = "29.9.0"
+
+func NewDependencyOnRemoteDockerDaemon(target ssh.Destination, probeInfo func(context.Context, ssh.Destination) (string, error)) Dependency {
 	return Dependency{
 		Label: "Docker daemon",
 		Check: func(ctx context.Context) DependencyCheckResult {
-			if err := probeInfo(ctx, target); err != nil {
+			stdout, err := probeInfo(ctx, target)
+			if err != nil {
 				return DependencyCheckResult{Failure: &DependencyCheckFailure{
 					Severity: SeverityError,
 					Message:  err.Error(),
 					Fix:      &Fix{Description: "Ensure docker is installed and running on the target. See " + containerEngineInstallURL},
+				}}
+			}
+			installed := strings.TrimSpace(stdout)
+			if !version.IsAtLeastVersion(installed, recommendedTargetDockerVersion) {
+				return DependencyCheckResult{Failure: &DependencyCheckFailure{
+					Severity: SeverityWarning,
+					Message:  fmt.Sprintf("Docker Engine %q may leave images incomplete on redeployment", installed),
+					Fix:      &Fix{Description: "Upgrade Docker Engine on the target to " + recommendedTargetDockerVersion + " or later."},
 				}}
 			}
 			return DependencyCheckResult{SuccessValue: "reachable"}
