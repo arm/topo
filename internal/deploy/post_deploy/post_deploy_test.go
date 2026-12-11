@@ -1,7 +1,6 @@
 package post_deploy_test
 
 import (
-	"bytes"
 	"testing"
 
 	"github.com/arm/topo/internal/deploy/post_deploy"
@@ -11,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPrintDeploySuccess(t *testing.T) {
-	t.Run("writes deployment_success_message from compose file", func(t *testing.T) {
+func TestSuccessMessage(t *testing.T) {
+	t.Run("returns deployment_success_message from compose file", func(t *testing.T) {
 		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `
 x-topo:
   deployment_success_message: "Deployment complete!"
@@ -20,26 +19,28 @@ services:
   app:
     image: nginx
 `)
-		var buf bytes.Buffer
+		composeProject, err := project.Read(project.Scope{ComposeFiles: []string{composeFile}})
+		require.NoError(t, err)
 
-		err := post_deploy.PrintDeploySuccess(&buf, project.Scope{ComposeFiles: []string{composeFile}}, "Run `topo ps` to see deployed containers")
+		message, err := post_deploy.SuccessMessage(composeProject, "Run `topo ps` to see deployed containers")
 
 		require.NoError(t, err)
-		assert.Equal(t, "Deployment complete!\n", buf.String())
+		assert.Equal(t, "Deployment complete!", message)
 	})
 
-	t.Run("writes default message when deployment_success_message is absent", func(t *testing.T) {
+	t.Run("returns default message when deployment_success_message is absent", func(t *testing.T) {
 		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `
 services:
   app:
     image: nginx
 `)
-		var buf bytes.Buffer
+		composeProject, err := project.Read(project.Scope{ComposeFiles: []string{composeFile}})
+		require.NoError(t, err)
 
-		err := post_deploy.PrintDeploySuccess(&buf, project.Scope{ComposeFiles: []string{composeFile}}, "default message")
+		message, err := post_deploy.SuccessMessage(composeProject, "default message")
 
 		require.NoError(t, err)
-		assert.Equal(t, "default message\n", buf.String())
+		assert.Equal(t, "default message", message)
 	})
 
 	t.Run("interpolates env vars in deployment_success_message", func(t *testing.T) {
@@ -51,20 +52,13 @@ services:
   app:
     image: nginx
 `)
-		var buf bytes.Buffer
 		t.Setenv("EXTRA_MESSAGE", "cool!")
+		composeProject, err := project.Read(project.Scope{ComposeFiles: []string{composeFile}})
+		require.NoError(t, err)
 
-		err := post_deploy.PrintDeploySuccess(&buf, project.Scope{ComposeFiles: []string{composeFile}}, "default message")
+		message, err := post_deploy.SuccessMessage(composeProject, "default message")
 
 		require.NoError(t, err)
-		assert.Equal(t, "test-project deployed - cool!\n", buf.String())
-	})
-
-	t.Run("returns error when compose file does not exist", func(t *testing.T) {
-		var buf bytes.Buffer
-
-		err := post_deploy.PrintDeploySuccess(&buf, project.Scope{ComposeFiles: []string{"nonexistent.yaml"}}, "Run `topo ps` to see deployed containers")
-
-		require.Error(t, err)
+		assert.Equal(t, "test-project deployed - cool!", message)
 	})
 }
