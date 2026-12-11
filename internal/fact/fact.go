@@ -13,7 +13,7 @@ type Fact struct {
 	Remoteproc []RemoteProcessor `cel:"remoteproc"`
 }
 
-func CollectTarget(ctx context.Context, r runner.CommandRunner) (*Fact, error) {
+func CollectFact(ctx context.Context, r runner.CommandRunner) (*Fact, error) {
 	processors, err := (CPUProvider{}).Facts(ctx, r)
 	if err != nil {
 		return nil, fmt.Errorf("collecting target.cpu: %w", err)

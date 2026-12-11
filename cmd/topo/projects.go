@@ -39,7 +39,7 @@ var projectsCmd = &cobra.Command{
 		var target *fact.Fact
 		if targetSelection, exists := lookupTarget(cmd); exists {
 			r := runner.For(ssh.NewDestination(targetSelection.value))
-			target, err = fact.CollectTarget(ctx, r)
+			target, err = fact.CollectFact(ctx, r)
 			if err != nil {
 				return err
 			}

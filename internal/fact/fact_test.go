@@ -36,7 +36,7 @@ func TestCollectTarget(t *testing.T) {
 			Remoteproc: []fact.RemoteProcessor{{Name: "Cortex M4"}},
 		}
 
-		got, err := fact.CollectTarget(t.Context(), r)
+		got, err := fact.CollectFact(t.Context(), r)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -59,7 +59,7 @@ func TestCollectTarget(t *testing.T) {
 			}
 			responses[test.command] = runner.FakeResult{Err: assert.AnError}
 
-			got, err := fact.CollectTarget(t.Context(), r)
+			got, err := fact.CollectFact(t.Context(), r)
 
 			assert.Nil(t, got)
 			assert.ErrorIs(t, err, assert.AnError)
