@@ -297,11 +297,11 @@ func newConfigurationResolver(
 	interactive := promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin)
 	experimentalFeatures := experimentalFeaturesEnabled()
 	var factsResolver parameter.Resolver
-	var evaluate fact.Evaluator = fact.NoTargetEvaluator
+	evaluate := fact.FormatScalar(fact.NoTargetEvaluator)
 	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
 		if target.value != "" {
-			evaluate = fact.NewTargetEvaluator(runner.For(ssh.NewDestination(target.value)))
+			evaluate = fact.FormatScalar(fact.NewTargetEvaluator(runner.For(ssh.NewDestination(target.value))))
 		}
 		factsResolver = parameter.NewFactsResolver(cmd.Context(), evaluate)
 	}

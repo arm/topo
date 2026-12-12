@@ -184,7 +184,7 @@ func TestInteractiveResolver(t *testing.T) {
 	t.Run("offers Ctrl+O for a literal URL without a target", func(t *testing.T) {
 		var prompt term.Prompt
 		resolver := parameter.NewInteractiveResolver(
-			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.NoTargetEvaluator, true,
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.FormatScalar(fact.NoTargetEvaluator), true,
 		)
 		parameters := []parameter.Parameter{{
 			Name:          "MODEL",
@@ -201,7 +201,7 @@ func TestInteractiveResolver(t *testing.T) {
 	t.Run("omits Ctrl+O for a URL that needs a target", func(t *testing.T) {
 		var prompt term.Prompt
 		resolver := parameter.NewInteractiveResolver(
-			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.NoTargetEvaluator, true,
+			t.Context(), recordPrompt(&prompt), term.NewPalette(false), nil, fact.FormatScalar(fact.NoTargetEvaluator), true,
 		)
 		parameters := []parameter.Parameter{{
 			Name:          "MODEL",

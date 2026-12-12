@@ -39,7 +39,7 @@ func TestFactsResolver(t *testing.T) {
 				"LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name": {},
 			},
 		}
-		resolver := parameter.NewFactsResolver(t.Context(), fact.NewTargetEvaluator(r))
+		resolver := parameter.NewFactsResolver(t.Context(), fact.FormatScalar(fact.NewTargetEvaluator(r)))
 		parameters := []parameter.Parameter{
 			{Name: "MEMORY", Source: new("target.memory.total")},
 		}
@@ -87,7 +87,7 @@ func TestFactsResolver(t *testing.T) {
 
 	t.Run("leaves direct sources unset without a target", func(t *testing.T) {
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu[0].cores")}}
-		resolver := parameter.NewFactsResolver(t.Context(), fact.NoTargetEvaluator)
+		resolver := parameter.NewFactsResolver(t.Context(), fact.FormatScalar(fact.NoTargetEvaluator))
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 

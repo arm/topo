@@ -9,7 +9,7 @@ import (
 )
 
 // Substitute replaces each {{ key }} with the fact value as text, without escaping it.
-func Substitute(ctx context.Context, input string, evaluate fact.Evaluator) (string, error) {
+func Substitute(ctx context.Context, input string, evaluate fact.ScalarEvaluator) (string, error) {
 	if !strings.Contains(input, "{{") {
 		return input, nil
 	}

@@ -11,10 +11,10 @@ import (
 
 type FactsResolver struct {
 	ctx      context.Context
-	evaluate fact.Evaluator
+	evaluate fact.ScalarEvaluator
 }
 
-func NewFactsResolver(ctx context.Context, evaluate fact.Evaluator) *FactsResolver {
+func NewFactsResolver(ctx context.Context, evaluate fact.ScalarEvaluator) *FactsResolver {
 	return &FactsResolver{ctx: ctx, evaluate: evaluate}
 }
 

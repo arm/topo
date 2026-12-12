@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/runner"
 	"github.com/stretchr/testify/assert"
@@ -32,15 +33,17 @@ func TestNewTargetEvaluator(t *testing.T) {
 		evaluate := fact.NewTargetEvaluator(r)
 		for _, test := range []struct {
 			key  string
-			want string
+			want any
 		}{
 			{"target.cpu[0].name", "Cortex-A55"},
-			{"target.cpu[0].cores", "2"},
+			{"target.cpu[0].cores", int64(2)},
 			{"target.cpu[0].features[1]", "sve"},
 			{"target.remoteproc[0].name", "Cortex M4"},
-			{"target.memory.total / target.cpu[0].cores", "2048"},
-			{`target.cpu.exists(cpu, "sve" in cpu.features)`, "true"},
-			{"(target.memory.total)", "4096"},
+			{"target.memory.total / target.cpu[0].cores", int64(2048)},
+			{`target.cpu.exists(cpu, "sve" in cpu.features)`, true},
+			{"(target.memory.total)", int64(4096)},
+			{"target.memory", &expression.CELMemory{Total: 4096}},
+			{"target.cpu[0].features", []string{"asimd", "sve"}},
 		} {
 			t.Run(test.key, func(t *testing.T) {
 				got, err := evaluate(t.Context(), test.key)
@@ -53,7 +56,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 	t.Run("reuses the collected target for later expressions", func(t *testing.T) {
 		const memoryKey = "target.memory.total"
-		want := "4096"
+		want := int64(4096)
 		r := newRunner()
 		evaluate := fact.NewTargetEvaluator(r)
 
@@ -65,7 +68,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		require.NoError(t, firstErr)
 		require.NoError(t, secondErr)
 		assert.Equal(t, want, first)
-		assert.Equal(t, "2048", second)
+		assert.Equal(t, int64(2048), second)
 	})
 
 	t.Run("rejects an unknown component", func(t *testing.T) {
@@ -87,10 +90,10 @@ func TestNewTargetEvaluator(t *testing.T) {
 		r.Commands["cat '/proc/meminfo'"] = memory
 		second, secondErr := evaluate(t.Context(), "target.cpu[0].name")
 
-		assert.Empty(t, first)
+		assert.Nil(t, first)
 		assert.ErrorIs(t, firstErr, assert.AnError)
 		assert.ErrorContains(t, firstErr, "collecting memory")
-		assert.Empty(t, second)
+		assert.Nil(t, second)
 		assert.ErrorIs(t, secondErr, firstErr)
 	})
 
@@ -101,7 +104,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 		got, err := evaluate(ctx, "target.memory.total")
 
-		assert.Empty(t, got)
+		assert.Nil(t, got)
 		assert.ErrorIs(t, err, context.Canceled)
 	})
 
@@ -124,7 +127,74 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 			assert.ErrorContains(t, err, test.wantError)
 			assert.ErrorContains(t, err, `CEL expression "`+test.key+`"`)
+			assert.Nil(t, got)
+		})
+	}
+}
+
+func TestFormatScalar(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{"empty string", "", ""},
+		{"string", "hello", "hello"},
+		{"false", false, "false"},
+		{"true", true, "true"},
+		{"zero", int64(0), "0"},
+		{"negative integer", int64(-4), "-4"},
+		{"unsigned integer", uint64(4), "4"},
+		{"decimal", 1.5, "1.5"},
+	} {
+		t.Run("formats "+test.name, func(t *testing.T) {
+			evaluate := fact.FormatScalar(func(context.Context, string) (any, error) {
+				return test.value, nil
+			})
+
+			got, err := evaluate(t.Context(), "target.memory.total")
+
+			require.NoError(t, err)
+			assert.Equal(t, test.want, got)
+		})
+	}
+
+	for _, test := range []struct {
+		name  string
+		value any
+	}{
+		{"object", &expression.CELMemory{Total: 4096}},
+		{"list", []string{"sve"}},
+		{"map", map[string]any{}},
+		{"null", nil},
+	} {
+		t.Run("rejects "+test.name, func(t *testing.T) {
+			evaluate := fact.FormatScalar(func(context.Context, string) (any, error) {
+				return test.value, nil
+			})
+
+			got, err := evaluate(t.Context(), "target.memory")
+
+			assert.ErrorContains(t, err, "expected a scalar value")
 			assert.Empty(t, got)
 		})
 	}
+
+	t.Run("forwards context and source and preserves evaluation errors", func(t *testing.T) {
+		ctx := t.Context()
+		source := "target.memory.total"
+		var gotContext context.Context
+		var gotSource string
+		evaluate := fact.FormatScalar(func(ctx context.Context, source string) (any, error) {
+			gotContext, gotSource = ctx, source
+			return nil, assert.AnError
+		})
+
+		got, err := evaluate(ctx, source)
+
+		assert.Equal(t, ctx, gotContext)
+		assert.Equal(t, source, gotSource)
+		assert.ErrorIs(t, err, assert.AnError)
+		assert.Empty(t, got)
+	})
 }
