@@ -31,7 +31,7 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 		message    string
 	}{
 		{"rejects malformed CEL", "target.", "compile CEL expression"},
-		{"rejects non-boolean results", `target.memory.total`, "must return a boolean"},
+		{"rejects non-boolean results", `target.memory.total_kib`, "must return a boolean"},
 		{"rejects unknown fields", `target.memory.missing > 0`, "compile CEL expression"},
 		{"returns runtime errors", `target.cpu[0].cores > 0`, "evaluate CEL expression"},
 	} {

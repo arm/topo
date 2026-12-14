@@ -15,7 +15,7 @@ func TestCollectMemory(t *testing.T) {
 		r := &runner.Fake{Commands: map[string]runner.FakeResult{
 			"cat '/proc/meminfo'": {Output: "MemFree: 1024 kB\nMemTotal:       16384000 kB\n"},
 		}}
-		want := fact.Memory{Total: 16384000}
+		want := fact.Memory{TotalKiB: 16384000}
 
 		got, err := fact.CollectMemory(context.Background(), r)
 

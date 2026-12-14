@@ -33,7 +33,7 @@ func TestCollectTargetReport(t *testing.T) {
 		r := newRunner()
 		want := &fact.TargetReport{
 			CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 2, Features: []string{"asimd", "aes"}}},
-			Memory:     fact.Memory{Total: 8192},
+			Memory:     fact.Memory{TotalKiB: 8192},
 			Remoteproc: []fact.RemoteProcessor{{Name: "Cortex M4"}},
 		}
 
@@ -74,7 +74,7 @@ func TestTargetReport(t *testing.T) {
 		t.Run("preserves the public target fields and value types", func(t *testing.T) {
 			report := &fact.TargetReport{
 				CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 4, Features: []string{"asimd", "sve"}}},
-				Memory:     fact.Memory{Total: 4096},
+				Memory:     fact.Memory{TotalKiB: 4096},
 				Remoteproc: []fact.RemoteProcessor{{Name: "m4-control"}},
 			}
 			want := &schema.Target{
@@ -83,7 +83,7 @@ func TestTargetReport(t *testing.T) {
 					Cores:    4,
 					Features: []string{"asimd", "sve"},
 				}},
-				Memory:     schema.Memory{Total: 4096},
+				Memory:     schema.Memory{TotalKiB: 4096},
 				Remoteproc: []schema.RemoteProcessor{{Name: "m4-control"}},
 			}
 

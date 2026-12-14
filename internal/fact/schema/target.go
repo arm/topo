@@ -32,7 +32,7 @@ type CPU struct {
 }
 
 type Memory struct {
-	Total int64 `json:"total"` // KiB
+	TotalKiB int64 `json:"total_kib"`
 }
 
 type RemoteProcessor struct {

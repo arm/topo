@@ -9,10 +9,10 @@ import (
 	"github.com/arm/topo/internal/runner"
 )
 
-const FactMemoryTotal = "total"
+const FactMemoryTotal = "total_kib"
 
 type Memory struct {
-	Total int64 // KiB
+	TotalKiB int64
 }
 
 func CollectMemory(ctx context.Context, r runner.CommandRunner) (Memory, error) {
@@ -26,7 +26,7 @@ func CollectMemory(ctx context.Context, r runner.CommandRunner) (Memory, error) 
 	if err != nil {
 		return Memory{}, fmt.Errorf("failed to read %s: %w", path, err)
 	}
-	return Memory{Total: value}, nil
+	return Memory{TotalKiB: value}, nil
 }
 
 func findKeyValue(key, text string) (int64, error) {

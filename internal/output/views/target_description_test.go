@@ -18,7 +18,7 @@ func TestTargetDescription(t *testing.T) {
 			{Name: "Cortex-A55", Cores: 4, Features: []string{"aes", "asimd", "sve"}},
 			{Name: "Second CPU", Cores: 1, Features: []string{"aes"}},
 		},
-		Memory:     fact.Memory{Total: 8192},
+		Memory:     fact.Memory{TotalKiB: 8192},
 		Remoteproc: []fact.RemoteProcessor{{Name: "m4-control"}, {Name: "dsp-audio"}},
 	}
 
@@ -40,7 +40,7 @@ func TestTargetDescription(t *testing.T) {
    … 1 more (use -a to show all)
 
 ── Memory ──────────────────────────────────────────────────
- Total memory (KiB): 8192  target.memory.total
+ Total memory (KiB): 8192  target.memory.total_kib
 
 ── Remote processors (2) ───────────────────────────────────
  Name: m4-control  target.remoteproc[0].name
@@ -86,7 +86,7 @@ func TestTargetDescription(t *testing.T) {
 				err := views.Print(toPrint, &out, term.JSON)
 
 				require.NoError(t, err)
-				assert.JSONEq(t, `{"cpu":[{"name":"Cortex-A55","cores":4,"features":["aes","asimd","sve"]},{"name":"Second CPU","cores":1,"features":["aes"]}],"memory":{"total":8192},"remoteproc":[{"name":"m4-control"},{"name":"dsp-audio"}]}`, out.String())
+				assert.JSONEq(t, `{"cpu":[{"name":"Cortex-A55","cores":4,"features":["aes","asimd","sve"]},{"name":"Second CPU","cores":1,"features":["aes"]}],"memory":{"total_kib":8192},"remoteproc":[{"name":"m4-control"},{"name":"dsp-audio"}]}`, out.String())
 			}
 		})
 
@@ -98,7 +98,7 @@ func TestTargetDescription(t *testing.T) {
 			err := views.Print(toPrint, &out, term.JSON)
 
 			require.NoError(t, err)
-			assert.JSONEq(t, `{"cpu":[{"name":"Unknown","cores":0,"features":[]}],"memory":{"total":0},"remoteproc":[]}`, out.String())
+			assert.JSONEq(t, `{"cpu":[{"name":"Unknown","cores":0,"features":[]}],"memory":{"total_kib":0},"remoteproc":[]}`, out.String())
 		})
 	})
 }

@@ -205,7 +205,7 @@ func TestInteractiveResolver(t *testing.T) {
 		)
 		parameters := []parameter.Parameter{{
 			Name:          "MODEL",
-			BrowserPicker: new("https://picker.example/models?memory={{ target.memory.total }}"),
+			BrowserPicker: new("https://picker.example/models?memory={{ target.memory.total_kib }}"),
 		}}
 
 		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})

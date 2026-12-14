@@ -33,7 +33,7 @@ const targetDescriptionTemplate = `
 {{- end }}
 
 {{ header "Memory" }}
-{{ factLine " Total memory (KiB): " "target.memory.total" }}
+{{ factLine " Total memory (KiB): " "target.memory.total_kib" }}
 
 {{ header (printf "Remote processors (%d)" (len .Remoteproc)) }}
 {{- range $i, $_ := .Remoteproc }}

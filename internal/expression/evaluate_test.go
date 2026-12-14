@@ -16,7 +16,7 @@ func TestEnvironment(t *testing.T) {
 		environment, err := expression.Environment()
 		require.NoError(t, err)
 
-		syntaxTree, issues := environment.Compile(`target.memory.total > 4096 && target.cpu.exists(cpu, "sve" in cpu.features)`)
+		syntaxTree, issues := environment.Compile(`target.memory.total_kib > 4096 && target.cpu.exists(cpu, "sve" in cpu.features)`)
 
 		require.NoError(t, issues.Err())
 		assert.Equal(t, cel.BoolType, syntaxTree.OutputType())
@@ -24,7 +24,7 @@ func TestEnvironment(t *testing.T) {
 
 	for _, source := range []string{
 		"target.memory.missing",
-		`target.memory.total + "KiB"`,
+		`target.memory.total_kib + "KiB"`,
 		"target.cpu.exists(cpu, cpu.missing > 0)",
 		"target.cpu.exists(cpu, cpu.features > 0)",
 	} {
@@ -98,7 +98,7 @@ func TestEvaluate(t *testing.T) {
 		{"target.cpu[0].cores", int64(4)},
 		{"target.cpu[0].features[0]", "sve"},
 		{"target.cpu[1].features[1]", "sve2"},
-		{"target.memory.total", int64(4096)},
+		{"target.memory.total_kib", int64(4096)},
 		{"target.remoteproc[0].name", "m4-control"},
 		{"target.remoteproc[1].name", "dsp-audio"},
 		{`"sve" in target.cpu[0].features`, true},
@@ -110,7 +110,7 @@ func TestEvaluate(t *testing.T) {
 					{Name: "Cortex-A55", Cores: 4, Features: []string{"sve"}},
 					{Name: "Neoverse V2", Cores: 8, Features: []string{"asimd", "sve2"}},
 				},
-				Memory: fact.Memory{Total: 4096},
+				Memory: fact.Memory{TotalKiB: 4096},
 				Remoteproc: []fact.RemoteProcessor{
 					{Name: "m4-control"},
 					{Name: "dsp-audio"},
