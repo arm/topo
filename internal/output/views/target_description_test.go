@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/output/views"
@@ -53,36 +52,6 @@ func TestTargetDescription(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, want, out.String())
-		})
-
-		t.Run("each displayed path evaluates to the corresponding fact in CEL", func(t *testing.T) {
-			toPrint := views.TargetDescription{Target: report.AsTarget()}
-			var out bytes.Buffer
-			want := map[string]any{
-				"target.cpu[0].name":        "Cortex-A55",
-				"target.cpu[0].cores":       int64(4),
-				"target.cpu[0].features":    []string{"aes", "asimd", "sve"},
-				"target.cpu[1].name":        "Second CPU",
-				"target.cpu[1].cores":       int64(1),
-				"target.cpu[1].features":    []string{"aes"},
-				"target.memory.total":       int64(8192),
-				"target.remoteproc[0].name": "m4-control",
-				"target.remoteproc[1].name": "dsp-audio",
-			}
-
-			err := views.Print(toPrint, &out, term.Plain)
-
-			require.NoError(t, err)
-			got := make(map[string]any)
-			for line := range strings.SplitSeq(out.String(), "\n") {
-				if _, suffix, ok := strings.Cut(line, "  target."); ok {
-					path := "target." + suffix
-					value, err := expression.Evaluate(path, toPrint.Target)
-					require.NoError(t, err, path)
-					got[path] = value
-				}
-			}
-			assert.Equal(t, want, got)
 		})
 
 		t.Run("expanded overview lists undocumented features", func(t *testing.T) {

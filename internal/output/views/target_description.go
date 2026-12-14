@@ -5,6 +5,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact/schema"
 	"github.com/arm/topo/internal/output/term"
 )
@@ -23,35 +24,36 @@ const targetDescriptionTemplate = `
 {{- range $i, $cpu := .CPU }}
   {{- $path := printf "target.cpu[%d]" $i }}
   {{- if $i }}{{ "\n" }}{{ end }}
-{{ factLine " Name:     " $cpu.Name (print $path ".name") }}
-{{ factLine " Cores:    " $cpu.Cores (print $path ".cores") }}
-{{ factLine " Features: " (itemCount (len $cpu.Features)) (print $path ".features") }}
+{{ factLine " Name:     " (print $path ".name") }}
+{{ factLine " Cores:    " (print $path ".cores") }}
+{{ factLine " Features: " (print $path ".features") }}
   {{- range featureLines $cpu.Features }}
    {{ . }}
   {{- end }}
 {{- end }}
 
 {{ header "Memory" }}
-{{ factLine " Total memory (KiB): " .Memory.Total "target.memory.total" }}
+{{ factLine " Total memory (KiB): " "target.memory.total" }}
 
 {{ header (printf "Remote processors (%d)" (len .Remoteproc)) }}
-{{- range $i, $processor := .Remoteproc }}
+{{- range $i, $_ := .Remoteproc }}
   {{- if $i }}{{ "\n" }}{{ end }}
-{{ factLine " Name: " $processor.Name (printf "target.remoteproc[%d].name" $i) }}
+{{ factLine " Name: " (printf "target.remoteproc[%d].name" $i) }}
 {{- end }}
 `
 
 func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
 	funcs := template.FuncMap{
 		"header": func(s string) string { return term.Header(s, p) },
-		"factLine": func(label string, value any, path string) string {
-			return fmt.Sprintf("%s%v  %s", p.Color(term.Gray, label), value, p.Color(term.Dim, path))
-		},
-		"itemCount": func(n int) string {
-			if n == 1 {
-				return "1 item"
+		"factLine": func(label, path string) (string, error) {
+			value, err := expression.Evaluate(path, d.Target)
+			if err != nil {
+				return "", err
 			}
-			return fmt.Sprintf("%d items", n)
+			if items, ok := value.([]string); ok {
+				value = itemCount(len(items))
+			}
+			return fmt.Sprintf("%s%v  %s", p.Color(term.Gray, label), value, p.Color(term.Dim, path)), nil
 		},
 		"featureLines": func(features []string) []string {
 			return featureLines(p, features, d.AllFeatures)
@@ -66,6 +68,13 @@ func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
 		return "", err
 	}
 	return b.String(), nil
+}
+
+func itemCount(n int) string {
+	if n == 1 {
+		return "1 item"
+	}
+	return fmt.Sprintf("%d items", n)
 }
 
 func featureLines(p term.Palette, features []string, all bool) []string {
