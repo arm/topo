@@ -2,6 +2,7 @@ package fact_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"github.com/arm/topo/internal/expression"
@@ -79,6 +80,28 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
+	})
+
+	t.Run("supports concurrent evaluations", func(t *testing.T) {
+		evaluate := fact.NewTargetEvaluator(newRunner())
+		ctx := t.Context()
+		var results [8]struct {
+			value any
+			err   error
+		}
+		var group sync.WaitGroup
+
+		for i := range results {
+			group.Go(func() {
+				results[i].value, results[i].err = evaluate(ctx, "target.memory.total")
+			})
+		}
+		group.Wait()
+
+		for _, result := range results {
+			require.NoError(t, result.err)
+			assert.Equal(t, int64(4096), result.value)
+		}
 	})
 
 	t.Run("reuses the collected target for later expressions", func(t *testing.T) {

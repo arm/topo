@@ -51,25 +51,23 @@ func NewReportBooleanEvaluator(report *TargetReport) func(string) (bool, error) 
 }
 
 func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
-	var lock sync.Mutex
+	var once sync.Once
 	var evaluate func(string) (any, error)
 	var collectionErr error
 	return func(ctx context.Context, sourceCELExpression string) (any, error) {
-		lock.Lock()
-		defer lock.Unlock()
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if collectionErr != nil {
-			return nil, collectionErr
-		}
-		if evaluate == nil {
+		once.Do(func() {
 			report, err := CollectTargetReport(ctx, r)
 			if err != nil {
 				collectionErr = err
-				return nil, err
+				return
 			}
 			evaluate = NewReportEvaluator(report)
+		})
+		if collectionErr != nil {
+			return nil, collectionErr
 		}
 
 		return evaluate(sourceCELExpression)
