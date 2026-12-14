@@ -10,8 +10,10 @@ import (
 	"github.com/arm/topo/internal/runner"
 )
 
-type Evaluator func(ctx context.Context, key string) (any, error)
-type ScalarEvaluator func(ctx context.Context, source string) (string, error)
+type (
+	Evaluator       func(ctx context.Context, key string) (any, error)
+	ScalarEvaluator func(ctx context.Context, source string) (string, error)
+)
 
 func FormatScalar(next Evaluator) ScalarEvaluator {
 	return func(ctx context.Context, source string) (string, error) {
