@@ -64,6 +64,15 @@ func TestEvaluateBoolean(t *testing.T) {
 		assert.False(t, got)
 	})
 
+	t.Run("an empty CPU features list is present", func(t *testing.T) {
+		values := (&fact.TargetReport{CPU: []fact.CPU{{}}}).AsTarget()
+
+		got, err := expression.EvaluateBoolean("target.cpu.exists(cpu, has(cpu.features) && cpu.features.size() == 0)", values)
+
+		require.NoError(t, err)
+		assert.True(t, got)
+	})
+
 	t.Run("supports a feature present on at least one collected CPU", func(t *testing.T) {
 		values := (&fact.TargetReport{
 			CPU: []fact.CPU{

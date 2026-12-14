@@ -7,6 +7,24 @@ type Target struct {
 	Remoteproc []RemoteProcessor `json:"remoteproc"`
 }
 
+func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor) *Target {
+	for i := range cpus {
+		cpus[i].Features = emptyIfNil(cpus[i].Features)
+	}
+	return &Target{
+		CPU:        emptyIfNil(cpus),
+		Memory:     memory,
+		Remoteproc: emptyIfNil(remoteproc),
+	}
+}
+
+func emptyIfNil[T any](values []T) []T {
+	if values == nil {
+		return []T{}
+	}
+	return values
+}
+
 type CPU struct {
 	Name     string   `json:"name"`
 	Cores    int64    `json:"cores"`

@@ -17,25 +17,17 @@ type TargetReport struct {
 func (report *TargetReport) AsTarget() *schema.Target {
 	processors := make([]schema.CPU, len(report.CPU))
 	for i, processor := range report.CPU {
-		features := processor.Features
-		if features == nil {
-			features = []string{}
-		}
 		processors[i] = schema.CPU{
 			Name:     processor.Name,
 			Cores:    int64(processor.Cores),
-			Features: features,
+			Features: processor.Features,
 		}
 	}
 	remoteProcessors := make([]schema.RemoteProcessor, len(report.Remoteproc))
 	for i, processor := range report.Remoteproc {
 		remoteProcessors[i] = schema.RemoteProcessor{Name: processor.Name}
 	}
-	return &schema.Target{
-		CPU:        processors,
-		Memory:     schema.Memory{Total: report.Memory.Total},
-		Remoteproc: remoteProcessors,
-	}
+	return schema.NewTarget(processors, schema.Memory{Total: report.Memory.Total}, remoteProcessors)
 }
 
 func CollectTargetReport(ctx context.Context, r runner.CommandRunner) (*TargetReport, error) {
