@@ -15,23 +15,34 @@ const (
 	Cyan    = "\033[36m"
 	Magenta = "\033[35m"
 	Red     = "\033[31m"
+
+	underline        = "\033[4m"
+	hyperlinkPrefix  = "\033]8;;"
+	stringTerminator = "\033\\"
+	hyperlinkEnd     = hyperlinkPrefix + stringTerminator
 )
 
 type Palette struct {
-	enabled bool
-}
-
-func NewPalette(enabled bool) Palette {
-	return Palette{enabled: enabled}
+	EnableColors     bool
+	EnableHyperlinks bool
 }
 
 func NewPaletteFor(w io.Writer) Palette {
-	allowColor := os.Getenv("NO_COLOR") == ""
-	return NewPalette(allowColor && IsTerminal(w))
+	allowColor := os.Getenv("NO_COLOR") == "" && IsTerminal(w)
+	allowHyperlinks := os.Getenv("TERM") != "dumb" && allowColor
+	return Palette{EnableColors: allowColor, EnableHyperlinks: allowHyperlinks}
+}
+
+// Link keeps the label readable when output is redirected.
+func (p Palette) Link(label, url string) string {
+	if !p.EnableHyperlinks || url == "" {
+		return label
+	}
+	return hyperlinkPrefix + url + stringTerminator + p.Color(Blue+underline, label) + hyperlinkEnd
 }
 
 func (p Palette) Color(code, text string) string {
-	if !p.enabled || text == "" {
+	if !p.EnableColors || text == "" {
 		return text
 	}
 

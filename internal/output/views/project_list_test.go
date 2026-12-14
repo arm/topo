@@ -26,7 +26,7 @@ func TestProjectList(t *testing.T) {
 				want = "Requirements:\n    ✓ true\n"
 			}
 
-			plain, err := projects.AsPlain(term.NewPalette(false))
+			plain, err := projects.AsPlain(term.Palette{})
 
 			require.NoError(t, err)
 			assert.Contains(t, plain, want)

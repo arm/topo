@@ -6,6 +6,7 @@ import (
 	"cel.dev/cel-go/cel"
 	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/fact/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -41,13 +42,13 @@ func TestEnvironment(t *testing.T) {
 func TestEvaluateBoolean(t *testing.T) {
 	for _, test := range []struct {
 		name string
-		cpu  []expression.CELCPU
+		cpu  []schema.CPU
 	}{
 		{"no CPUs", nil},
-		{"one CPU", []expression.CELCPU{{Name: "Cortex-A55"}}},
+		{"one CPU", []schema.CPU{{Name: "Cortex-A55"}}},
 	} {
 		t.Run("rejects a dynamic result type with "+test.name, func(t *testing.T) {
-			values := &expression.CELTarget{CPU: test.cpu}
+			values := &schema.Target{CPU: test.cpu}
 
 			got, err := expression.EvaluateBoolean("target.cpu.size() == 0 ? true : dyn(1)", values)
 
@@ -57,10 +58,19 @@ func TestEvaluateBoolean(t *testing.T) {
 	}
 
 	t.Run("rejects a non-boolean type before accessing target data", func(t *testing.T) {
-		got, err := expression.EvaluateBoolean("target.cpu[0].cores", &expression.CELTarget{})
+		got, err := expression.EvaluateBoolean("target.cpu[0].cores", &schema.Target{})
 
 		assert.ErrorContains(t, err, "must return a boolean")
 		assert.False(t, got)
+	})
+
+	t.Run("an empty CPU features list is present", func(t *testing.T) {
+		values := (&fact.TargetReport{CPU: []fact.CPU{{}}}).AsTarget()
+
+		got, err := expression.EvaluateBoolean("target.cpu.exists(cpu, has(cpu.features) && cpu.features.size() == 0)", values)
+
+		require.NoError(t, err)
+		assert.True(t, got)
 	})
 
 	t.Run("supports a feature present on at least one collected CPU", func(t *testing.T) {
@@ -69,7 +79,7 @@ func TestEvaluateBoolean(t *testing.T) {
 				{Features: []string{"asimd"}},
 				{Features: []string{"sve"}},
 			},
-		}).AsCEL()
+		}).AsTarget()
 
 		got, err := expression.EvaluateBoolean(`target.cpu.exists(cpu, "sve" in cpu.features)`, values)
 
@@ -105,7 +115,7 @@ func TestEvaluate(t *testing.T) {
 					{Name: "m4-control"},
 					{Name: "dsp-audio"},
 				},
-			}).AsCEL()
+			}).AsTarget()
 
 			got, err := expression.Evaluate(test.expression, values)
 

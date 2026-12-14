@@ -37,14 +37,14 @@ func NoTargetEvaluator(context.Context, string) (any, error) {
 }
 
 func NewReportEvaluator(report *TargetReport) func(string) (any, error) {
-	values := report.AsCEL()
+	values := report.AsTarget()
 	return func(source string) (any, error) {
 		return expression.Evaluate(source, values)
 	}
 }
 
 func NewReportBooleanEvaluator(report *TargetReport) func(string) (bool, error) {
-	values := report.AsCEL()
+	values := report.AsTarget()
 	return func(source string) (bool, error) {
 		return expression.EvaluateBoolean(source, values)
 	}

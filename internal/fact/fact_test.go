@@ -3,8 +3,8 @@ package fact_test
 import (
 	"testing"
 
-	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/fact/schema"
 	"github.com/arm/topo/internal/runner"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -70,24 +70,24 @@ func TestCollectTargetReport(t *testing.T) {
 }
 
 func TestTargetReport(t *testing.T) {
-	t.Run("AsCEL", func(t *testing.T) {
+	t.Run("AsTarget", func(t *testing.T) {
 		t.Run("preserves the public target fields and value types", func(t *testing.T) {
 			report := &fact.TargetReport{
 				CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 4, Features: []string{"asimd", "sve"}}},
 				Memory:     fact.Memory{Total: 4096},
 				Remoteproc: []fact.RemoteProcessor{{Name: "m4-control"}},
 			}
-			want := &expression.CELTarget{
-				CPU: []expression.CELCPU{{
+			want := &schema.Target{
+				CPU: []schema.CPU{{
 					Name:     "Cortex-A55",
 					Cores:    4,
 					Features: []string{"asimd", "sve"},
 				}},
-				Memory:     expression.CELMemory{Total: 4096},
-				Remoteproc: []expression.CELRemoteProcessor{{Name: "m4-control"}},
+				Memory:     schema.Memory{Total: 4096},
+				Remoteproc: []schema.RemoteProcessor{{Name: "m4-control"}},
 			}
 
-			got := report.AsCEL()
+			got := report.AsTarget()
 
 			assert.Equal(t, want, got)
 		})

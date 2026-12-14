@@ -7,17 +7,18 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/ext"
+	"github.com/arm/topo/internal/fact/schema"
 )
 
 var Environment = sync.OnceValues(func() (*cel.Env, error) {
 	return cel.NewEnv(
 		ext.Strings(),
-		ext.NativeTypes(reflect.TypeOf(CELTarget{}), ext.ParseStructTags(true)),
-		cel.Variable("target", cel.ObjectType("expression.CELTarget")),
+		ext.NativeTypes(reflect.TypeOf(schema.Target{}), ext.ParseStructTag("json")),
+		cel.Variable("target", cel.ObjectType("schema.Target")),
 	)
 })
 
-func Evaluate(expression string, values *CELTarget) (any, error) {
+func Evaluate(expression string, values *schema.Target) (any, error) {
 	syntaxTree, err := compileExpression(expression)
 	if err != nil {
 		return nil, err
@@ -25,7 +26,7 @@ func Evaluate(expression string, values *CELTarget) (any, error) {
 	return evaluateExpression(expression, syntaxTree, values)
 }
 
-func EvaluateBoolean(expression string, values *CELTarget) (bool, error) {
+func EvaluateBoolean(expression string, values *schema.Target) (bool, error) {
 	syntaxTree, err := compileExpression(expression)
 	if err != nil {
 		return false, err
@@ -56,7 +57,7 @@ func compileExpression(expression string) (*cel.Ast, error) {
 	return syntaxTree, nil
 }
 
-func evaluateExpression(expression string, syntaxTree *cel.Ast, values *CELTarget) (any, error) {
+func evaluateExpression(expression string, syntaxTree *cel.Ast, values *schema.Target) (any, error) {
 	environment, err := Environment()
 	if err != nil {
 		return nil, fmt.Errorf("create CEL environment: %w", err)
