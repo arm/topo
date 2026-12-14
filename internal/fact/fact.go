@@ -19,7 +19,7 @@ func (report *TargetReport) AsTarget() *schema.Target {
 	for i, processor := range report.CPU {
 		processors[i] = schema.CPU{
 			Name:     processor.Name,
-			Cores:    int64(processor.Cores),
+			Cores:    processor.Cores,
 			Features: processor.Features,
 		}
 	}

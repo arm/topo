@@ -27,7 +27,7 @@ func emptyIfNil[T any](values []T) []T {
 
 type CPU struct {
 	Name     string   `json:"name"`
-	Cores    int64    `json:"cores"`
+	Cores    int      `json:"cores"`
 	Features []string `json:"features"`
 }
 
