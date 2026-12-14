@@ -44,7 +44,7 @@ var describeCmd = &cobra.Command{
 
 func init() {
 	addTargetFlag(describeCmd)
-	describeCmd.Flags().BoolP(describeAllFlag, "a", false, "show all CPU features in plain output")
+	describeCmd.Flags().BoolP(describeAllFlag, "a", false, "show full details in plain output")
 	addTimeoutFlag(describeCmd, defaultTimeout)
 	rootCmd.AddCommand(describeCmd)
 }
