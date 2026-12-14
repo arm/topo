@@ -68,28 +68,17 @@ func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
 	return b.String(), nil
 }
 
-var featureDocs = map[string]struct{ description, url string }{
-	"asimd": {
-		description: "Use one Neon instruction to apply the same operation to multiple values in parallel.",
-		url:         "https://support.arm.com/documentation/102474/0100/Overview",
-	},
-	"sve": {
-		description: "Write vector loops that adapt to the CPU's vector width.",
-		url:         "https://learn.arm.com/learning-paths/servers-and-cloud-computing/sve/sve_basics/#arm-sve",
-	},
-}
-
 func featureLines(p term.Palette, features []string, all bool) []string {
 	width := 0
 	for _, name := range features {
-		if featureDocs[name].description != "" {
+		if cpuFeatureDocs[name].description != "" {
 			width = max(width, len(name))
 		}
 	}
 
 	var lines []string
 	for _, name := range features {
-		doc := featureDocs[name]
+		doc := cpuFeatureDocs[name]
 		if !all && doc.description == "" {
 			continue
 		}
