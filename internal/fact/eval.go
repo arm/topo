@@ -4,69 +4,72 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 
+	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/runner"
 )
 
-// Evaluator looks up the typed value of a fact by its fully qualified key.
-type Evaluator func(ctx context.Context, key string) (Value, error)
+type (
+	Evaluator       func(ctx context.Context, key string) (any, error)
+	ScalarEvaluator func(ctx context.Context, source string) (string, error)
+)
 
-// ErrNoTarget indicates that no Target was selected for fact lookup.
+func FormatScalar(next Evaluator) ScalarEvaluator {
+	return func(ctx context.Context, source string) (string, error) {
+		value, err := next(ctx, source)
+		if err != nil {
+			return "", err
+		}
+		switch value.(type) {
+		case string, bool, int64, uint64, float64:
+			return fmt.Sprint(value), nil
+		default:
+			return "", fmt.Errorf("expected a scalar value (string, boolean, or number), got %T", value)
+		}
+	}
+}
+
 var ErrNoTarget = errors.New("no target selected")
 
-// NoTargetEvaluator returns ErrNoTarget for any fact lookup.
-func NoTargetEvaluator(context.Context, string) (Value, error) {
-	return Value{}, ErrNoTarget
+func NoTargetEvaluator(context.Context, string) (any, error) {
+	return nil, ErrNoTarget
 }
 
-// NewLazyEvaluator reads each Target provider on demand and caches only successful reports.
-func NewLazyEvaluator(r runner.CommandRunner) Evaluator {
-	var lock sync.Mutex
-	reports := map[string]Report{}
-	return func(ctx context.Context, key string) (Value, error) {
-		name, localKey, err := targetProviderFor(key)
-		if err != nil {
-			return Value{}, err
-		}
+func NewReportEvaluator(report *TargetReport) func(string) (any, error) {
+	values := report.AsCEL()
+	return func(source string) (any, error) {
+		return expression.Evaluate(source, values)
+	}
+}
 
-		lock.Lock()
-		defer lock.Unlock()
+func NewReportBooleanEvaluator(report *TargetReport) func(string) (bool, error) {
+	values := report.AsCEL()
+	return func(source string) (bool, error) {
+		return expression.EvaluateBoolean(source, values)
+	}
+}
+
+func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
+	var once sync.Once
+	var evaluate func(string) (any, error)
+	var collectionErr error
+	return func(ctx context.Context, sourceCELExpression string) (any, error) {
 		if err := ctx.Err(); err != nil {
-			return Value{}, err
+			return nil, err
 		}
-		report, loaded := reports[name]
-		if !loaded {
-			report, err = BuiltinTargetProviders[name].Facts(ctx, r)
-			if err == nil {
-				err = report.Validate()
-			}
+		once.Do(func() {
+			report, err := CollectTargetReport(ctx, r)
 			if err != nil {
-				return Value{}, fmt.Errorf("failed to read target facts from %q: %w", name, err)
+				collectionErr = err
+				return
 			}
-			reports[name] = report
+			evaluate = NewReportEvaluator(report)
+		})
+		if collectionErr != nil {
+			return nil, collectionErr
 		}
 
-		entry, found := report[localKey]
-		if !found {
-			return Value{}, fmt.Errorf("target fact %q not found", key)
-		}
-		return entry.Value, nil
+		return evaluate(sourceCELExpression)
 	}
-}
-
-func targetProviderFor(key string) (name, localKey string, err error) {
-	for provider := range BuiltinTargetProviders {
-		if suffix, matches := strings.CutPrefix(key, provider+"."); matches {
-			if name != "" {
-				return "", "", fmt.Errorf("multiple fact providers match %q", key)
-			}
-			name, localKey = provider, suffix
-		}
-	}
-	if name == "" {
-		return "", "", fmt.Errorf("no fact provider matches %q", key)
-	}
-	return name, localKey, nil
 }

@@ -17,12 +17,12 @@ type InteractiveResolver struct {
 	readPrompt           func(term.Prompt) (string, error)
 	palette              term.Palette
 	prefillResolver      Resolver
-	evaluate             fact.Evaluator
+	evaluate             fact.ScalarEvaluator
 	experimentalFeatures bool
 }
 
 func NewInteractiveResolverForTerminal(
-	ctx context.Context, in, out *os.File, prefillResolver Resolver, evaluate fact.Evaluator, experimentalFeatures bool,
+	ctx context.Context, in, out *os.File, prefillResolver Resolver, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	readPrompt := func(prompt term.Prompt) (string, error) {
 		return term.ReadPrompt(in, out, prompt)
@@ -32,7 +32,7 @@ func NewInteractiveResolverForTerminal(
 
 func NewInteractiveResolver(
 	ctx context.Context, readPrompt func(term.Prompt) (string, error), palette term.Palette,
-	prefillResolver Resolver, evaluate fact.Evaluator, experimentalFeatures bool,
+	prefillResolver Resolver, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	return &InteractiveResolver{
 		ctx:                  ctx,

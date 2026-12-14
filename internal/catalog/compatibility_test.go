@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestAnnotateCompatibility(t *testing.T) {
+func TestAnnotateRequirementsCompatibility(t *testing.T) {
 	t.Run("errors take precedence and do not skip later requirements", func(t *testing.T) {
 		project := catalog.Project{Requirements: []catalog.Requirement{
-			{Expression: "false"}, {Expression: "facts."}, {Expression: "false"}, {Expression: "true"},
+			{Expression: "false"}, {Expression: "target."}, {Expression: "false"}, {Expression: "true"},
 		}}
 		want := []catalog.RequirementWithCompatibility{
 			{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityUnsupported},
@@ -19,7 +19,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 			{Requirement: project.Requirements[3], Compatibility: catalog.CompatibilitySupported},
 		}
 
-		got := catalog.AnnotateCompatibility(map[string]fact.Report{}, []catalog.Project{project})
+		got := catalog.AnnotateRequirementsCompatibility(&fact.TargetReport{}, []catalog.Project{project})
 
 		assert.Equal(t, catalog.CompatibilityError, got[0].Compatibility)
 		assert.Equal(t, want, []catalog.RequirementWithCompatibility{got[0].CheckedRequirements[0], got[0].CheckedRequirements[2], got[0].CheckedRequirements[3]})
@@ -30,16 +30,17 @@ func TestAnnotateCompatibility(t *testing.T) {
 		expression string
 		message    string
 	}{
-		{"rejects malformed CEL", "facts.", "compile requirement"},
-		{"rejects non-boolean results", `size(facts["target.memory"])`, "must return a boolean"},
-		{"returns runtime errors", `facts["target.memory"]["missing"] > 0`, "evaluate requirement"},
+		{"rejects malformed CEL", "target.", "compile CEL expression"},
+		{"rejects non-boolean results", `target.memory.total`, "must return a boolean"},
+		{"rejects unknown fields", `target.memory.missing > 0`, "compile CEL expression"},
+		{"returns runtime errors", `target.cpu[0].cores > 0`, "evaluate CEL expression"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			project := catalog.Project{Requirements: []catalog.Requirement{{Expression: test.expression}}}
-			reports := map[string]fact.Report{"target.memory": {}}
+			targetFacts := &fact.TargetReport{}
 
 			other := catalog.Project{Requirements: []catalog.Requirement{{Expression: "false"}, {Expression: "true"}}}
-			got := catalog.AnnotateCompatibility(reports, []catalog.Project{project, other})
+			got := catalog.AnnotateRequirementsCompatibility(targetFacts, []catalog.Project{project, other})
 
 			assert.Equal(t, catalog.CompatibilityError, got[0].Compatibility)
 			assert.Equal(t, catalog.CompatibilityError, got[0].CheckedRequirements[0].Compatibility)
@@ -51,96 +52,119 @@ func TestAnnotateCompatibility(t *testing.T) {
 
 	sve := catalog.Requirement{
 		Description: new("SVE is enabled"),
-		Expression:  `facts["target.cpu"].exists(key, key.endsWith(".features.sve") && facts["target.cpu"][key] == true)`,
+		Expression:  `target.cpu.exists(cpu, "sve" in cpu.features)`,
 	}
-	neon := catalog.Requirement{Expression: `facts["target.cpu"].exists(key, key.endsWith(".features.asimd") && facts["target.cpu"][key] == true)`}
-	remoteproc := catalog.Requirement{Expression: `size(facts["target.remoteproc"]) > 0`}
-	sveReport := fact.Report{"cpu0.features.sve": {Value: fact.Value{Type: "boolean", Boolean: true}}}
-	neonReport := fact.Report{"cpu0.features.asimd": {Value: fact.Value{Type: "boolean", Boolean: true}}}
-	remoteprocReport := fact.Report{"remoteproc0.name": {Value: fact.Value{Type: "string", Text: "m3"}}}
+	neon := catalog.Requirement{Expression: `target.cpu.exists(cpu, "asimd" in cpu.features)`}
+	remoteproc := catalog.Requirement{Expression: `size(target.remoteproc) > 0`}
+	sveProcessors := []fact.CPU{{Features: []string{"sve"}}}
+	neonProcessors := []fact.CPU{{Features: []string{"asimd"}}}
+	remoteProcessors := []fact.RemoteProcessor{{Name: "m3"}}
 
 	for _, test := range []struct {
 		name                string
+		features            []string
 		requirements        []catalog.Requirement
-		reports             map[string]fact.Report
+		targetFacts         *fact.TargetReport
 		compatibility       catalog.CompatibilityStatus
 		requirementStatuses []catalog.CompatibilityStatus
 	}{
 		{
+			name:          "ignores legacy features when there are no requirements",
+			features:      []string{"SVE"},
+			targetFacts:   &fact.TargetReport{},
+			compatibility: catalog.CompatibilitySupported,
+		},
+		{
+			name:                "supports passing requirements despite unsupported legacy features",
+			features:            []string{"SVE"},
+			requirements:        []catalog.Requirement{neon},
+			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
+			compatibility:       catalog.CompatibilitySupported,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilitySupported},
+		},
+		{
+			name:                "rejects failing requirements despite supported legacy features",
+			features:            []string{"NEON"},
+			requirements:        []catalog.Requirement{sve},
+			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
+			compatibility:       catalog.CompatibilityUnsupported,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityUnsupported},
+		},
+		{
 			name:                "supports project requiring SVE when target has SVE",
 			requirements:        []catalog.Requirement{sve},
-			reports:             map[string]fact.Report{"target.cpu": sveReport},
+			targetFacts:         &fact.TargetReport{CPU: sveProcessors},
 			compatibility:       catalog.CompatibilitySupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilitySupported},
 		},
 		{
 			name:                "marks project unsupported when SVE is missing",
 			requirements:        []catalog.Requirement{sve},
-			reports:             map[string]fact.Report{"target.cpu": neonReport},
+			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
 			compatibility:       catalog.CompatibilityUnsupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityUnsupported},
 		},
 		{
 			name:                "supports project requiring NEON when target has NEON",
 			requirements:        []catalog.Requirement{neon},
-			reports:             map[string]fact.Report{"target.cpu": neonReport},
+			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
 			compatibility:       catalog.CompatibilitySupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilitySupported},
 		},
 		{
 			name:                "marks project unsupported when NEON is missing",
 			requirements:        []catalog.Requirement{neon},
-			reports:             map[string]fact.Report{"target.cpu": sveReport},
+			targetFacts:         &fact.TargetReport{CPU: sveProcessors},
 			compatibility:       catalog.CompatibilityUnsupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityUnsupported},
 		},
 		{
 			name:                "marks project unsupported when remoteproc is required but absent",
 			requirements:        []catalog.Requirement{remoteproc},
-			reports:             map[string]fact.Report{"target.remoteproc": {}},
+			targetFacts:         &fact.TargetReport{},
 			compatibility:       catalog.CompatibilityUnsupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityUnsupported},
 		},
 		{
 			name:                "marks project supported when remoteproc is required and present",
 			requirements:        []catalog.Requirement{remoteproc},
-			reports:             map[string]fact.Report{"target.remoteproc": remoteprocReport},
+			targetFacts:         &fact.TargetReport{Remoteproc: remoteProcessors},
 			compatibility:       catalog.CompatibilitySupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilitySupported},
 		},
 		{
 			name:                "supports project when every requirement is fulfilled",
 			requirements:        []catalog.Requirement{sve, remoteproc},
-			reports:             map[string]fact.Report{"target.cpu": sveReport, "target.remoteproc": remoteprocReport},
+			targetFacts:         &fact.TargetReport{CPU: sveProcessors, Remoteproc: remoteProcessors},
 			compatibility:       catalog.CompatibilitySupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilitySupported, catalog.CompatibilitySupported},
 		},
 		{
 			name:                "marks project unsupported when only some requirements are fulfilled",
 			requirements:        []catalog.Requirement{sve, remoteproc},
-			reports:             map[string]fact.Report{"target.cpu": sveReport, "target.remoteproc": {}},
+			targetFacts:         &fact.TargetReport{CPU: sveProcessors},
 			compatibility:       catalog.CompatibilityUnsupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilitySupported, catalog.CompatibilityUnsupported},
 		},
 		{
 			name:                "marks project unsupported when none of required features are present",
 			requirements:        []catalog.Requirement{sve, remoteproc},
-			reports:             map[string]fact.Report{"target.cpu": neonReport, "target.remoteproc": {}},
+			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
 			compatibility:       catalog.CompatibilityUnsupported,
 			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityUnsupported, catalog.CompatibilityUnsupported},
 		},
 		{
 			name:          "supports project with no requirements and does not mutate input",
-			reports:       map[string]fact.Report{},
+			targetFacts:   &fact.TargetReport{},
 			compatibility: catalog.CompatibilitySupported,
 		},
 		{
-			name:          "leaves compatibility unknown when reports are nil",
+			name:          "leaves compatibility unknown when target facts are nil",
 			compatibility: catalog.CompatibilityUnknown,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			project := catalog.Project{Name: "test-project", Requirements: test.requirements}
+			project := catalog.Project{Name: "test-project", Features: test.features, Requirements: test.requirements}
 			want := []catalog.ProjectWithCompatibility{{
 				Project: project, Compatibility: test.compatibility,
 			}}
@@ -150,7 +174,7 @@ func TestAnnotateCompatibility(t *testing.T) {
 				})
 			}
 
-			got := catalog.AnnotateCompatibility(test.reports, []catalog.Project{project})
+			got := catalog.AnnotateRequirementsCompatibility(test.targetFacts, []catalog.Project{project})
 
 			assert.Equal(t, want, got)
 		})

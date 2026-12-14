@@ -11,10 +11,10 @@ import (
 
 type FactsResolver struct {
 	ctx      context.Context
-	evaluate fact.Evaluator
+	evaluate fact.ScalarEvaluator
 }
 
-func NewFactsResolver(ctx context.Context, evaluate fact.Evaluator) *FactsResolver {
+func NewFactsResolver(ctx context.Context, evaluate fact.ScalarEvaluator) *FactsResolver {
 	return &FactsResolver{ctx: ctx, evaluate: evaluate}
 }
 
@@ -34,7 +34,7 @@ func (r *FactsResolver) Resolve(input ProjectParameters) (Changes, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to resolve %s from %q: %w", parameter.Name, source, err)
 		}
-		changes[parameter.Name] = new(value.String())
+		changes[parameter.Name] = new(value)
 	}
 	return changes, nil
 }

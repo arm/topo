@@ -11,26 +11,22 @@ import (
 
 const FactMemoryTotal = "total"
 
-type MemoryProvider struct{}
+type Memory struct {
+	Total int64 // KiB
+}
 
-func (MemoryProvider) Facts(ctx context.Context, r runner.CommandRunner) (Report, error) {
+func CollectMemory(ctx context.Context, r runner.CommandRunner) (Memory, error) {
 	path := "/proc/meminfo"
 	out, _, err := r.Run(ctx, "cat", path)
 	if err != nil {
-		return nil, err
+		return Memory{}, err
 	}
 
 	value, err := findKeyValue("MemTotal", out)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read %s: %w", path, err)
+		return Memory{}, fmt.Errorf("failed to read %s: %w", path, err)
 	}
-	return Report{
-		FactMemoryTotal: {
-			Value:       Value{Type: "integer", Integer: value},
-			Label:       "Total memory",
-			Description: "Kernel-reported MemTotal in KiB",
-		},
-	}, nil
+	return Memory{Total: value}, nil
 }
 
 func findKeyValue(key, text string) (int64, error) {

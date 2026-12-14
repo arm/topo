@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/parameter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -13,16 +12,16 @@ import (
 
 func TestSubstitute(t *testing.T) {
 	t.Run("substitutes multiple facts in plain text", func(t *testing.T) {
-		facts := map[string]fact.Value{
-			"target.board.colour": {Type: "string", Text: "red"},
-			"target.cpu.cores":    {Type: "integer", Integer: 4},
+		facts := map[string]string{
+			"target.board.colour": "red",
+			"target.cpu[0].cores": "4",
 		}
-		evaluate := func(_ context.Context, key string) (fact.Value, error) {
+		evaluate := func(_ context.Context, key string) (string, error) {
 			require.Contains(t, facts, key)
 			return facts[key], nil
 		}
 
-		got, err := parameter.Substitute(t.Context(), "Board: {{ target.board.colour }}, cores: {{target.cpu.cores}}.", evaluate)
+		got, err := parameter.Substitute(t.Context(), "Board: {{ target.board.colour }}, cores: {{target.cpu[0].cores}}.", evaluate)
 
 		require.NoError(t, err)
 		assert.Equal(t, "Board: red, cores: 4.", got)
@@ -31,9 +30,9 @@ func TestSubstitute(t *testing.T) {
 	t.Run("leaves text without placeholders unchanged", func(t *testing.T) {
 		input := "literal } braces"
 
-		got, err := parameter.Substitute(t.Context(), input, func(_ context.Context, key string) (fact.Value, error) {
+		got, err := parameter.Substitute(t.Context(), input, func(_ context.Context, key string) (string, error) {
 			t.Fatalf("unexpected lookup of %q", key)
-			return fact.Value{}, nil
+			return "", nil
 		})
 
 		require.NoError(t, err)
@@ -41,9 +40,9 @@ func TestSubstitute(t *testing.T) {
 	})
 
 	t.Run("reports an unclosed placeholder", func(t *testing.T) {
-		_, err := parameter.Substitute(t.Context(), "Prefix {{ target.board.colour", func(_ context.Context, key string) (fact.Value, error) {
+		_, err := parameter.Substitute(t.Context(), "Prefix {{ target.board.colour", func(_ context.Context, key string) (string, error) {
 			t.Fatalf("unexpected lookup of %q", key)
-			return fact.Value{}, nil
+			return "", nil
 		})
 
 		assert.ErrorContains(t, err, "unclosed fact placeholder")
@@ -51,7 +50,7 @@ func TestSubstitute(t *testing.T) {
 
 	t.Run("wraps the lookup error with the key and returns no partial text", func(t *testing.T) {
 		missing := errors.New("fact not found")
-		evaluate := func(context.Context, string) (fact.Value, error) { return fact.Value{}, missing }
+		evaluate := func(context.Context, string) (string, error) { return "", missing }
 
 		got, err := parameter.Substitute(t.Context(), "Prefix {{ target.board.colour }}", evaluate)
 
