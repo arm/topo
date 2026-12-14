@@ -3,7 +3,6 @@ package catalog
 import (
 	"strings"
 
-	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
 )
 
@@ -34,16 +33,16 @@ type FeatureWithCompatibility struct {
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
-func annotateRequirements(values *expression.CELTarget, requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
+func annotateRequirements(evaluate func(string) (bool, error), requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
 	compatibility := CompatibilitySupported
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {
 		checked[i].Requirement = requirement
-		if values == nil {
+		if evaluate == nil {
 			compatibility = CompatibilityUnknown
 			continue
 		}
-		supported, err := expression.EvaluateBoolean(requirement.Expression, values)
+		supported, err := evaluate(requirement.Expression)
 		if err != nil {
 			compatibility = CompatibilityError
 			checked[i].Compatibility = CompatibilityError
@@ -101,13 +100,13 @@ func AnnotateRequirementsCompatibility(targetFacts *fact.TargetReport, projects 
 		return withCompatibility(projects)
 	}
 
-	values := targetFacts.AsCEL()
+	evaluate := fact.NewReportBooleanEvaluator(targetFacts)
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
 		checked[i].Compatibility = CompatibilitySupported
 		if len(project.Requirements) > 0 {
-			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(values, project.Requirements)
+			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(evaluate, project.Requirements)
 		}
 	}
 	return checked

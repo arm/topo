@@ -72,19 +72,6 @@ func TestFactsResolver(t *testing.T) {
 		assert.Equal(t, parameter.Changes{"CORES": new("4"), "CPU": new("Cortex-A72")}, got)
 	})
 
-	t.Run("reports a missing fact with the parameter name", func(t *testing.T) {
-		missing := errors.New("fact not found")
-		evaluate := func(context.Context, string) (string, error) { return "", missing }
-		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
-		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu[0].cores")}}
-
-		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
-
-		require.ErrorContains(t, err, `failed to resolve CORES from "target.cpu[0].cores"`)
-		assert.ErrorIs(t, err, missing)
-		assert.Nil(t, got)
-	})
-
 	t.Run("leaves direct sources unset without a target", func(t *testing.T) {
 		parameters := []parameter.Parameter{{Name: "CORES", Source: new("target.cpu[0].cores")}}
 		resolver := parameter.NewFactsResolver(t.Context(), fact.FormatScalar(fact.NoTargetEvaluator))

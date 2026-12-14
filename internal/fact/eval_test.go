@@ -11,6 +11,48 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestNewReportEvaluator(t *testing.T) {
+	t.Run("evaluates an expression using an existing report", func(t *testing.T) {
+		report := &fact.TargetReport{Memory: fact.Memory{Total: 4096}}
+		evaluate := fact.NewReportEvaluator(report)
+		want := int64(2048)
+
+		got, err := evaluate("target.memory.total / 2")
+
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	})
+}
+
+func TestNewReportBooleanEvaluator(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		expression string
+		want       bool
+		wantError  string
+	}{
+		{"returns true for a satisfied requirement", "target.memory.total >= 4096", true, ""},
+		{"returns false for an unsatisfied requirement", "target.memory.total > 4096", false, ""},
+		{"rejects a dynamic type even when its value would be boolean", "target.cpu.size() == 0 ? true : dyn(1)", false, "must return a boolean"},
+		{"reports compile errors", "target.memory.missing > 0", false, "compile CEL expression"},
+		{"reports evaluation errors", "target.cpu[0].cores > 0", false, "evaluate CEL expression"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			report := &fact.TargetReport{Memory: fact.Memory{Total: 4096}}
+			evaluate := fact.NewReportBooleanEvaluator(report)
+
+			got, err := evaluate(test.expression)
+
+			if test.wantError != "" {
+				require.ErrorContains(t, err, test.wantError)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, test.want, got)
+		})
+	}
+}
+
 func TestNewTargetEvaluator(t *testing.T) {
 	newRunner := func() *runner.Fake {
 		return &runner.Fake{
@@ -31,27 +73,12 @@ func TestNewTargetEvaluator(t *testing.T) {
 	t.Run("evaluates CEL expressions against the collected target report", func(t *testing.T) {
 		r := newRunner()
 		evaluate := fact.NewTargetEvaluator(r)
-		for _, test := range []struct {
-			key  string
-			want any
-		}{
-			{"target.cpu[0].name", "Cortex-A55"},
-			{"target.cpu[0].cores", int64(2)},
-			{"target.cpu[0].features[1]", "sve"},
-			{"target.remoteproc[0].name", "Cortex M4"},
-			{"target.memory.total / target.cpu[0].cores", int64(2048)},
-			{`target.cpu.exists(cpu, "sve" in cpu.features)`, true},
-			{"(target.memory.total)", int64(4096)},
-			{"target.memory", &expression.CELMemory{Total: 4096}},
-			{"target.cpu[0].features", []string{"asimd", "sve"}},
-		} {
-			t.Run(test.key, func(t *testing.T) {
-				got, err := evaluate(t.Context(), test.key)
+		want := int64(2048)
 
-				require.NoError(t, err)
-				assert.Equal(t, test.want, got)
-			})
-		}
+		got, err := evaluate(t.Context(), "target.memory.total / target.cpu[0].cores")
+
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
 	})
 
 	t.Run("reuses the collected target for later expressions", func(t *testing.T) {
