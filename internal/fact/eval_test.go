@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/fact/schema"
 	"github.com/arm/topo/internal/runner"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -213,7 +213,7 @@ func TestFormatScalar(t *testing.T) {
 		name  string
 		value any
 	}{
-		{"object", &expression.CELMemory{Total: 4096}},
+		{"object", &schema.Memory{Total: 4096}},
 		{"list", []string{"sve"}},
 		{"map", map[string]any{}},
 		{"null", nil},
