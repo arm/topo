@@ -37,7 +37,7 @@ func TestProgress(t *testing.T) {
 
 func TestHeader(t *testing.T) {
 	t.Run("renders header with padding", func(t *testing.T) {
-		got := term.Header("Hello", term.NewPalette(false))
+		got := term.Header("Hello", term.Palette{})
 
 		want := "── Hello " + strings.Repeat("─", 51)
 		//               ^
@@ -46,7 +46,7 @@ func TestHeader(t *testing.T) {
 	})
 
 	t.Run("correctly pads around unicode symbols", func(t *testing.T) {
-		got := term.Header("✓✓✓", term.NewPalette(false))
+		got := term.Header("✓✓✓", term.Palette{})
 
 		want := "── ✓✓✓ " + strings.Repeat("─", 53)
 		//             ^
@@ -57,14 +57,14 @@ func TestHeader(t *testing.T) {
 	t.Run("renders without padding when description is too long", func(t *testing.T) {
 		description := strings.Repeat("x", 80)
 
-		got := term.Header(description, term.NewPalette(false))
+		got := term.Header(description, term.Palette{})
 
 		want := "── " + description
 		assert.Equal(t, want, got)
 	})
 
 	t.Run("dims borders for terminal output", func(t *testing.T) {
-		palette := term.NewPalette(true)
+		palette := term.Palette{EnableColors: true}
 
 		got := term.Header("Hello", palette)
 

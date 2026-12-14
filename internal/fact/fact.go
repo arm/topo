@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/arm/topo/internal/expression"
+	"github.com/arm/topo/internal/fact/schema"
 	"github.com/arm/topo/internal/runner"
 )
 
@@ -14,22 +14,26 @@ type TargetReport struct {
 	Remoteproc []RemoteProcessor
 }
 
-func (report *TargetReport) AsCEL() *expression.CELTarget {
-	processors := make([]expression.CELCPU, len(report.CPU))
+func (report *TargetReport) AsTarget() *schema.Target {
+	processors := make([]schema.CPU, len(report.CPU))
 	for i, processor := range report.CPU {
-		processors[i] = expression.CELCPU{
+		features := processor.Features
+		if features == nil {
+			features = []string{}
+		}
+		processors[i] = schema.CPU{
 			Name:     processor.Name,
 			Cores:    int64(processor.Cores),
-			Features: processor.Features,
+			Features: features,
 		}
 	}
-	remoteProcessors := make([]expression.CELRemoteProcessor, len(report.Remoteproc))
+	remoteProcessors := make([]schema.RemoteProcessor, len(report.Remoteproc))
 	for i, processor := range report.Remoteproc {
-		remoteProcessors[i] = expression.CELRemoteProcessor{Name: processor.Name}
+		remoteProcessors[i] = schema.RemoteProcessor{Name: processor.Name}
 	}
-	return &expression.CELTarget{
+	return &schema.Target{
 		CPU:        processors,
-		Memory:     expression.CELMemory{Total: report.Memory.Total},
+		Memory:     schema.Memory{Total: report.Memory.Total},
 		Remoteproc: remoteProcessors,
 	}
 }
