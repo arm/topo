@@ -41,7 +41,7 @@ func TestFactsResolver(t *testing.T) {
 		}
 		resolver := parameter.NewFactsResolver(t.Context(), fact.FormatScalar(fact.NewTargetEvaluator(r)))
 		parameters := []parameter.Parameter{
-			{Name: "MEMORY", Source: new("target.memory.total")},
+			{Name: "MEMORY", Source: new("target.memory.total_kib")},
 		}
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})

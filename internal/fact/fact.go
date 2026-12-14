@@ -27,7 +27,7 @@ func (report *TargetReport) AsTarget() *schema.Target {
 	for i, processor := range report.Remoteproc {
 		remoteProcessors[i] = schema.RemoteProcessor{Name: processor.Name}
 	}
-	return schema.NewTarget(processors, schema.Memory{Total: report.Memory.Total}, remoteProcessors)
+	return schema.NewTarget(processors, schema.Memory{TotalKiB: report.Memory.TotalKiB}, remoteProcessors)
 }
 
 func CollectTargetReport(ctx context.Context, r runner.CommandRunner) (*TargetReport, error) {

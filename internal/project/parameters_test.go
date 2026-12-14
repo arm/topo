@@ -20,7 +20,7 @@ func TestLoadParameters(t *testing.T) {
     MEMORY_KIB:
       description: Total target memory in KiB
       example: "1048576"
-      source: target.memory.total
+      source: target.memory.total_kib
     EMPTY: {}
     UNSET: {}
 `)
@@ -33,7 +33,7 @@ func TestLoadParameters(t *testing.T) {
 				Name:        "MEMORY_KIB",
 				Description: "Total target memory in KiB",
 				Example:     "1048576",
-				Source:      new("target.memory.total"),
+				Source:      new("target.memory.total_kib"),
 			},
 			{Name: "EMPTY"},
 			{Name: "UNSET"},

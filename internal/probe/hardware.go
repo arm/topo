@@ -60,7 +60,7 @@ func memoryTotal(ctx context.Context, r runner.Runner) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return memory.Total, nil
+	return memory.TotalKiB, nil
 }
 
 func remoteProcessors(ctx context.Context, r runner.Runner) ([]RemoteProcessor, error) {

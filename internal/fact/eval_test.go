@@ -14,11 +14,11 @@ import (
 
 func TestNewReportEvaluator(t *testing.T) {
 	t.Run("evaluates an expression using an existing report", func(t *testing.T) {
-		report := &fact.TargetReport{Memory: fact.Memory{Total: 4096}}
+		report := &fact.TargetReport{Memory: fact.Memory{TotalKiB: 4096}}
 		evaluate := fact.NewReportEvaluator(report)
 		want := int64(2048)
 
-		got, err := evaluate("target.memory.total / 2")
+		got, err := evaluate("target.memory.total_kib / 2")
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -32,14 +32,14 @@ func TestNewReportBooleanEvaluator(t *testing.T) {
 		want       bool
 		wantError  string
 	}{
-		{"returns true for a satisfied requirement", "target.memory.total >= 4096", true, ""},
-		{"returns false for an unsatisfied requirement", "target.memory.total > 4096", false, ""},
+		{"returns true for a satisfied requirement", "target.memory.total_kib >= 4096", true, ""},
+		{"returns false for an unsatisfied requirement", "target.memory.total_kib > 4096", false, ""},
 		{"rejects a dynamic type even when its value would be boolean", "target.cpu.size() == 0 ? true : dyn(1)", false, "must return a boolean"},
 		{"reports compile errors", "target.memory.missing > 0", false, "compile CEL expression"},
 		{"reports evaluation errors", "target.cpu[0].cores > 0", false, "evaluate CEL expression"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			report := &fact.TargetReport{Memory: fact.Memory{Total: 4096}}
+			report := &fact.TargetReport{Memory: fact.Memory{TotalKiB: 4096}}
 			evaluate := fact.NewReportBooleanEvaluator(report)
 
 			got, err := evaluate(test.expression)
@@ -76,7 +76,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		evaluate := fact.NewTargetEvaluator(r)
 		want := int64(2048)
 
-		got, err := evaluate(t.Context(), "target.memory.total / target.cpu[0].cores")
+		got, err := evaluate(t.Context(), "target.memory.total_kib / target.cpu[0].cores")
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -93,7 +93,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 
 		for i := range results {
 			group.Go(func() {
-				results[i].value, results[i].err = evaluate(ctx, "target.memory.total")
+				results[i].value, results[i].err = evaluate(ctx, "target.memory.total_kib")
 			})
 		}
 		group.Wait()
@@ -105,7 +105,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 	})
 
 	t.Run("reuses the collected target for later expressions", func(t *testing.T) {
-		const memoryKey = "target.memory.total"
+		const memoryKey = "target.memory.total_kib"
 		want := int64(4096)
 		r := newRunner()
 		evaluate := fact.NewTargetEvaluator(r)
@@ -113,7 +113,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		first, firstErr := evaluate(t.Context(), memoryKey)
 		clear(r.Commands)
 		clear(r.Scripts)
-		second, secondErr := evaluate(t.Context(), "target.memory.total / target.cpu[0].cores")
+		second, secondErr := evaluate(t.Context(), "target.memory.total_kib / target.cpu[0].cores")
 
 		require.NoError(t, firstErr)
 		require.NoError(t, secondErr)
@@ -136,7 +136,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		r.Commands["cat '/proc/meminfo'"] = runner.FakeResult{Err: assert.AnError}
 		evaluate := fact.NewTargetEvaluator(r)
 
-		first, firstErr := evaluate(t.Context(), "target.memory.total")
+		first, firstErr := evaluate(t.Context(), "target.memory.total_kib")
 		r.Commands["cat '/proc/meminfo'"] = memory
 		second, secondErr := evaluate(t.Context(), "target.cpu[0].name")
 
@@ -152,7 +152,7 @@ func TestNewTargetEvaluator(t *testing.T) {
 		cancel()
 		evaluate := fact.NewTargetEvaluator(newRunner())
 
-		got, err := evaluate(ctx, "target.memory.total")
+		got, err := evaluate(ctx, "target.memory.total_kib")
 
 		assert.Nil(t, got)
 		assert.ErrorIs(t, err, context.Canceled)
@@ -202,7 +202,7 @@ func TestFormatScalar(t *testing.T) {
 				return test.value, nil
 			})
 
-			got, err := evaluate(t.Context(), "target.memory.total")
+			got, err := evaluate(t.Context(), "target.memory.total_kib")
 
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
@@ -213,7 +213,7 @@ func TestFormatScalar(t *testing.T) {
 		name  string
 		value any
 	}{
-		{"object", &schema.Memory{Total: 4096}},
+		{"object", &schema.Memory{TotalKiB: 4096}},
 		{"list", []string{"sve"}},
 		{"map", map[string]any{}},
 		{"null", nil},
@@ -232,7 +232,7 @@ func TestFormatScalar(t *testing.T) {
 
 	t.Run("forwards context and source and preserves evaluation errors", func(t *testing.T) {
 		ctx := t.Context()
-		source := "target.memory.total"
+		source := "target.memory.total_kib"
 		var gotContext context.Context
 		var gotSource string
 		evaluate := fact.FormatScalar(func(ctx context.Context, source string) (any, error) {
