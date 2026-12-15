@@ -24,7 +24,7 @@ func TestHealthReport(t *testing.T) {
 				}},
 				ProjectDiscovery: health.ReadinessReport{Checks: []health.DependencyReport{
 					{Scope: health.DependencyScopeHost, Name: "OpenSSH", Status: health.CheckStatusOK},
-					{Scope: health.DependencyScopeTarget, Name: "Hardware Info (lscpu)", Status: health.CheckStatusOK},
+					{Scope: health.DependencyScopeTarget, Name: "CPU Info (lscpu)", Status: health.CheckStatusOK},
 				}},
 			}
 			var out bytes.Buffer
@@ -42,7 +42,7 @@ func TestHealthReport(t *testing.T) {
  ✓ Host
    ✓ OpenSSH
  ✓ Target
-   ✓ Hardware Info (lscpu)
+   ✓ CPU Info (lscpu)
 `
 
 			require.NoError(t, err)

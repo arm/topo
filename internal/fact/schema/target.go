@@ -5,9 +5,10 @@ type Target struct {
 	CPU        []CPU             `json:"cpu"`
 	Memory     Memory            `json:"memory"`
 	Remoteproc []RemoteProcessor `json:"remoteproc"`
+	Vulkan     []VulkanDevice    `json:"vulkan"`
 }
 
-func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor) *Target {
+func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor, vulkan []VulkanDevice) *Target {
 	for i := range cpus {
 		cpus[i].Features = emptyIfNil(cpus[i].Features)
 	}
@@ -15,6 +16,7 @@ func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor) *Target 
 		CPU:        emptyIfNil(cpus),
 		Memory:     memory,
 		Remoteproc: emptyIfNil(remoteproc),
+		Vulkan:     emptyIfNil(vulkan),
 	}
 }
 
@@ -37,4 +39,11 @@ type Memory struct {
 
 type RemoteProcessor struct {
 	Name string `json:"name"`
+}
+
+type VulkanDevice struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	VendorID int64  `json:"vendor_id"`
+	DeviceID int64  `json:"device_id"`
 }

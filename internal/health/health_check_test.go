@@ -67,7 +67,7 @@ func TestAssembleHealthCheck(t *testing.T) {
 			},
 			Target: health.TargetChecks{
 				Connectivity: passing("Target access"), Docker: passing("Target Docker"),
-				Hardware: passing("Hardware Info"), Remoteproc: passing("Remoteproc"), RemoteprocRuntime: passing("Remoteproc Runtime"),
+				Hardware: passing("CPU Info"), Vulkan: passing("Vulkan Device Info"), Remoteproc: passing("Remoteproc"), RemoteprocRuntime: passing("Remoteproc Runtime"),
 				RemoteprocRuntimeShim: passing("Remoteproc Shim"), PodmanCLI: passing("Target Podman CLI"), RemotePodmanAPI: passing("Podman API"),
 			},
 		}
@@ -181,6 +181,7 @@ func TestAssembleHealthCheck(t *testing.T) {
 		wantDiscoveryTargetDependencies := []evaluatedDependencyExpectation{
 			{Dependency: checks.Target.Connectivity, State: health.EvaluationExecuted},
 			{Dependency: checks.Target.Hardware, State: health.EvaluationExecuted},
+			{Dependency: checks.Target.Vulkan, State: health.EvaluationExecuted},
 		}
 		assertEvaluatedDependencies(t, wantDeploymentHostDependencies, hostDependencies(got.Deployment.Dependencies))
 		assertEvaluatedDependencies(t, wantDeploymentTargetDependencies, targetDependencies(got.Deployment.Dependencies))
@@ -202,6 +203,7 @@ func TestAssembleHealthCheck(t *testing.T) {
 		}
 		wantDiscoveryDependencies := []evaluatedDependencyExpectation{
 			{Dependency: checks.Target.Hardware, State: health.EvaluationExecuted},
+			{Dependency: checks.Target.Vulkan, State: health.EvaluationExecuted},
 		}
 		assertEvaluatedDependencies(t, wantDeploymentDependencies, targetDependencies(got.Deployment.Dependencies))
 		assertEvaluatedDependencies(t, wantDiscoveryDependencies, targetDependencies(got.ProjectDiscovery.Dependencies))
@@ -226,6 +228,7 @@ func TestAssembleHealthCheck(t *testing.T) {
 		}
 		wantDiscoveryDependencies := []evaluatedDependencyExpectation{
 			{Dependency: checks.Target.Hardware, State: health.EvaluationExecuted},
+			{Dependency: checks.Target.Vulkan, State: health.EvaluationExecuted},
 		}
 		assertEvaluatedDependencies(t, wantDeploymentDependencies, got.Deployment.Dependencies)
 		assertEvaluatedDependencies(t, wantDiscoveryDependencies, got.ProjectDiscovery.Dependencies)
@@ -263,6 +266,7 @@ func TestAssembleHealthCheck(t *testing.T) {
 		wantDiscoveryDependencies := []evaluatedDependencyExpectation{
 			{Dependency: checks.Target.Connectivity, State: health.EvaluationExecuted},
 			{Dependency: checks.Target.Hardware, State: health.EvaluationBlocked},
+			{Dependency: checks.Target.Vulkan, State: health.EvaluationBlocked},
 		}
 		assertEvaluatedDependencies(t, wantDeploymentDependencies, targetDependencies(got.Deployment.Dependencies))
 		assertEvaluatedDependencies(t, wantDiscoveryDependencies, targetDependencies(got.ProjectDiscovery.Dependencies))
@@ -300,6 +304,7 @@ func TestAssembleHealthCheck(t *testing.T) {
 		wantDiscoveryDependencies := []evaluatedDependencyExpectation{
 			{Dependency: checks.Target.Connectivity, State: health.EvaluationExecuted},
 			{Dependency: checks.Target.Hardware, State: health.EvaluationExecuted},
+			{Dependency: checks.Target.Vulkan, State: health.EvaluationExecuted},
 		}
 		assertEvaluatedDependencies(t, wantDeploymentDependencies, targetDependencies(got.Deployment.Dependencies))
 		assertEvaluatedDependencies(t, wantDiscoveryDependencies, targetDependencies(got.ProjectDiscovery.Dependencies))

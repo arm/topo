@@ -21,7 +21,8 @@
       "checks": [
         {"name": "OpenSSH", "location": "host", "status": "ok", "value": "ssh"},
         {"name": "Connectivity", "location": "target", "status": "ok", "value": "TARGET_DESTINATION"},
-        {"name": "Hardware Info", "location": "target", "status": "ok", "value": "lscpu"}
+        {"name": "CPU Info", "location": "target", "status": "ok", "value": "lscpu"},
+        {"name": "Vulkan Device Info", "location": "target", "status": "info", "value": "\"vulkaninfo\" not found on remote target's $PATH", "fix": {"description": "Install vulkan-tools to discover Vulkan devices."}}
       ]
     }
   ]
