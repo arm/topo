@@ -52,15 +52,15 @@ func TestTargetDescription(t *testing.T) {
  Name: dsp-audio  target.remoteproc[1].name
 
 ── Vulkan devices (2) ──────────────────────────────────────
- Name:        Example GPU  target.vulkan[0].name
- Type:        integrated_gpu  target.vulkan[0].type
- Vendor ID:   0x13b5  target.vulkan[0].vendor_id
- Device ID:   0x0012  target.vulkan[0].device_id
+ Name:        Example GPU  target.vulkan_device[0].name
+ Type:        integrated_gpu  target.vulkan_device[0].type
+ Vendor ID:   0x13b5  target.vulkan_device[0].vendor_id
+ Device ID:   0x0012  target.vulkan_device[0].device_id
 
- Name:        Software renderer  target.vulkan[1].name
- Type:        cpu  target.vulkan[1].type
- Vendor ID:   0x10005  target.vulkan[1].vendor_id
- Device ID:   0x0000  target.vulkan[1].device_id
+ Name:        Software renderer  target.vulkan_device[1].name
+ Type:        cpu  target.vulkan_device[1].type
+ Vendor ID:   0x10005  target.vulkan_device[1].vendor_id
+ Device ID:   0x0000  target.vulkan_device[1].device_id
 `
 
 			err := views.Print(toPrint, &out, term.Plain)
@@ -113,7 +113,7 @@ func TestTargetDescription(t *testing.T) {
 				err := views.Print(toPrint, &out, term.JSON)
 
 				require.NoError(t, err)
-				assert.JSONEq(t, `{"cpu":[{"name":"Cortex-A55","cores":4,"features":["aes","asimd","sve"]},{"name":"Second CPU","cores":1,"features":["aes"]}],"memory":{"total_kib":8192},"vulkan":[
+				assert.JSONEq(t, `{"cpu":[{"name":"Cortex-A55","cores":4,"features":["aes","asimd","sve"]},{"name":"Second CPU","cores":1,"features":["aes"]}],"memory":{"total_kib":8192},"vulkan_device":[
 					{"name":"Example GPU","type":"integrated_gpu","vendor_id":5045,"device_id":18},
 					{"name":"Software renderer","type":"cpu","vendor_id":65541,"device_id":0}
 				],"remoteproc":[{"name":"m4-control"},{"name":"dsp-audio"}]}`, out.String())
@@ -128,7 +128,7 @@ func TestTargetDescription(t *testing.T) {
 			err := views.Print(toPrint, &out, term.JSON)
 
 			require.NoError(t, err)
-			assert.JSONEq(t, `{"cpu":[{"name":"Unknown","cores":0,"features":[]}],"memory":{"total_kib":0},"vulkan":[],"remoteproc":[]}`, out.String())
+			assert.JSONEq(t, `{"cpu":[{"name":"Unknown","cores":0,"features":[]}],"memory":{"total_kib":0},"vulkan_device":[],"remoteproc":[]}`, out.String())
 		})
 	})
 }

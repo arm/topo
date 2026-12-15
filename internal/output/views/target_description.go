@@ -44,9 +44,9 @@ const targetDescriptionTemplate = `
 
 {{ if vulkanUnavailable }}{{ header "Vulkan devices (unavailable)" }}
  {{ gray "Check that vulkaninfo is installed and working on the target." }}
-{{- else }}{{ header (printf "Vulkan devices (%d)" (len .Vulkan)) }}{{ end }}
-{{- range $i, $device := .Vulkan }}
-  {{- $path := printf "target.vulkan[%d]" $i }}
+{{- else }}{{ header (printf "Vulkan devices (%d)" (len .VulkanDevice)) }}{{ end }}
+{{- range $i, $device := .VulkanDevice }}
+  {{- $path := printf "target.vulkan_device[%d]" $i }}
   {{- if $i }}{{ "\n" }}{{ end }}
 {{ factLine " Name:        " (print $path ".name") }}
 {{ factLine " Type:        " (print $path ".type") }}

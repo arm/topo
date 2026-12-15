@@ -108,9 +108,9 @@ func TestTargetReport(t *testing.T) {
 					Cores:    4,
 					Features: []string{"asimd", "sve"},
 				}},
-				Memory:     schema.Memory{TotalKiB: 4096},
-				Remoteproc: []schema.RemoteProcessor{{Name: "m4-control"}},
-				Vulkan:     []schema.VulkanDevice{{Name: "Example GPU", Type: "integrated_gpu", VendorID: 0x13b5, DeviceID: 0xffffffff}},
+				Memory:       schema.Memory{TotalKiB: 4096},
+				Remoteproc:   []schema.RemoteProcessor{{Name: "m4-control"}},
+				VulkanDevice: []schema.VulkanDevice{{Name: "Example GPU", Type: "integrated_gpu", VendorID: 0x13b5, DeviceID: 0xffffffff}},
 			}
 
 			got := report.AsTarget()

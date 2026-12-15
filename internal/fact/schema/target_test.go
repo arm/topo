@@ -11,7 +11,7 @@ func TestNewTarget(t *testing.T) {
 	t.Run("normalizes nil processor and device lists", func(t *testing.T) {
 		got := schema.NewTarget(nil, schema.Memory{}, nil, nil)
 
-		assert.Equal(t, &schema.Target{CPU: []schema.CPU{}, Remoteproc: []schema.RemoteProcessor{}, Vulkan: []schema.VulkanDevice{}}, got)
+		assert.Equal(t, &schema.Target{CPU: []schema.CPU{}, Remoteproc: []schema.RemoteProcessor{}, VulkanDevice: []schema.VulkanDevice{}}, got)
 	})
 
 	t.Run("normalizes missing features on each CPU", func(t *testing.T) {

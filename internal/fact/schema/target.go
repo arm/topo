@@ -2,21 +2,21 @@ package schema
 
 // Target is the shared field schema for describe output and target expressions.
 type Target struct {
-	CPU        []CPU             `json:"cpu"`
-	Memory     Memory            `json:"memory"`
-	Remoteproc []RemoteProcessor `json:"remoteproc"`
-	Vulkan     []VulkanDevice    `json:"vulkan"`
+	CPU          []CPU             `json:"cpu"`
+	Memory       Memory            `json:"memory"`
+	Remoteproc   []RemoteProcessor `json:"remoteproc"`
+	VulkanDevice []VulkanDevice    `json:"vulkan_device"`
 }
 
-func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor, vulkan []VulkanDevice) *Target {
+func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor, vulkanDevices []VulkanDevice) *Target {
 	for i := range cpus {
 		cpus[i].Features = emptyIfNil(cpus[i].Features)
 	}
 	return &Target{
-		CPU:        emptyIfNil(cpus),
-		Memory:     memory,
-		Remoteproc: emptyIfNil(remoteproc),
-		Vulkan:     emptyIfNil(vulkan),
+		CPU:          emptyIfNil(cpus),
+		Memory:       memory,
+		Remoteproc:   emptyIfNil(remoteproc),
+		VulkanDevice: emptyIfNil(vulkanDevices),
 	}
 }
 
