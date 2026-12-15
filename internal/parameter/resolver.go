@@ -8,7 +8,7 @@ import (
 
 type Parameter struct {
 	Name          string
-	Source        *string // Dotted path to a target fact.
+	Source        *string // Literal text with optional {{ CEL }} placeholders.
 	BrowserPicker *string
 	Description   string
 	Example       string
