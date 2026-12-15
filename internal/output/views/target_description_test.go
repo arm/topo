@@ -80,8 +80,19 @@ func TestTargetDescription(t *testing.T) {
 			assert.NotContains(t, out.String(), "use -a")
 		})
 
+		t.Run("shows unavailable when vulkaninfo could not report devices", func(t *testing.T) {
+			report := fact.TargetReport{}
+			toPrint := views.TargetDescription{Target: report.AsTarget(), VulkanUnavailable: true}
+
+			out, err := toPrint.AsPlain(term.Palette{})
+
+			require.NoError(t, err)
+			assert.Contains(t, out, "Vulkan devices (unavailable)")
+			assert.Contains(t, out, "Check that vulkaninfo is installed and working on the target.")
+		})
+
 		t.Run("shows zero counts for absent remote processors and Vulkan devices", func(t *testing.T) {
-			report := fact.TargetReport{CPU: []fact.CPU{{Name: "Unknown"}}}
+			report := fact.TargetReport{Vulkan: []fact.VulkanDevice{}}
 			toPrint := views.TargetDescription{Target: report.AsTarget()}
 			var out bytes.Buffer
 

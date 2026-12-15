@@ -47,8 +47,8 @@ func CollectVulkan(ctx context.Context, r runner.CommandRunner) ([]VulkanDevice,
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
 		return nil, fmt.Errorf("invalid vulkaninfo JSON on stdout: %w", err)
 	}
-	if len(report.GPUs) == 0 {
-		return nil, fmt.Errorf("vulkaninfo JSON contains no device reports")
+	if report.GPUs == nil {
+		return nil, fmt.Errorf("vulkaninfo JSON is missing the device section")
 	}
 	devices := make([]VulkanDevice, len(report.GPUs))
 	for i := range devices {

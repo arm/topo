@@ -58,6 +58,15 @@ func TestCollectVulkan(t *testing.T) {
 		assert.Equal(t, "cpu", devices[0].Type)
 	})
 
+	t.Run("returns an empty list when no devices are reported", func(t *testing.T) {
+		const output = `{"Device Properties and Extensions": {}}`
+
+		devices, err := fact.CollectVulkan(t.Context(), vulkanRunner(output))
+
+		require.NoError(t, err)
+		assert.Equal(t, []fact.VulkanDevice{}, devices)
+	})
+
 	t.Run("rejects empty stdout", func(t *testing.T) {
 		devices, err := fact.CollectVulkan(t.Context(), vulkanRunner(""))
 
