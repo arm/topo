@@ -86,9 +86,6 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 		if picker := parameter.BrowserPicker; r.experimentalFeatures && picker != nil {
 			destination, err := Substitute(r.ctx, *picker, r.evaluate)
 			if err != nil {
-				if r.ctx.Err() != nil {
-					return nil, r.ctx.Err()
-				}
 				logger.Warn(fmt.Sprintf("browser_picker unavailable for %s: %v", parameter.Name, err))
 			} else {
 				offerBrowser = true
