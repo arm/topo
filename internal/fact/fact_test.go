@@ -12,6 +12,7 @@ import (
 
 func TestCollectTargetReport(t *testing.T) {
 	const remoteprocCommand = "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name"
+	const vulkanInfoCommand = "vulkaninfo -o '/dev/stdout' --vkconfig_output"
 	newRunner := func() *runner.Fake {
 		return &runner.Fake{
 			Commands: map[string]runner.FakeResult{
@@ -45,7 +46,7 @@ func TestCollectTargetReport(t *testing.T) {
 
 	t.Run("includes Vulkan devices when available", func(t *testing.T) {
 		r := newRunner()
-		r.Commands["vulkaninfo -o '/dev/stdout' --vkconfig_output"] = runner.FakeResult{Output: `{"Device Properties and Extensions": {
+		r.Commands[vulkanInfoCommand] = runner.FakeResult{Output: `{"Device Properties and Extensions": {
 			"GPU0": {"VkPhysicalDeviceProperties": {
 				"deviceName": "Example GPU", "deviceType": "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU",
 				"vendorID": "0x13b5", "deviceID": "0x12"
@@ -55,12 +56,14 @@ func TestCollectTargetReport(t *testing.T) {
 		report, err := fact.CollectTargetReport(t.Context(), r)
 
 		require.NoError(t, err)
-		assert.Len(t, report.Vulkan, 1)
+		assert.Equal(t, []fact.VulkanDevice{
+			{Name: "Example GPU", Type: "integrated_gpu", VendorID: 0x13b5, DeviceID: 0x12},
+		}, report.Vulkan)
 	})
 
 	t.Run("propagates a timeout during optional discovery", func(t *testing.T) {
 		r := newRunner()
-		r.Commands["vulkaninfo -o '/dev/stdout' --vkconfig_output"] = runner.FakeResult{Err: runner.ErrTimeout}
+		r.Commands[vulkanInfoCommand] = runner.FakeResult{Err: runner.ErrTimeout}
 
 		_, err := fact.CollectTargetReport(t.Context(), r)
 
