@@ -27,17 +27,19 @@ func TestSubstitute(t *testing.T) {
 		assert.Equal(t, "Board: red, cores: 4.", got)
 	})
 
-	t.Run("leaves text without placeholders unchanged", func(t *testing.T) {
-		input := "literal } braces"
+	for _, input := range []string{"target.cpu[0].cores", "target.cpu[0].cores * 2", "hello", "", "  literal text  ", "literal } braces"} {
+		t.Run("leaves text without placeholders unchanged: "+input, func(t *testing.T) {
+			evaluate := func(_ context.Context, key string) (string, error) {
+				t.Fatalf("unexpected lookup of %q", key)
+				return "", nil
+			}
 
-		got, err := parameter.Substitute(t.Context(), input, func(_ context.Context, key string) (string, error) {
-			t.Fatalf("unexpected lookup of %q", key)
-			return "", nil
+			got, err := parameter.Substitute(t.Context(), input, evaluate)
+
+			require.NoError(t, err)
+			assert.Equal(t, input, got)
 		})
-
-		require.NoError(t, err)
-		assert.Equal(t, input, got)
-	})
+	}
 
 	t.Run("reports an unclosed placeholder", func(t *testing.T) {
 		_, err := parameter.Substitute(t.Context(), "Prefix {{ target.board.colour", func(_ context.Context, key string) (string, error) {
