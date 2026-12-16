@@ -91,7 +91,7 @@ func TestEvaluateBoolean(t *testing.T) {
 func TestEvaluate(t *testing.T) {
 	for _, source := range []string{"target.", ""} {
 		t.Run("rejects invalid CEL: "+source, func(t *testing.T) {
-			target := schema.NewTarget(nil, schema.Memory{}, nil)
+			target := schema.NewTarget(nil, schema.Memory{}, nil, nil)
 
 			got, err := expression.Evaluate(source, target)
 
