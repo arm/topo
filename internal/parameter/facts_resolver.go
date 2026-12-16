@@ -32,7 +32,11 @@ func (r *FactsResolver) Resolve(input ProjectParameters) (Changes, error) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("failed to resolve %s from %q: %w", parameter.Name, source, err)
+			if r.ctx.Err() != nil {
+				return nil, r.ctx.Err()
+			}
+			logger.Warn(fmt.Sprintf("failed to resolve %s from %q: %v", parameter.Name, source, err))
+			continue
 		}
 		changes[parameter.Name] = new(value)
 	}

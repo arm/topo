@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/output/logger"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter/browser_picker"
 )
@@ -84,7 +85,12 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 		offerBrowser := false
 		if picker := parameter.BrowserPicker; r.experimentalFeatures && picker != nil {
 			destination, err := Substitute(r.ctx, *picker, r.evaluate)
-			if err == nil {
+			if err != nil {
+				if r.ctx.Err() != nil {
+					return nil, r.ctx.Err()
+				}
+				logger.Warn(fmt.Sprintf("browser_picker unavailable for %s: %v", parameter.Name, err))
+			} else {
 				offerBrowser = true
 				actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
 					return browser_picker.Pick(ctx, destination, input.ProjectName)
