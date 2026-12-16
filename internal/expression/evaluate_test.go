@@ -89,6 +89,17 @@ func TestEvaluateBoolean(t *testing.T) {
 }
 
 func TestEvaluate(t *testing.T) {
+	for _, source := range []string{"target.", ""} {
+		t.Run("rejects invalid CEL: "+source, func(t *testing.T) {
+			target := schema.NewTarget(nil, schema.Memory{}, nil)
+
+			got, err := expression.Evaluate(source, target)
+
+			assert.ErrorContains(t, err, "compile CEL expression")
+			assert.Nil(t, got)
+		})
+	}
+
 	for _, test := range []struct {
 		expression string
 		want       any
@@ -96,6 +107,7 @@ func TestEvaluate(t *testing.T) {
 		{"target.cpu[0].name", "Cortex-A55"},
 		{"target.cpu[1].name", "Neoverse V2"},
 		{"target.cpu[0].cores", int64(4)},
+		{"target.cpu[0].cores * 2", int64(8)},
 		{"target.cpu[0].features[0]", "sve"},
 		{"target.cpu[1].features[1]", "sve2"},
 		{"target.memory.total_kib", int64(4096)},

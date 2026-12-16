@@ -25,7 +25,7 @@ func (r *FactsResolver) Resolve(input ProjectParameters) (Changes, error) {
 			continue
 		}
 		source := *parameter.Source
-		value, err := r.evaluate(r.ctx, source)
+		value, err := Substitute(r.ctx, source, r.evaluate)
 		if errors.Is(err, fact.ErrNoTarget) {
 			logger.Warn(fmt.Sprintf("cannot automatically configure parameter %q without a target; "+
 				"provide a target or supply this parameter manually", parameter.Name))

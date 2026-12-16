@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/arm/topo/internal/fact"
@@ -42,7 +43,7 @@ func annotateRequirements(evaluate func(string) (bool, error), requirements []Re
 			compatibility = CompatibilityUnknown
 			continue
 		}
-		supported, err := evaluate(requirement.Expression)
+		supported, err := evaluateRequirement(requirement.Expression, evaluate)
 		if err != nil {
 			compatibility = CompatibilityError
 			checked[i].Compatibility = CompatibilityError
@@ -57,6 +58,14 @@ func annotateRequirements(evaluate func(string) (bool, error), requirements []Re
 		}
 	}
 	return checked, compatibility
+}
+
+func evaluateRequirement(source string, evaluate func(string) (bool, error)) (bool, error) {
+	source = strings.TrimSpace(source)
+	if !strings.HasPrefix(source, "{{") || !strings.HasSuffix(source, "}}") {
+		return false, fmt.Errorf("requirement expression %q must be wrapped in {{ ... }}", source)
+	}
+	return evaluate(strings.TrimSpace(source[2 : len(source)-2]))
 }
 
 func annotateFeatures(supported map[string]bool, features []string) []FeatureWithCompatibility {
