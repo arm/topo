@@ -18,7 +18,7 @@ func TestNewReportEvaluator(t *testing.T) {
 		evaluate := fact.NewReportEvaluator(report)
 		want := int64(2048)
 
-		got, err := evaluate("target.memory.total_kib / 2")
+		got, err := evaluate(t.Context(), "target.memory.total_kib / 2")
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)

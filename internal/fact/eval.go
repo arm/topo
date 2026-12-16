@@ -36,9 +36,9 @@ func NoTargetEvaluator(context.Context, string) (any, error) {
 	return nil, ErrNoTarget
 }
 
-func NewReportEvaluator(report *TargetReport) func(string) (any, error) {
+func NewReportEvaluator(report *TargetReport) Evaluator {
 	values := report.AsTarget()
-	return func(source string) (any, error) {
+	return func(_ context.Context, source string) (any, error) {
 		return expression.Evaluate(source, values)
 	}
 }
@@ -52,7 +52,7 @@ func NewReportBooleanEvaluator(report *TargetReport) func(string) (bool, error) 
 
 func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 	var once sync.Once
-	var evaluate func(string) (any, error)
+	var evaluate Evaluator
 	var collectionErr error
 	return func(ctx context.Context, sourceCELExpression string) (any, error) {
 		if err := ctx.Err(); err != nil {
@@ -70,6 +70,6 @@ func NewTargetEvaluator(r runner.CommandRunner) Evaluator {
 			return nil, collectionErr
 		}
 
-		return evaluate(sourceCELExpression)
+		return evaluate(ctx, sourceCELExpression)
 	}
 }
