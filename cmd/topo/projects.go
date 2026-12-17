@@ -45,11 +45,7 @@ var projectsCmd = &cobra.Command{
 			}
 		}
 
-		annotate := catalog.AnnotateFeatureCompatibility
-		if experimentalFeaturesEnabled() {
-			annotate = catalog.AnnotateRequirementsCompatibility
-		}
-		projectsWithCompatibility := annotate(targetFacts, projects)
+		projectsWithCompatibility := catalog.AnnotateRequirementsCompatibility(targetFacts, projects)
 		return views.Print(views.ProjectList(projectsWithCompatibility), os.Stdout, outputFormat)
 	},
 }

@@ -73,25 +73,6 @@ func TestProjectList(t *testing.T) {
       Error: invalid expression`)
 	})
 
-	t.Run("prints legacy features without a target", func(t *testing.T) {
-		projects := views.ProjectList{{Project: catalog.Project{
-			Name: "legacy", URL: "url.git", Features: []string{"SVE", "NEON"},
-		}}}
-		var outBuf bytes.Buffer
-
-		err := views.Print(projects, &outBuf, term.Plain)
-
-		require.NoError(t, err)
-		assert.Equal(t, `legacy
-  Clone:
-    topo clone url.git
-  Features:
-    SVE
-    NEON
-
-`, outBuf.String())
-	})
-
 	t.Run("prints each requirement result even after a failed requirement", func(t *testing.T) {
 		project := catalog.Project{Name: "mixed", URL: "url.git", Requirements: []catalog.Requirement{
 			{Description: new("Missing capability"), Condition: "{{ false }}"},
@@ -346,7 +327,6 @@ name-of-other-project
 			map[string]any{
 				"name":        "name-of-project",
 				"description": "blah blah blah\n\nblah blah blah",
-				"features":    nil,
 				"requirements": []any{
 					map[string]any{"description": "walnut", "condition": "{{ true }}"},
 					map[string]any{"description": "almond", "condition": "{{ true }}"},
@@ -428,7 +408,6 @@ name-of-other-project
 			map[string]any{
 				"name":          "lasagne",
 				"description":   "",
-				"features":      nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "supported",
@@ -436,7 +415,6 @@ name-of-other-project
 			map[string]any{
 				"name":          "spaghetti",
 				"description":   "",
-				"features":      nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "unsupported",
@@ -468,7 +446,6 @@ name-of-other-project
 			map[string]any{
 				"name":        "name-of-project",
 				"description": "",
-				"features":    nil,
 				"url":         "url.git",
 				"ref":         "main",
 			},
