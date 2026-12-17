@@ -50,6 +50,7 @@ type TargetChecks struct {
 	PodmanCLI             Dependency
 	RemotePodmanAPI       Dependency
 	Hardware              Dependency
+	Vulkan                Dependency
 }
 
 type HealthCheck struct {
@@ -162,6 +163,7 @@ func newChecks(options HealthCheckOptions) Checks {
 			return docker.RunCommand(ctx, io.Discard, docker.NewHostFromDestination(target), "info")
 		}),
 		Hardware:              NewDependencyOnLscpu(targetRunner),
+		Vulkan:                NewDependencyOnVulkaninfo(targetRunner),
 		Remoteproc:            NewDependencyOnRemoteproc(targetRunner),
 		RemoteprocRuntime:     NewDependencyOnRemoteprocRuntime(target, targetRunner),
 		RemoteprocRuntimeShim: NewDependencyOnRemoteprocRuntimeShim(target, targetRunner),
@@ -259,28 +261,35 @@ func registerRemoteDockerTargetChecks(registry *DependencyRegistry, checks Targe
 	runtimeRequirements := DependencyRequirements{Conditions: []*DependencyNode{remoteproc}, Prerequisites: []*DependencyNode{docker, access}}
 	runtime := registry.Register(checks.RemoteprocRuntime, runtimeRequirements, DependencyScopeTarget)
 	shim := registry.Register(checks.RemoteprocRuntimeShim, runtimeRequirements, DependencyScopeTarget)
-	hardware := registry.Register(checks.Hardware, DependencyRequirements{Prerequisites: []*DependencyNode{access}}, DependencyScopeTarget)
-	return targetNodes{deployment: []*DependencyNode{access, docker, remoteproc, runtime, shim}, discovery: []*DependencyNode{access, hardware}}
+	discovery := registerDiscoveryChecks(registry, checks, access)
+	return targetNodes{deployment: []*DependencyNode{access, docker, remoteproc, runtime, shim}, discovery: discovery}
 }
 
 func registerRemotePodmanTargetChecks(registry *DependencyRegistry, checks TargetChecks, host hostNodes) targetNodes {
 	access := registry.Register(checks.Connectivity, DependencyRequirements{}, DependencyScopeTarget)
 	podmanCLI := registry.Register(checks.PodmanCLI, DependencyRequirements{Prerequisites: []*DependencyNode{access}}, DependencyScopeTarget)
 	remotePodmanAPI := registry.Register(checks.RemotePodmanAPI, DependencyRequirements{Prerequisites: []*DependencyNode{host.podmanCLI, host.podmanCompose, access, podmanCLI}}, DependencyScopeTarget)
-	hardware := registry.Register(checks.Hardware, DependencyRequirements{Prerequisites: []*DependencyNode{access}}, DependencyScopeTarget)
-	return targetNodes{deployment: []*DependencyNode{access, podmanCLI, remotePodmanAPI}, discovery: []*DependencyNode{access, hardware}}
+	discovery := registerDiscoveryChecks(registry, checks, access)
+	return targetNodes{deployment: []*DependencyNode{access, podmanCLI, remotePodmanAPI}, discovery: discovery}
 }
 
 func registerLocalTargetDockerChecks(registry *DependencyRegistry, checks TargetChecks, docker *DependencyNode) targetNodes {
-	hardware := registry.Register(checks.Hardware, DependencyRequirements{}, DependencyScopeTarget)
+	discovery := registerDiscoveryChecks(registry, checks)
 	remoteproc := registry.Register(checks.Remoteproc, DependencyRequirements{}, DependencyScopeTarget)
 	runtimeRequirements := DependencyRequirements{Conditions: []*DependencyNode{remoteproc}, Prerequisites: []*DependencyNode{docker}}
 	runtime := registry.Register(checks.RemoteprocRuntime, runtimeRequirements, DependencyScopeTarget)
 	shim := registry.Register(checks.RemoteprocRuntimeShim, runtimeRequirements, DependencyScopeTarget)
-	return targetNodes{deployment: []*DependencyNode{remoteproc, runtime, shim}, discovery: []*DependencyNode{hardware}}
+	return targetNodes{deployment: []*DependencyNode{remoteproc, runtime, shim}, discovery: discovery}
 }
 
 func registerLocalTargetPodmanChecks(registry *DependencyRegistry, checks TargetChecks) targetNodes {
-	hardware := registry.Register(checks.Hardware, DependencyRequirements{}, DependencyScopeTarget)
-	return targetNodes{discovery: []*DependencyNode{hardware}}
+	discovery := registerDiscoveryChecks(registry, checks)
+	return targetNodes{discovery: discovery}
+}
+
+func registerDiscoveryChecks(registry *DependencyRegistry, checks TargetChecks, prerequisites ...*DependencyNode) []*DependencyNode {
+	requirements := DependencyRequirements{Prerequisites: prerequisites}
+	hardware := registry.Register(checks.Hardware, requirements, DependencyScopeTarget)
+	vulkan := registry.Register(checks.Vulkan, requirements, DependencyScopeTarget)
+	return append(prerequisites, hardware, vulkan)
 }
