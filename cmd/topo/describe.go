@@ -39,9 +39,8 @@ var describeCmd = &cobra.Command{
 			return err
 		}
 		return views.Print(views.TargetDescription{
-			Target:            report.AsTarget(),
-			AllFeatures:       all,
-			VulkanUnavailable: report.Vulkan == nil,
+			Target:      report.AsTarget(),
+			AllFeatures: all,
 		}, os.Stdout, outputFormat)
 	},
 }

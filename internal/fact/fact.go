@@ -30,7 +30,10 @@ func (report *TargetReport) AsTarget() *schema.Target {
 	for i, processor := range report.Remoteproc {
 		remoteProcessors[i] = schema.RemoteProcessor{Name: processor.Name}
 	}
-	devices := make([]schema.VulkanDevice, len(report.Vulkan))
+	var devices []schema.VulkanDevice
+	if report.Vulkan != nil {
+		devices = make([]schema.VulkanDevice, len(report.Vulkan))
+	}
 	for i, device := range report.Vulkan {
 		devices[i] = schema.VulkanDevice{
 			Name:     device.Name,

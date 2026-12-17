@@ -82,7 +82,7 @@ func TestTargetDescription(t *testing.T) {
 
 		t.Run("shows unavailable when vulkaninfo could not report devices", func(t *testing.T) {
 			report := fact.TargetReport{}
-			toPrint := views.TargetDescription{Target: report.AsTarget(), VulkanUnavailable: true}
+			toPrint := views.TargetDescription{Target: report.AsTarget()}
 
 			out, err := toPrint.AsPlain(term.Palette{})
 
@@ -120,7 +120,17 @@ func TestTargetDescription(t *testing.T) {
 			}
 		})
 
-		t.Run("renders empty feature and remote processor lists as arrays", func(t *testing.T) {
+		t.Run("includes an empty array when Vulkan discovery finds no devices", func(t *testing.T) {
+			report := fact.TargetReport{Vulkan: []fact.VulkanDevice{}}
+			description := views.TargetDescription{Target: report.AsTarget()}
+
+			out, err := description.AsJSON()
+
+			require.NoError(t, err)
+			assert.JSONEq(t, `{"cpu":[],"memory":{"total_kib":0},"remoteproc":[],"vulkan_device":[]}`, out)
+		})
+
+		t.Run("omits unavailable Vulkan data and keeps empty processor and feature arrays", func(t *testing.T) {
 			report := fact.TargetReport{CPU: []fact.CPU{{Name: "Unknown"}}}
 			toPrint := views.TargetDescription{Target: report.AsTarget()}
 			var out bytes.Buffer
@@ -128,7 +138,7 @@ func TestTargetDescription(t *testing.T) {
 			err := views.Print(toPrint, &out, term.JSON)
 
 			require.NoError(t, err)
-			assert.JSONEq(t, `{"cpu":[{"name":"Unknown","cores":0,"features":[]}],"memory":{"total_kib":0},"vulkan_device":[],"remoteproc":[]}`, out.String())
+			assert.JSONEq(t, `{"cpu":[{"name":"Unknown","cores":0,"features":[]}],"memory":{"total_kib":0},"remoteproc":[]}`, out.String())
 		})
 	})
 }

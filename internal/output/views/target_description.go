@@ -11,9 +11,8 @@ import (
 )
 
 type TargetDescription struct {
-	Target            *schema.Target
-	VulkanUnavailable bool
-	AllFeatures       bool
+	Target      *schema.Target
+	AllFeatures bool
 }
 
 func (d TargetDescription) AsJSON() (string, error) {
@@ -42,7 +41,7 @@ const targetDescriptionTemplate = `
 {{ factLine " Name: " (printf "target.remoteproc[%d].name" $i) }}
 {{- end }}
 
-{{ if vulkanUnavailable }}{{ header "Vulkan devices (unavailable)" }}
+{{ if eq .VulkanDevice nil }}{{ header "Vulkan devices (unavailable)" }}
  {{ gray "Check that vulkaninfo is installed and working on the target." }}
 {{- else }}{{ header (printf "Vulkan devices (%d)" (len .VulkanDevice)) }}{{ end }}
 {{- range $i, $device := .VulkanDevice }}
@@ -60,9 +59,8 @@ func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
 		return fmt.Sprintf("%s%v  %s", p.Color(term.Gray, label), value, p.Color(term.Dim, path))
 	}
 	funcs := template.FuncMap{
-		"vulkanUnavailable": func() bool { return d.VulkanUnavailable },
-		"header":            func(s string) string { return term.Header(s, p) },
-		"gray":              func(s string) string { return p.Color(term.Gray, s) },
+		"header": func(s string) string { return term.Header(s, p) },
+		"gray":   func(s string) string { return p.Color(term.Gray, s) },
 		"hexIDLine": func(label, path string, id int64) string {
 			return line(label, path, fmt.Sprintf("0x%04x", id))
 		},

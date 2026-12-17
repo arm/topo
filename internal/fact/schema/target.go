@@ -5,7 +5,7 @@ type Target struct {
 	CPU          []CPU             `json:"cpu"`
 	Memory       Memory            `json:"memory"`
 	Remoteproc   []RemoteProcessor `json:"remoteproc"`
-	VulkanDevice []VulkanDevice    `json:"vulkan_device"`
+	VulkanDevice []VulkanDevice    `json:"vulkan_device,omitzero"`
 }
 
 func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor, vulkanDevices []VulkanDevice) *Target {
@@ -16,7 +16,7 @@ func NewTarget(cpus []CPU, memory Memory, remoteproc []RemoteProcessor, vulkanDe
 		CPU:          emptyIfNil(cpus),
 		Memory:       memory,
 		Remoteproc:   emptyIfNil(remoteproc),
-		VulkanDevice: emptyIfNil(vulkanDevices),
+		VulkanDevice: vulkanDevices,
 	}
 }
 
