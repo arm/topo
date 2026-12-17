@@ -20,18 +20,12 @@ type ProjectWithCompatibility struct {
 	Project
 	Compatibility       CompatibilityStatus            `json:"compatibility,omitempty"`
 	CheckedRequirements []RequirementWithCompatibility `json:"checked_requirements,omitempty"`
-	CheckedFeatures     []FeatureWithCompatibility     `json:"-"`
 }
 
 type RequirementWithCompatibility struct {
 	Requirement
 	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 	Error         string              `json:"error,omitempty"`
-}
-
-type FeatureWithCompatibility struct {
-	Feature       string              `json:"feature"`
-	Compatibility CompatibilityStatus `json:"compatibility,omitempty"`
 }
 
 func annotateRequirements(evaluate func(string) (bool, error), requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
@@ -63,45 +57,9 @@ func annotateRequirements(evaluate func(string) (bool, error), requirements []Re
 func evaluateRequirement(source string, evaluate func(string) (bool, error)) (bool, error) {
 	source = strings.TrimSpace(source)
 	if !strings.HasPrefix(source, "{{") || !strings.HasSuffix(source, "}}") {
-		return false, fmt.Errorf("requirement expression %q must be wrapped in {{ ... }}", source)
+		return false, fmt.Errorf("requirement condition %q must be wrapped in {{ ... }}", source)
 	}
 	return evaluate(strings.TrimSpace(source[2 : len(source)-2]))
-}
-
-func annotateFeatures(supported map[string]bool, features []string) []FeatureWithCompatibility {
-	if len(features) == 0 {
-		return nil
-	}
-	checked := make([]FeatureWithCompatibility, len(features))
-	for i, feature := range features {
-		checked[i].Feature = feature
-		if supported == nil {
-			continue
-		}
-		if supported[strings.ToLower(strings.TrimSpace(feature))] {
-			checked[i].Compatibility = CompatibilitySupported
-		} else {
-			checked[i].Compatibility = CompatibilityUnsupported
-		}
-	}
-	return checked
-}
-
-func supportedFeatures(targetFacts fact.TargetReport) map[string]bool {
-	supported := make(map[string]bool)
-	features := map[string]string{"asimd": "neon", "sve": "sve", "sve2": "sve2", "sme": "sme", "sme2": "sme2"}
-	for _, processor := range targetFacts.CPU {
-		for _, flag := range processor.Features {
-			if feature, known := features[flag]; known {
-				supported[feature] = true
-			}
-		}
-	}
-	if len(targetFacts.Remoteproc) > 0 {
-		supported["remoteproc"] = true
-		supported["remoteproc-runtime"] = true
-	}
-	return supported
 }
 
 func AnnotateRequirementsCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
@@ -118,31 +76,6 @@ func AnnotateRequirementsCompatibility(targetFacts *fact.TargetReport, projects 
 			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(evaluate, project.Requirements)
 		}
 	}
-	return checked
-}
-
-func AnnotateFeatureCompatibility(targetFacts *fact.TargetReport, projects []Project) []ProjectWithCompatibility {
-	if targetFacts == nil {
-		return withCompatibility(projects)
-	}
-
-	supported := supportedFeatures(*targetFacts)
-	checked := make([]ProjectWithCompatibility, len(projects))
-	for i, project := range projects {
-		checked[i].Project = project
-		checked[i].Compatibility = CompatibilitySupported
-		if len(project.Features) > 0 {
-			checked[i].CheckedFeatures = annotateFeatures(supported, project.Features)
-			checked[i].Compatibility = CompatibilityUnsupported
-			for _, feature := range checked[i].CheckedFeatures {
-				if feature.Compatibility == CompatibilitySupported {
-					checked[i].Compatibility = CompatibilitySupported
-					break
-				}
-			}
-		}
-	}
-
 	return checked
 }
 

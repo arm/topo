@@ -29,9 +29,7 @@ type CatalogDocument struct {
 
 type ProjectElement struct {
 	Description string `json:"description"`
-	// This property is deprecated and may be ignored.
-	Features []string `json:"features"`
-	Name     string   `json:"name"`
+	Name        string `json:"name"`
 	// Optional dictionary of parameter definitions used for parameterized projects.
 	Parameters map[string]ParameterValue `json:"parameters,omitempty"`
 	// Git ref to use when fetching the project repository.
@@ -45,9 +43,6 @@ type ProjectElement struct {
 
 // Parameter definition.
 type ParameterValue struct {
-	// The default value declared for this parameter. This property is deprecated and may be
-	// ignored.
-	Default *string `json:"default,omitempty"`
 	// Context displayed in user prompts.
 	Description *string `json:"description,omitempty"`
 	// Hint text displayed in help and prompts.
@@ -55,9 +50,6 @@ type ParameterValue struct {
 	// Advisory metadata that implementations may use to discover, filter, or suggest suitable
 	// parameter values. Unknown hint keys should be ignored.
 	Hints *Hints `json:"hints,omitempty"`
-	// Whether the project requires a value for this parameter. This property is deprecated and
-	// may be ignored.
-	Required *bool `json:"required,omitempty"`
 }
 
 // Advisory metadata that implementations may use to discover, filter, or suggest suitable
@@ -66,8 +58,8 @@ type Hints struct {
 }
 
 type Requirement struct {
-	Description *string `json:"description,omitempty"`
 	Condition   string  `json:"condition"`
+	Description *string `json:"description,omitempty"`
 }
 
 type Schema string
