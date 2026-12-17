@@ -160,26 +160,36 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Empty(t, got)
 		assert.Equal(t, "arm64", prompt.Initial)
 		assert.Contains(t, prompt.Content, "   i Detected on target: aarch64")
-		assert.Equal(t, []term.PromptAction{term.NewForegroundAction(term.CtrlR, "aarch64")}, prompt.Actions)
 	})
 
-	t.Run("offers Ctrl+R only when the input differs from the detected value", func(t *testing.T) {
-		var prompt term.Prompt
-		prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_ARCH": new("aarch64")})
-		resolver := parameter.NewInteractiveResolver(
-			t.Context(), recordPrompt(&prompt), term.Palette{}, prefillResolver, nil, false,
-		)
-		parameters := []parameter.Parameter{{Name: "DEVICE_ARCH", ExistingValue: new("arm64")}}
+	for _, test := range []struct {
+		name        string
+		existing    *string
+		detected    *string
+		wantInitial string
+	}{
+		{name: "restores a configured value", existing: new("arm64"), wantInitial: "arm64"},
+		{name: "restores a detected value", detected: new("aarch64"), wantInitial: "aarch64"},
+		{name: "restores the configured value over the detected alternative", existing: new("arm64"), detected: new("aarch64"), wantInitial: "arm64"},
+		{name: "restores a configured empty value", existing: new(""), wantInitial: ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var prompt term.Prompt
+			prefillResolver := parameter.NewStaticResolver(parameter.Changes{"DEVICE_ARCH": test.detected})
+			resolver := parameter.NewInteractiveResolver(
+				t.Context(), recordPrompt(&prompt), term.Palette{}, prefillResolver, nil, false,
+			)
+			parameters := []parameter.Parameter{{Name: "DEVICE_ARCH", ExistingValue: test.existing}}
 
-		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
-		require.NoError(t, err)
+			_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
-		hintForExistingValue := prompt.Hint("arm64", "")
-		hintForDetectedValue := prompt.Hint("aarch64", "")
-
-		assert.Equal(t, "   Press Enter to continue · Ctrl+R to use detected value · Ctrl+C to cancel", hintForExistingValue)
-		assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", hintForDetectedValue)
-	})
+			require.NoError(t, err)
+			assert.Equal(t, test.wantInitial, prompt.Initial)
+			assert.Equal(t, []term.PromptAction{term.NewForegroundAction(term.CtrlR, test.wantInitial)}, prompt.Actions)
+			assert.Equal(t, "   Press Enter to continue · Ctrl+R to restore initial value · Ctrl+C to cancel", prompt.Hint("edited", ""))
+			assert.Equal(t, "   Press Enter to continue · Ctrl+C to cancel", prompt.Hint(test.wantInitial, ""))
+		})
+	}
 
 	t.Run("offers Ctrl+O for a literal URL without a target", func(t *testing.T) {
 		var prompt term.Prompt
