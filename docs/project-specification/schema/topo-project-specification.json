@@ -27,6 +27,27 @@
                 "type": "string"
               }
             },
+            "requirements": {
+              "type": "array",
+              "description": "Conditions a target must satisfy to support the Project.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "description": "Human-readable explanation of the requirement."
+                  },
+                  "condition": {
+                    "type": "string",
+                    "description": "A CEL expression enclosed in {{ ... }} that must evaluate to a boolean.",
+                    "pattern": "^\\s*\\{\\{\\s*\\S[\\s\\S]*\\}\\}\\s*$",
+                    "examples": ["{{ target.memory.total_kib >= 4194304 }}"]
+                  }
+                },
+                "required": ["condition"],
+                "additionalProperties": false
+              }
+            },
             "deployment_success_message": {
               "type": "string",
               "description": "Message displayed after a successful deployment. Supports Compose interpolation. Topo provides TOPO_TARGET and TOPO_TARGET_HOSTNAME when rendering this message. If omitted, a default message is shown."
@@ -49,6 +70,11 @@
                   "default": {
                     "type": "string",
                     "description": "Deprecated. Topo versions >11.0.1 ignore this property. Use defaulted env var interpolation in your Project's compose file instead e.g. `${DEFAULTED_PARAMETER:-default}`."
+                  },
+                  "source": {
+                    "type": ["string", "number", "boolean", "null"],
+                    "description": "Experimental. Topo resolves a literal value or substitutes CEL expressions enclosed in {{ ... }}. A null value leaves the source unset.",
+                    "examples": ["8080", "{{ target.memory.total_kib }}"]
                   },
                   "example": {
                     "type": "string",
