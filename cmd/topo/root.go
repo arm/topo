@@ -296,21 +296,19 @@ func newConfigurationResolver(
 	resolvers := []parameter.Resolver{cli}
 	interactive := promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin)
 	experimentalFeatures := experimentalFeaturesEnabled()
-	var factsResolver parameter.Resolver
 	evaluate := fact.FormatScalar(fact.NoTargetEvaluator)
 	if experimentalFeatures {
 		target, _ := lookupTarget(cmd)
 		if target.value != "" {
 			evaluate = fact.FormatScalar(fact.NewTargetEvaluator(runner.For(ssh.NewDestination(target.value))))
 		}
-		factsResolver = parameter.NewFactsResolver(cmd.Context(), evaluate)
 	}
 	if interactive {
 		resolvers = append(resolvers, parameter.NewInteractiveResolverForTerminal(
-			cmd.Context(), os.Stdin, output, factsResolver, evaluate, experimentalFeatures,
+			cmd.Context(), os.Stdin, output, evaluate, experimentalFeatures,
 		))
-	} else if factsResolver != nil {
-		resolvers = append(resolvers, factsResolver)
+	} else if experimentalFeatures {
+		resolvers = append(resolvers, parameter.NewFactsResolver(cmd.Context(), evaluate))
 	}
 	return parameter.NewStrictResolverChain(resolvers...), nil
 }

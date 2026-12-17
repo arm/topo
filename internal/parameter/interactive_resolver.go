@@ -2,12 +2,12 @@ package parameter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/arm/topo/internal/fact"
-	"github.com/arm/topo/internal/output/logger"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter/browser_picker"
 )
@@ -17,47 +17,37 @@ type InteractiveResolver struct {
 	ctx                  context.Context
 	readPrompt           func(term.Prompt) (string, error)
 	palette              term.Palette
-	prefillResolver      Resolver
 	evaluate             fact.ScalarEvaluator
 	experimentalFeatures bool
 }
 
 func NewInteractiveResolverForTerminal(
-	ctx context.Context, in, out *os.File, prefillResolver Resolver, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
+	ctx context.Context, in, out *os.File, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	readPrompt := func(prompt term.Prompt) (string, error) {
 		return term.ReadPrompt(in, out, prompt)
 	}
-	return NewInteractiveResolver(ctx, readPrompt, term.NewPaletteFor(out), prefillResolver, evaluate, experimentalFeatures)
+	return NewInteractiveResolver(ctx, readPrompt, term.NewPaletteFor(out), evaluate, experimentalFeatures)
 }
 
 func NewInteractiveResolver(
 	ctx context.Context, readPrompt func(term.Prompt) (string, error), palette term.Palette,
-	prefillResolver Resolver, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
+	evaluate fact.ScalarEvaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	return &InteractiveResolver{
 		ctx:                  ctx,
 		readPrompt:           readPrompt,
 		palette:              palette,
-		prefillResolver:      prefillResolver,
 		evaluate:             evaluate,
 		experimentalFeatures: experimentalFeatures,
 	}
 }
 
 func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) {
-	var detected Changes
-	if r.prefillResolver != nil {
-		var err error
-		detected, err = r.prefillResolver.Resolve(input)
-		if err != nil {
-			return nil, err
-		}
-	}
-
 	changes := Changes{}
 	for i, parameter := range input.Parameters {
-		detectedValue := detected[parameter.Name]
+		detectedValue, sourceErr := r.substitute(parameter.Source)
+		destination, pickerErr := r.substitute(parameter.BrowserPicker)
 		initial := ""
 		if parameter.ExistingValue != nil {
 			initial = *parameter.ExistingValue
@@ -82,21 +72,15 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 		if hasPrefill {
 			actions = append(actions, term.NewForegroundAction(term.CtrlR, initial))
 		}
-		offerBrowser := false
-		if picker := parameter.BrowserPicker; r.experimentalFeatures && picker != nil {
-			destination, err := Substitute(r.ctx, *picker, r.evaluate)
-			if err != nil {
-				logger.Warn(fmt.Sprintf("browser_picker unavailable for %s: %v", parameter.Name, err))
-			} else {
-				offerBrowser = true
-				actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
-					return browser_picker.Pick(ctx, destination, input.ProjectName)
-				}))
-			}
+		offerBrowser := destination != nil
+		if offerBrowser {
+			actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
+				return browser_picker.Pick(ctx, *destination, input.ProjectName)
+			}))
 		}
 		value, err := r.readPrompt(term.Prompt{
 			Validate: validate,
-			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, r.palette),
+			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, sourceErr, pickerErr, r.palette),
 			Hint: func(input, errorMsg string) string {
 				offerRestore := hasPrefill && input != initial
 				canSubmit := errorMsg == "" && validate(input) == nil
@@ -121,8 +105,19 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 	return changes, nil
 }
 
+func (r *InteractiveResolver) substitute(input *string) (*string, error) {
+	if !r.experimentalFeatures || input == nil {
+		return nil, nil
+	}
+	value, err := Substitute(r.ctx, *input, r.evaluate)
+	if err != nil {
+		return nil, err
+	}
+	return &value, nil
+}
+
 func formatParameterPromptContent(
-	parameter Parameter, number, total int, detectedValue *string, palette term.Palette,
+	parameter Parameter, number, total int, detectedValue *string, sourceErr, pickerErr error, palette term.Palette,
 ) []string {
 	progress := palette.Color(term.Dim, fmt.Sprintf("%d/%d", number, total))
 	lines := []string{fmt.Sprintf("   %s %s", progress, parameter.Name), ""}
@@ -146,6 +141,24 @@ func formatParameterPromptContent(
 	}
 	if detectedValue != nil {
 		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" Detected on target: "+*detectedValue)
+	}
+	noSourceTarget := errors.Is(sourceErr, fact.ErrNoTarget)
+	noPickerTarget := errors.Is(pickerErr, fact.ErrNoTarget)
+	if noSourceTarget || noPickerTarget {
+		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" No target selected. Target facts are unavailable.")
+	}
+	warning := "   " + palette.Color(term.Yellow, "!")
+	if sourceErr != nil && !noSourceTarget {
+		lines = append(lines, warning+" Unable to detect a value from the target:")
+		for line := range strings.SplitSeq(sourceErr.Error(), "\n") {
+			lines = append(lines, "     "+line)
+		}
+	}
+	if pickerErr != nil && !noPickerTarget {
+		lines = append(lines, warning+" Browser picker unavailable:")
+		for line := range strings.SplitSeq(pickerErr.Error(), "\n") {
+			lines = append(lines, "     "+line)
+		}
 	}
 	if number > 1 {
 		lines = append([]string{""}, lines...)
