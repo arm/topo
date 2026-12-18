@@ -67,7 +67,7 @@ type Hints struct {
 
 type Requirement struct {
 	Description *string `json:"description,omitempty"`
-	Expression  string  `json:"expression"`
+	Condition   string  `json:"condition"`
 }
 
 type Schema string
