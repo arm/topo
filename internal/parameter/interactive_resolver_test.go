@@ -40,7 +40,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				{Name: "HANGOUT"},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, false)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "> Bart", readyHint)
 		session.SendKeys(t, clearInput+"Lisa"+enter)
@@ -61,7 +61,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, false)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session, "> Marge", readyHint)
 		session.SendKeys(t, enter)
@@ -80,7 +80,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, false)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
@@ -99,7 +99,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, false)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session, "> Homer", readyHint)
 		session.SendKeys(t, clearInput+enter)
@@ -125,7 +125,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, false)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session,
 			"1/1 CHARACTER",
@@ -152,7 +152,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, false)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session, "Enter a value to continue · Ctrl+C to cancel")
 		session.SendKeys(t, enter)
@@ -177,7 +177,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, false)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
@@ -196,7 +196,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, true)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session,
 			"Detected on target: Springfield",
@@ -222,7 +222,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil, true)
+		session := startTerminalResolver(t, input, nil)
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
@@ -244,7 +244,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, input, nil, false)
+			session := startTerminalResolver(t, input, nil)
 
 			requirePromptContainsFragments(t, session, readyHint)
 			session.SendKeys(t, clearInput+"edited")
@@ -265,7 +265,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, input, nil, true)
+			session := startTerminalResolver(t, input, nil)
 
 			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
 			session.SendKeys(t, clearInput+"edited")
@@ -287,7 +287,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, input, nil, true)
+			session := startTerminalResolver(t, input, nil)
 
 			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
 			session.SendKeys(t, clearInput+"edited")
@@ -308,7 +308,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, input, nil, false)
+			session := startTerminalResolver(t, input, nil)
 
 			requirePromptContainsFragments(t, session, readyHint)
 			session.SendKeys(t, "edited")
@@ -347,7 +347,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 						},
 					},
 				}
-				session := startTerminalResolver(t, input, fact.FormatScalar(fact.NoTargetEvaluator), true)
+				session := startTerminalResolver(t, input, fact.FormatScalar(fact.NoTargetEvaluator))
 
 				requirePromptContainsFragments(t, session, test.hint)
 				session.SendKeys(t, "Pink frosted donut"+enter)
@@ -405,7 +405,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 						{Name: "MODEL", Source: test.source, BrowserPicker: test.picker},
 					},
 				}
-				session := startTerminalResolver(t, toResolve, test.evaluate, true)
+				session := startTerminalResolver(t, toResolve, test.evaluate)
 
 				requirePromptContainsFragments(t, session, test.message, readyHint)
 				session.SendKeys(t, enter)
@@ -438,7 +438,7 @@ type terminalResolverSession struct {
 }
 
 func startTerminalResolver(
-	t *testing.T, input parameter.ProjectParameters, evaluate fact.ScalarEvaluator, experimental bool,
+	t *testing.T, input parameter.ProjectParameters, evaluate fact.ScalarEvaluator,
 ) *terminalResolverSession {
 	t.Helper()
 	t.Setenv("NO_COLOR", "1")
@@ -465,7 +465,7 @@ func startTerminalResolver(
 		_, err := io.Copy(session, testEnd)
 		readerDone <- err
 	}()
-	resolver := parameter.NewInteractiveResolver(t.Context(), resolverEnd, resolverEnd, evaluate, experimental)
+	resolver := parameter.NewInteractiveResolver(t.Context(), resolverEnd, resolverEnd, evaluate, true)
 	go func() {
 		defer close(session.done)
 		session.values, session.err = resolver.Resolve(input)
