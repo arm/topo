@@ -21,23 +21,15 @@ type InteractiveResolver struct {
 	experimentalFeatures bool
 }
 
-func NewInteractiveResolverForTerminal(
+func NewInteractiveResolver(
 	ctx context.Context, in, out *os.File, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
-	readPrompt := func(prompt term.Prompt) (string, error) {
-		return term.ReadPrompt(in, out, prompt)
-	}
-	return NewInteractiveResolver(ctx, readPrompt, term.NewPaletteFor(out), evaluate, experimentalFeatures)
-}
-
-func NewInteractiveResolver(
-	ctx context.Context, readPrompt func(term.Prompt) (string, error), palette term.Palette,
-	evaluate fact.ScalarEvaluator, experimentalFeatures bool,
-) *InteractiveResolver {
 	return &InteractiveResolver{
-		ctx:                  ctx,
-		readPrompt:           readPrompt,
-		palette:              palette,
+		ctx: ctx,
+		readPrompt: func(prompt term.Prompt) (string, error) {
+			return term.ReadPrompt(in, out, prompt)
+		},
+		palette:              term.NewPaletteFor(out),
 		evaluate:             evaluate,
 		experimentalFeatures: experimentalFeatures,
 	}
