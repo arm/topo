@@ -74,6 +74,22 @@ func TestProjectList(t *testing.T) {
     Error: invalid expression`)
 	})
 
+	t.Run("indents every line of a requirement error without changing caret alignment", func(t *testing.T) {
+		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "{{ target. }}"}
+		projects := views.ProjectList{{
+			Project: catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
+			CheckedRequirements: []catalog.RequirementWithCompatibility{{
+				Requirement: requirement, Compatibility: catalog.CompatibilityError,
+				Error: "invalid expression\n | target.\n | .......^",
+			}},
+		}}
+
+		plain, err := projects.AsPlain(term.Palette{})
+
+		require.NoError(t, err)
+		assert.Contains(t, plain, "  ! CPU support\n    Error: invalid expression\n     | target.\n     | .......^\n")
+	})
+
 	t.Run("prints legacy features without a target", func(t *testing.T) {
 		projects := views.ProjectList{{Project: catalog.Project{
 			Name: "legacy", URL: "url.git", Features: []string{"SVE", "NEON"},

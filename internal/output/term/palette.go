@@ -10,6 +10,7 @@ const (
 	Bold    = "\033[1m"
 	Dim     = "\033[2;90m"
 	Gray    = "\033[90m"
+	White   = "\033[37m"
 	Green   = "\033[32m"
 	Yellow  = "\033[33m"
 	Blue    = "\033[34m"
