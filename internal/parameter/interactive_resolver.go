@@ -77,8 +77,9 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			return nil
 		}
 		var actions []term.PromptAction
-		if detectedValue != nil {
-			actions = append(actions, term.NewForegroundAction(term.CtrlR, *detectedValue))
+		hasPrefill := parameter.ExistingValue != nil || detectedValue != nil
+		if hasPrefill {
+			actions = append(actions, term.NewForegroundAction(term.CtrlR, initial))
 		}
 		offerBrowser := false
 		if picker := parameter.BrowserPicker; r.experimentalFeatures && picker != nil {
@@ -94,9 +95,9 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			Validate: validate,
 			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, r.palette),
 			Hint: func(input, errorMsg string) string {
-				offerDetectedValue := detectedValue != nil && input != *detectedValue
+				offerRestore := hasPrefill && input != initial
 				canSubmit := errorMsg == "" && validate(input) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, offerDetectedValue, offerBrowser, r.palette)
+				return formatParameterPromptHint(errorMsg, canSubmit, offerRestore, offerBrowser, r.palette)
 			},
 			Initial: initial,
 			Prefix:  "   " + r.palette.Color(term.Magenta, ">") + " ",
@@ -150,7 +151,7 @@ func formatParameterPromptContent(
 }
 
 func formatParameterPromptHint(
-	errorMsg string, canSubmit, offerDetectedValue, offerBrowser bool, palette term.Palette,
+	errorMsg string, canSubmit, offerRestore, offerBrowser bool, palette term.Palette,
 ) string {
 	var message string
 	switch {
@@ -161,8 +162,8 @@ func formatParameterPromptHint(
 	default:
 		message = palette.Color(term.Dim, "Enter a value to continue")
 	}
-	if offerDetectedValue {
-		message += palette.Color(term.Dim, " · Ctrl+R to use detected value")
+	if offerRestore {
+		message += palette.Color(term.Dim, " · Ctrl+R to restore initial value")
 	}
 	if offerBrowser {
 		message += palette.Color(term.Dim, " · Ctrl+O to choose in browser")
