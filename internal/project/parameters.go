@@ -83,7 +83,8 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, *stri
 	}
 
 	parameters := make([]parameter.Parameter, 0, len(raw.Metadata.Parameters))
-	for name, fields := range raw.Metadata.Parameters {
+	for _, fields := range raw.Metadata.Parameters {
+		name := fields.Name
 		param := parameter.Parameter{Name: name, Description: fields.Description, Example: fields.Example}
 		if fields.Source.Kind != 0 {
 			if err := fields.Source.Decode(&param.Source); err != nil {
@@ -147,12 +148,47 @@ type parameterFile struct {
 }
 
 type parameterMetadata struct {
-	Name       *string                    `yaml:"name"`
-	Parameters map[string]parameterFields `yaml:"parameters,omitempty"`
-	Args       map[string]parameterFields `yaml:"args,omitempty"`
+	Name       *string               `yaml:"name"`
+	Parameters parameterDeclarations `yaml:"parameters,omitempty"`
+	Args       parameterDeclarations `yaml:"args,omitempty"`
+}
+
+type parameterDeclarations []parameterFields
+
+func (declarations *parameterDeclarations) UnmarshalYAML(node *yaml.Node) error {
+	var entries map[string]yaml.Node
+	if err := node.Decode(&entries); err != nil {
+		return err
+	}
+
+	// Decode as a map to retain YAML merge precedence, then recover source order.
+	names := make([]string, 0, len(entries))
+	for name := range entries {
+		names = append(names, name)
+	}
+	slices.SortFunc(names, func(a, b string) int {
+		left, right := entries[a], entries[b]
+		if order := cmp.Compare(left.Line, right.Line); order != 0 {
+			return order
+		}
+		return cmp.Compare(left.Column, right.Column)
+	})
+
+	ordered := make(parameterDeclarations, 0, len(entries))
+	for _, name := range names {
+		entry := entries[name]
+		fields := parameterFields{Name: name}
+		if err := entry.Decode(&fields); err != nil {
+			return err
+		}
+		ordered = append(ordered, fields)
+	}
+	*declarations = ordered
+	return nil
 }
 
 type parameterFields struct {
+	Name          string    `yaml:"-"`
 	Source        yaml.Node `yaml:"source,omitempty"`
 	BrowserPicker yaml.Node `yaml:"browser_picker,omitempty"`
 	Description   string    `yaml:"description"`

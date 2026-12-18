@@ -14,7 +14,7 @@ import (
 )
 
 func TestLoadParameters(t *testing.T) {
-	t.Run("loads parameter metadata", func(t *testing.T) {
+	t.Run("loads parameter metadata in declaration order", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MEMORY_KIB:
@@ -28,7 +28,7 @@ func TestLoadParameters(t *testing.T) {
 		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		assert.ElementsMatch(t, []parameter.Parameter{
+		assert.Equal(t, []parameter.Parameter{
 			{
 				Name:        "MEMORY_KIB",
 				Description: "Total target memory in KiB",
@@ -344,16 +344,15 @@ x-topo:
 		}}, projectParameters.Parameters)
 	})
 
-	t.Run("loads legacy args as parameters", func(t *testing.T) {
+	t.Run("loads legacy args in declaration order", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
-  args:
-    PORT: {}
+  args: {PORT: {}, HOST: {}}
 `)
 
 		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{Name: "PORT"}}, projectParameters.Parameters)
+		assert.Equal(t, []parameter.Parameter{{Name: "PORT"}, {Name: "HOST"}}, projectParameters.Parameters)
 	})
 
 	t.Run("prefers parameters over legacy args", func(t *testing.T) {
@@ -376,18 +375,18 @@ x-topo:
   example: "8080"
 x-topo:
   parameters:
-    ORIGINAL: *defaults
     OVERRIDE:
       <<: *defaults
       example: "9000"
+    ORIGINAL: *defaults
 `)
 
 		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
-		assert.ElementsMatch(t, []parameter.Parameter{
-			{Name: "ORIGINAL", Description: "HTTP port", Example: "8080"},
+		assert.Equal(t, []parameter.Parameter{
 			{Name: "OVERRIDE", Description: "HTTP port", Example: "9000"},
+			{Name: "ORIGINAL", Description: "HTTP port", Example: "8080"},
 		}, projectParameters.Parameters)
 	})
 
@@ -441,15 +440,28 @@ x-topo:
 		}, declarations)
 	})
 
-	t.Run("later Compose files override duplicate parameter declarations", func(t *testing.T) {
-		testutil.RequireUnsetenv(t, "TOPO_TEST_PARAMETER")
-		base := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    TOPO_TEST_PARAMETER: {description: Original}\n")
-		override := testutil.RequireWriteComposeFile(t, t.TempDir(), "x-topo:\n  parameters:\n    TOPO_TEST_PARAMETER: {description: Updated}\n")
+	t.Run("later Compose files override parameters without moving them", func(t *testing.T) {
+		base := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    FIRST: {description: Original}
+    SECOND: {}
+`)
+		override := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
+  parameters:
+    FOURTH: {}
+    FIRST: {description: Updated}
+    THIRD: {}
+`)
 
 		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{base, override}})
 
 		require.NoError(t, err)
-		assert.Equal(t, []parameter.Parameter{{Name: "TOPO_TEST_PARAMETER", Description: "Updated"}}, projectParameters.Parameters)
+		assert.Equal(t, []parameter.Parameter{
+			{Name: "FIRST", Description: "Updated"},
+			{Name: "SECOND"},
+			{Name: "FOURTH"},
+			{Name: "THIRD"},
+		}, projectParameters.Parameters)
 	})
 
 	t.Run("discovers parameter references in later Compose files", func(t *testing.T) {
