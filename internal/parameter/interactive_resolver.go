@@ -15,7 +15,7 @@ import (
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
 type InteractiveResolver struct {
 	ctx                  context.Context
-	readPrompt           func(term.Prompt) (string, error)
+	in, out              *os.File
 	palette              term.Palette
 	evaluate             fact.ScalarEvaluator
 	experimentalFeatures bool
@@ -25,10 +25,9 @@ func NewInteractiveResolver(
 	ctx context.Context, in, out *os.File, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
 ) *InteractiveResolver {
 	return &InteractiveResolver{
-		ctx: ctx,
-		readPrompt: func(prompt term.Prompt) (string, error) {
-			return term.ReadPrompt(in, out, prompt)
-		},
+		ctx:                  ctx,
+		in:                   in,
+		out:                  out,
 		palette:              term.NewPaletteFor(out),
 		evaluate:             evaluate,
 		experimentalFeatures: experimentalFeatures,
@@ -70,7 +69,7 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 				return browser_picker.Pick(ctx, *destination, input.ProjectName)
 			}))
 		}
-		value, err := r.readPrompt(term.Prompt{
+		value, err := term.ReadPrompt(r.in, r.out, term.Prompt{
 			Validate: validate,
 			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, sourceErr, pickerErr, r.palette),
 			Hint: func(input, errorMsg string) string {
