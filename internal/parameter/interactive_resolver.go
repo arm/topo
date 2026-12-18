@@ -139,26 +139,32 @@ func formatParameterPromptContent(
 	if len(lines) > 2 {
 		lines = append(lines, "")
 	}
-	if detectedValue != nil {
-		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" Detected on target: "+*detectedValue)
-	}
 	noSourceTarget := errors.Is(sourceErr, fact.ErrNoTarget)
 	noPickerTarget := errors.Is(pickerErr, fact.ErrNoTarget)
-	if noSourceTarget || noPickerTarget {
-		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" No target selected. Target facts are unavailable.")
-	}
+	hasWarnings := false
 	warning := "   " + palette.Color(term.Yellow, "!")
 	if sourceErr != nil && !noSourceTarget {
+		hasWarnings = true
 		lines = append(lines, warning+" Unable to detect a value from the target:")
 		for line := range strings.SplitSeq(sourceErr.Error(), "\n") {
-			lines = append(lines, "     "+line)
+			lines = append(lines, "       "+line)
 		}
 	}
 	if pickerErr != nil && !noPickerTarget {
+		hasWarnings = true
 		lines = append(lines, warning+" Browser picker unavailable:")
 		for line := range strings.SplitSeq(pickerErr.Error(), "\n") {
-			lines = append(lines, "     "+line)
+			lines = append(lines, "       "+line)
 		}
+	}
+	if hasWarnings {
+		lines = append(lines, "")
+	}
+	if noSourceTarget || noPickerTarget {
+		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" No target selected. Target facts are unavailable.")
+	}
+	if detectedValue != nil {
+		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" Detected on target: "+*detectedValue)
 	}
 	if number > 1 {
 		lines = append([]string{""}, lines...)
