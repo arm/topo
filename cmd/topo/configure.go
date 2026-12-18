@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 
 	"github.com/arm/topo/internal/env"
-	"github.com/arm/topo/internal/migrate"
-	"github.com/arm/topo/internal/output/logger"
 	"github.com/arm/topo/internal/project"
 	"github.com/spf13/cobra"
 )
@@ -37,30 +35,9 @@ interactive prompts.`,
 		if err != nil {
 			return err
 		}
-		composeFilePath := composeFiles[0]
-
-		if migrateToEnv(cmd) {
-			if len(composeFiles) != 1 {
-				return fmt.Errorf("--migrate-to-env requires exactly one Compose file")
-			}
-			err := migrate.ToEnv(composeFilePath)
-			if err != nil {
-				return err
-			}
-			logger.Info(fmt.Sprintf("successfully migrated %q to be parameterized from %q", composeFilePath, env.DefaultFilename))
-			return nil
-		}
-
 		envFiles, err := getEnvFiles(cmd)
 		if err != nil {
 			return err
-		}
-		usesLiteralBuildArgs, err := migrate.UsesLiteralBuildArgConfiguration(composeFilePath)
-		if err != nil {
-			return err
-		}
-		if usesLiteralBuildArgs {
-			return fmt.Errorf("this project appears to use the parameter format supported by Topo versions older than 14.0.0. Try running 'topo configure --migrate-to-env', then retry configuration")
 		}
 
 		outputPath, err := cmd.Flags().GetString("output")
@@ -91,7 +68,7 @@ interactive prompts.`,
 		}
 
 		if outputPath == "-" {
-			content, err := env.ToString(changes, env.EncodeOptions{})
+			content, err := env.ToString(changes)
 			if err != nil {
 				return fmt.Errorf("failed to encode env file content: %w", err)
 			}
@@ -100,7 +77,7 @@ interactive prompts.`,
 			}
 			return nil
 		}
-		return env.UpdateFile(outputPath, changes, env.EncodeOptions{})
+		return env.UpdateFile(outputPath, changes)
 	},
 }
 
@@ -113,6 +90,5 @@ func init() {
 	configureCmd.Flags().StringP("output", "o", env.DefaultFilename, fmt.Sprintf("env file to update, preserving existing entries (default: %s beside the last Compose file). Use - to print resolved values to stdout", env.DefaultFilename))
 	addComposeFileFlag(configureCmd)
 	addEnvFileFlag(configureCmd)
-	addMigrateToEnvFlag(configureCmd)
 	rootCmd.AddCommand(configureCmd)
 }
