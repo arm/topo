@@ -15,7 +15,7 @@ func getFuncMap(palette term.Palette) template.FuncMap {
 		"bold":              func(s string) string { return palette.Color(term.Bold, s) },
 		"label":             func(s string) string { return palette.Color(term.Gray, s) },
 		"divider":           func() string { return palette.Color(term.Dim, strings.Repeat("─", projectWidth)) },
-		"red":               func(s string) string { return palette.Color(term.Red, s) },
+		"yellow":            func(s string) string { return palette.Color(term.Yellow, s) },
 		"compatibilityMark": func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, palette) },
 		"cloneSource":       func(project catalog.ProjectWithCompatibility) string { return cloneSource(project, palette) },
 	}
@@ -25,7 +25,7 @@ func getFuncMap(palette term.Palette) template.FuncMap {
 
 func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) string {
 	if c == catalog.CompatibilityError {
-		return palette.Color(term.Red, "!")
+		return palette.Color(term.Yellow, "!")
 	}
 	if c == catalog.CompatibilitySupported {
 		return palette.Color(term.Green, "✓")

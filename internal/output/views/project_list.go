@@ -40,7 +40,7 @@ const projectListTemplate = `{{ range $i, $_ := . }}{{ if $i }}
     {{- range .CheckedRequirements }}
   {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Condition }}
       {{- if .Error }}
-    {{ red (printf "Error: %s" .Error) }}
+    {{ yellow (printf "Error: %s" .Error) }}
       {{- end }}
     {{- end }}
   {{- else }}
