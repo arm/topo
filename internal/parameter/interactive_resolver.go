@@ -9,7 +9,6 @@ import (
 
 	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
-	"github.com/arm/topo/internal/parameter/browser_picker"
 )
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
@@ -38,7 +37,6 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 	changes := Changes{}
 	for i, parameter := range input.Parameters {
 		detectedValue, sourceErr := r.substitute(parameter.Source)
-		destination, pickerErr := r.substitute(parameter.BrowserPicker)
 		initial := ""
 		if parameter.ExistingValue != nil {
 			initial = *parameter.ExistingValue
@@ -58,28 +56,15 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			}
 			return nil
 		}
-		var actions []term.PromptAction
-		hasPrefill := parameter.ExistingValue != nil || detectedValue != nil
-		if hasPrefill {
-			actions = append(actions, term.NewForegroundAction(term.CtrlR, initial))
-		}
-		offerBrowser := destination != nil
-		if offerBrowser {
-			actions = append(actions, term.NewBackgroundAction(term.CtrlO, func(ctx context.Context) (string, error) {
-				return browser_picker.Pick(ctx, *destination, input.ProjectName)
-			}))
-		}
 		value, err := term.ReadPrompt(r.in, r.out, term.Prompt{
 			Validate: validate,
-			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, sourceErr, pickerErr, r.palette),
+			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, sourceErr, r.palette),
 			Hint: func(input, errorMsg string) string {
-				offerRestore := hasPrefill && input != initial
 				canSubmit := errorMsg == "" && validate(input) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, offerRestore, offerBrowser, r.palette)
+				return formatParameterPromptHint(errorMsg, canSubmit, r.palette)
 			},
 			Initial: initial,
 			Prefix:  "   " + r.palette.Color(term.Magenta, ">") + " ",
-			Actions: actions,
 		})
 		if err != nil {
 			return nil, err
@@ -108,7 +93,7 @@ func (r *InteractiveResolver) substitute(input *string) (*string, error) {
 }
 
 func formatParameterPromptContent(
-	parameter Parameter, number, total int, detectedValue *string, sourceErr, pickerErr error, palette term.Palette,
+	parameter Parameter, number, total int, detectedValue *string, sourceErr error, palette term.Palette,
 ) []string {
 	progress := palette.Color(term.Dim, fmt.Sprintf("%d/%d", number, total))
 	lines := []string{fmt.Sprintf("   %s %s", progress, parameter.Name), ""}
@@ -131,34 +116,17 @@ func formatParameterPromptContent(
 		lines = append(lines, "")
 	}
 	noSourceTarget := errors.Is(sourceErr, fact.ErrNoTarget)
-	noPickerTarget := errors.Is(pickerErr, fact.ErrNoTarget)
-	hasWarnings := false
-	warning := "   " + palette.Color(term.Yellow, "!")
 	if sourceErr != nil && !noSourceTarget {
-		hasWarnings = true
+		warning := "   " + palette.Color(term.Yellow, "!")
 		lines = append(lines, warning+" Unable to detect a value from the target:")
 		for line := range strings.SplitSeq(sourceErr.Error(), "\n") {
 			lines = append(lines, "       "+line)
 		}
-	}
-	if pickerErr != nil && !noPickerTarget {
-		hasWarnings = true
-		lines = append(lines, warning+" Browser picker unavailable:")
-		for line := range strings.SplitSeq(pickerErr.Error(), "\n") {
-			lines = append(lines, "       "+line)
-		}
-	}
-	if hasWarnings {
 		lines = append(lines, "")
 	}
 	info := "   " + palette.Color(term.Blue, "i") + " "
-	switch {
-	case noSourceTarget && noPickerTarget:
-		lines = append(lines, info+"Select a target to detect a value automatically or use the browser picker.")
-	case noSourceTarget:
+	if noSourceTarget {
 		lines = append(lines, info+"Select a target to detect a value automatically.")
-	case noPickerTarget:
-		lines = append(lines, info+"Select a target to use the browser picker.")
 	}
 	if detectedValue != nil {
 		lines = append(lines, info+"Detected on target: "+*detectedValue)
@@ -169,9 +137,7 @@ func formatParameterPromptContent(
 	return lines
 }
 
-func formatParameterPromptHint(
-	errorMsg string, canSubmit, offerRestore, offerBrowser bool, palette term.Palette,
-) string {
+func formatParameterPromptHint(errorMsg string, canSubmit bool, palette term.Palette) string {
 	var message string
 	switch {
 	case errorMsg != "":
@@ -180,12 +146,6 @@ func formatParameterPromptHint(
 		message = palette.Color(term.Dim, "Press Enter to continue")
 	default:
 		message = palette.Color(term.Dim, "Enter a value to continue")
-	}
-	if offerRestore {
-		message += palette.Color(term.Dim, " · Ctrl+R to restore initial value")
-	}
-	if offerBrowser {
-		message += palette.Color(term.Dim, " · Ctrl+O to choose in browser")
 	}
 	return "   " + message + palette.Color(term.Dim, " · Ctrl+C to cancel")
 }

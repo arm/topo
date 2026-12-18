@@ -2,7 +2,6 @@ package term
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -21,7 +20,6 @@ type Prompt struct {
 	Validate func(input string) error // A non-nil error blocks submission and is shown in the hint.
 	Content  []string
 	Hint     func(input, errorMsg string) string
-	Actions  []PromptAction
 }
 
 func ReadPrompt(
@@ -89,66 +87,18 @@ func readPromptInput(editor *readline.Instance, prompt Prompt) (string, error) {
 	errorMsg.Store("")
 	editor.Config.SetPainter(promptPainter{prompt, editor.Config.FuncGetWidth, &errorMsg, &input})
 
-	// Serialize action completion with shortcut handling, especially the Enter
-	// that validates the buffer and hands it to readline for submission.
-	var promptUpdateLock sync.Mutex
-	var cancelBackgroundAction context.CancelFunc
-	defer func() {
-		promptUpdateLock.Lock()
-		if cancelBackgroundAction != nil {
-			cancelBackgroundAction()
-		}
-		promptUpdateLock.Unlock()
-	}()
-
 	editor.Config.FuncFilterInputRune = func(key rune) (rune, bool) {
-		promptUpdateLock.Lock()
-		defer promptUpdateLock.Unlock()
 		errorMsg.Store("")
-		for _, action := range prompt.Actions {
-			if action.key != key {
-				continue
-			}
-			switch action.kind {
-			case foregroundAction:
-				editor.Operation.SetBuffer(action.value)
-			case backgroundAction:
-				if cancelBackgroundAction != nil {
-					errorMsg.Store("Action already running")
-					editor.Refresh()
-					break
-				}
-				ctx, cancel := context.WithCancel(context.Background())
-				cancelBackgroundAction = cancel
-				go func() {
-					value, err := action.valueFn(ctx)
-					promptUpdateLock.Lock()
-					defer promptUpdateLock.Unlock()
-					if ctx.Err() != nil {
-						return
-					}
-					cancel()
-					cancelBackgroundAction = nil
-					if err != nil {
-						errorMsg.Store("Action failed: " + err.Error())
-						editor.Refresh()
-						return
-					}
-					errorMsg.Store("")
-					editor.Operation.SetBuffer(value)
-				}()
-			}
+		switch key {
+		case readline.CharBckSearch, '\x0f':
+			// Consume retired shortcuts without restarting readline's input loop.
 			return readline.CharBell, true
-		}
-		if key == readline.CharEnter || key == readline.CharCtrlJ {
+		case readline.CharEnter, readline.CharCtrlJ:
 			if prompt.Validate != nil {
 				if err := prompt.Validate(input.Load().(string)); err != nil {
 					errorMsg.Store(err.Error())
 					return key, false
 				}
-			}
-			if cancelBackgroundAction != nil {
-				cancelBackgroundAction()
 			}
 		}
 		return key, true
