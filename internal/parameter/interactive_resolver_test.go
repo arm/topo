@@ -40,13 +40,22 @@ func TestNewInteractiveResolver(t *testing.T) {
 				{Name: "HANGOUT"},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "> Bart", readyHint)
 		session.SendKeys(t, clearInput+"Lisa"+enter)
 		requirePromptContainsFragments(t, session, "2/2 HANGOUT")
 		session.SendKeys(t, "Kwik-E-Mart"+enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"CHARACTER": new("Lisa"), "HANGOUT": new("Kwik-E-Mart")}, got)
@@ -61,11 +70,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session, "> Marge", readyHint)
 		session.SendKeys(t, enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -80,11 +98,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -99,11 +126,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session, "> Homer", readyHint)
 		session.SendKeys(t, clearInput+enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"CHARACTER": nil}, got)
@@ -125,7 +161,16 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session,
 			"1/1 CHARACTER",
@@ -135,7 +180,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			readyHint,
 		)
 		session.SendKeys(t, "Milhouse"+enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"CHARACTER": new("Milhouse")}, got)
@@ -152,7 +197,16 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session, "Enter a value to continue · Ctrl+C to cancel")
 		session.SendKeys(t, enter)
@@ -160,7 +214,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		session.SendKeys(t, "Ned Flanders")
 		requirePromptContainsFragments(t, session, "> Ned Flanders", readyHint)
 		session.SendKeys(t, enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"CHARACTER": new("Ned Flanders")}, got)
@@ -177,11 +231,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -193,7 +256,16 @@ func TestNewInteractiveResolver(t *testing.T) {
 				{Name: "TOWN", Source: new("Springfield")},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session,
 			"Detected on target: Springfield",
@@ -201,7 +273,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			readyHint,
 		)
 		session.SendKeys(t, enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"TOWN": new("Springfield")}, got)
@@ -219,11 +291,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, toResolve, nil)
+		resolverDone := make(chan struct{})
+		session := newTerminalSession(t, resolverDone)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+		var got parameter.Changes
+		var err error
+		go func() {
+			defer close(resolverDone)
+			got, err = resolver.Resolve(toResolve)
+		}()
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
-		got, err := session.WaitForResult(t)
+		<-resolverDone
 
 		require.NoError(t, err)
 		assert.Equal(t, parameter.Changes{"CATCHPHRASE": new("")}, got)
@@ -241,13 +322,22 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, toResolve, nil)
+			resolverDone := make(chan struct{})
+			session := newTerminalSession(t, resolverDone)
+			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+			var got parameter.Changes
+			var err error
+			go func() {
+				defer close(resolverDone)
+				got, err = resolver.Resolve(toResolve)
+			}()
 
 			requirePromptContainsFragments(t, session, readyHint)
 			session.SendKeys(t, clearInput+"edited")
 			requirePromptContainsFragments(t, session, restoreHint)
 			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
-			got, err := session.WaitForResult(t)
+			<-resolverDone
 
 			require.NoError(t, err)
 			assert.Equal(t, parameter.Changes{"TOWN": new("Shelbyville Heights")}, got)
@@ -259,13 +349,22 @@ func TestNewInteractiveResolver(t *testing.T) {
 					{Name: "TOWN", Source: new("Springfield")},
 				},
 			}
-			session := startTerminalResolver(t, toResolve, nil)
+			resolverDone := make(chan struct{})
+			session := newTerminalSession(t, resolverDone)
+			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+			var got parameter.Changes
+			var err error
+			go func() {
+				defer close(resolverDone)
+				got, err = resolver.Resolve(toResolve)
+			}()
 
 			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
 			session.SendKeys(t, clearInput+"edited")
 			requirePromptContainsFragments(t, session, restoreHint)
 			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
-			got, err := session.WaitForResult(t)
+			<-resolverDone
 
 			require.NoError(t, err)
 			assert.Equal(t, parameter.Changes{"TOWN": new("Springfield Heights")}, got)
@@ -281,13 +380,22 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, toResolve, nil)
+			resolverDone := make(chan struct{})
+			session := newTerminalSession(t, resolverDone)
+			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+			var got parameter.Changes
+			var err error
+			go func() {
+				defer close(resolverDone)
+				got, err = resolver.Resolve(toResolve)
+			}()
 
 			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
 			session.SendKeys(t, clearInput+"edited")
 			requirePromptContainsFragments(t, session, restoreHint)
 			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
-			got, err := session.WaitForResult(t)
+			<-resolverDone
 
 			require.NoError(t, err)
 			assert.Equal(t, parameter.Changes{"TOWN": new("Shelbyville Heights")}, got)
@@ -302,13 +410,22 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, toResolve, nil)
+			resolverDone := make(chan struct{})
+			session := newTerminalSession(t, resolverDone)
+			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+
+			var got parameter.Changes
+			var err error
+			go func() {
+				defer close(resolverDone)
+				got, err = resolver.Resolve(toResolve)
+			}()
 
 			requirePromptContainsFragments(t, session, readyHint)
 			session.SendKeys(t, "edited")
 			requirePromptContainsFragments(t, session, restoreHint)
 			session.SendKeys(t, string(term.CtrlR)+"Heights"+enter)
-			got, err := session.WaitForResult(t)
+			<-resolverDone
 
 			require.NoError(t, err)
 			assert.Equal(t, parameter.Changes{"TOWN": new("Heights")}, got)
@@ -341,11 +458,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 						},
 					},
 				}
-				session := startTerminalResolver(t, toResolve, fact.FormatScalar(fact.NoTargetEvaluator))
+				resolverDone := make(chan struct{})
+				session := newTerminalSession(t, resolverDone)
+				resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, fact.FormatScalar(fact.NoTargetEvaluator), true)
+
+				var got parameter.Changes
+				var err error
+				go func() {
+					defer close(resolverDone)
+					got, err = resolver.Resolve(toResolve)
+				}()
 
 				requirePromptContainsFragments(t, session, test.hint)
 				session.SendKeys(t, "Pink frosted donut"+enter)
-				got, err := session.WaitForResult(t)
+				<-resolverDone
 
 				require.NoError(t, err)
 				assert.Equal(t, parameter.Changes{"SNACK": new("Pink frosted donut")}, got)
@@ -399,11 +525,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 						{Name: "MODEL", Source: test.source, BrowserPicker: test.picker},
 					},
 				}
-				session := startTerminalResolver(t, toResolve, test.evaluate)
+				resolverDone := make(chan struct{})
+				session := newTerminalSession(t, resolverDone)
+				resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, test.evaluate, true)
+
+				var got parameter.Changes
+				var err error
+				go func() {
+					defer close(resolverDone)
+					got, err = resolver.Resolve(toResolve)
+				}()
 
 				requirePromptContainsFragments(t, session, test.message, readyHint)
 				session.SendKeys(t, enter)
-				got, err := session.WaitForResult(t)
+				<-resolverDone
 
 				require.NoError(t, err)
 				assert.Empty(t, got)
@@ -412,7 +547,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 }
 
-func requirePromptContainsFragments(t *testing.T, session *terminalResolverSession, fragments ...string) {
+func requirePromptContainsFragments(t *testing.T, session *terminalSession, fragments ...string) {
 	t.Helper()
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		output := session.CapturedOutput()
@@ -422,25 +557,21 @@ func requirePromptContainsFragments(t *testing.T, session *terminalResolverSessi
 	}, terminalWaitTimeout, promptOutputPollInterval)
 }
 
-type terminalResolverSession struct {
-	testEnd *os.File
-	mu      sync.Mutex
-	output  strings.Builder
-	done    chan struct{}
-	values  parameter.Changes
-	err     error
+type terminalSession struct {
+	terminal *os.File
+	testEnd  *os.File
+	mu       sync.Mutex
+	output   strings.Builder
 }
 
-func startTerminalResolver(
-	t *testing.T, toResolve parameter.ProjectParameters, evaluate fact.ScalarEvaluator,
-) *terminalResolverSession {
+func newTerminalSession(t *testing.T, resolverDone <-chan struct{}) *terminalSession {
 	t.Helper()
 	t.Setenv("NO_COLOR", "1")
-	testEnd, resolverEnd, err := pty.Open()
+	testEnd, terminal, err := pty.Open()
 	require.NoError(t, err)
 	var readerDone chan error
 	t.Cleanup(func() {
-		assert.NoError(t, resolverEnd.Close())
+		assert.NoError(t, terminal.Close())
 		assert.NoError(t, testEnd.Close())
 		if readerDone != nil {
 			if err := <-readerDone; !errors.Is(err, syscall.EIO) && !errors.Is(err, os.ErrClosed) {
@@ -449,31 +580,27 @@ func startTerminalResolver(
 		}
 	})
 	// Input must also stay raw during cleanup so Ctrl+C is delivered as a key.
-	_, err = readline.MakeRaw(int(resolverEnd.Fd()))
+	_, err = readline.MakeRaw(int(terminal.Fd()))
 	require.NoError(t, err)
-	require.NoError(t, pty.Setsize(resolverEnd, &pty.Winsize{Rows: 24, Cols: 80}))
+	require.NoError(t, pty.Setsize(terminal, &pty.Winsize{Rows: 24, Cols: 80}))
 
-	session := &terminalResolverSession{testEnd: testEnd, done: make(chan struct{})}
+	session := &terminalSession{terminal: terminal, testEnd: testEnd}
 	readerDone = make(chan error, 1)
 	go func() {
 		_, err := io.Copy(session, testEnd)
 		readerDone <- err
 	}()
-	resolver := parameter.NewInteractiveResolver(t.Context(), resolverEnd, resolverEnd, evaluate, true)
-	go func() {
-		defer close(session.done)
-		session.values, session.err = resolver.Resolve(toResolve)
-	}()
 	t.Cleanup(func() {
 		select {
-		case <-session.done:
+		case <-resolverDone:
 		default:
-			// Closing a PTY alone may not interrupt a pending read on macOS.
+			// Cleanup when a test exits early: send Ctrl+C before closing the PTY,
+			// since closing it alone may not interrupt a pending read on macOS.
 			const ctrlC = "\x03"
 			_, err := io.WriteString(testEnd, ctrlC)
 			assert.NoError(t, err)
 			select {
-			case <-session.done:
+			case <-resolverDone:
 			case <-time.After(terminalWaitTimeout):
 				t.Error("resolver did not exit after Ctrl+C")
 			}
@@ -482,31 +609,20 @@ func startTerminalResolver(
 	return session
 }
 
-func (s *terminalResolverSession) Write(data []byte) (int, error) {
+func (s *terminalSession) Write(data []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.output.Write(data)
 }
 
-func (s *terminalResolverSession) CapturedOutput() string {
+func (s *terminalSession) CapturedOutput() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.output.String()
 }
 
-func (s *terminalResolverSession) SendKeys(t *testing.T, keys string) {
+func (s *terminalSession) SendKeys(t *testing.T, keys string) {
 	t.Helper()
 	_, err := io.WriteString(s.testEnd, keys)
 	require.NoError(t, err)
-}
-
-func (s *terminalResolverSession) WaitForResult(t *testing.T) (parameter.Changes, error) {
-	t.Helper()
-	select {
-	case <-s.done:
-		return s.values, s.err
-	case <-time.After(terminalWaitTimeout):
-		t.Fatalf("resolver did not finish; output: %q", s.CapturedOutput())
-		return nil, nil
-	}
 }
