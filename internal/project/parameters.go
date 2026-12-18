@@ -161,7 +161,6 @@ func (declarations *parameterDeclarations) UnmarshalYAML(node *yaml.Node) error 
 		return err
 	}
 
-	// Decode as a map to retain YAML merge precedence, then recover source order.
 	names := make([]string, 0, len(entries))
 	for name := range entries {
 		names = append(names, name)
