@@ -31,7 +31,7 @@ const (
 
 func TestNewInteractiveResolver(t *testing.T) {
 	t.Run("prompts for parameters in order", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name:          "CHARACTER",
@@ -40,7 +40,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				{Name: "HANGOUT"},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "> Bart", readyHint)
 		session.SendKeys(t, clearInput+"Lisa"+enter)
@@ -53,7 +53,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepting the existing value leaves it unchanged", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name:          "CHARACTER",
@@ -61,7 +61,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session, "> Marge", readyHint)
 		session.SendKeys(t, enter)
@@ -72,7 +72,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepting an existing empty value leaves it unchanged", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name:          "CHARACTER",
@@ -80,7 +80,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
@@ -91,7 +91,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("clearing an existing nonempty value unsets it", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name:          "CHARACTER",
@@ -99,7 +99,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session, "> Homer", readyHint)
 		session.SendKeys(t, clearInput+enter)
@@ -110,7 +110,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("shows details and references before accepting a value", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name:        "CHARACTER",
@@ -125,7 +125,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session,
 			"1/1 CHARACTER",
@@ -142,7 +142,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("rejects blank required input before accepting a value", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name: "CHARACTER",
@@ -152,7 +152,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session, "Enter a value to continue · Ctrl+C to cancel")
 		session.SendKeys(t, enter)
@@ -167,7 +167,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepts blank input when the nested requirement is for another parameter", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name: "HANGOUT",
@@ -177,7 +177,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
@@ -188,15 +188,12 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("prefills the detected value when no value exists", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
-				{
-					Name:   "TOWN",
-					Source: new("Springfield"),
-				},
+				{Name: "TOWN", Source: new("Springfield")},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session,
 			"Detected on target: Springfield",
@@ -211,7 +208,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepts an empty detected value for a presence-only requirement", func(t *testing.T) {
-		input := parameter.ProjectParameters{
+		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
 					Name:   "CATCHPHRASE",
@@ -222,7 +219,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				},
 			},
 		}
-		session := startTerminalResolver(t, input, nil)
+		session := startTerminalResolver(t, toResolve, nil)
 
 		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
@@ -236,7 +233,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		const restoreHint = "Ctrl+R to restore initial value · Ctrl+C to cancel"
 
 		t.Run("restores the configured value", func(t *testing.T) {
-			input := parameter.ProjectParameters{
+			toResolve := parameter.ProjectParameters{
 				Parameters: []parameter.Parameter{
 					{
 						Name:          "TOWN",
@@ -244,7 +241,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, input, nil)
+			session := startTerminalResolver(t, toResolve, nil)
 
 			requirePromptContainsFragments(t, session, readyHint)
 			session.SendKeys(t, clearInput+"edited")
@@ -257,15 +254,12 @@ func TestNewInteractiveResolver(t *testing.T) {
 		})
 
 		t.Run("restores the detected value when none is configured", func(t *testing.T) {
-			input := parameter.ProjectParameters{
+			toResolve := parameter.ProjectParameters{
 				Parameters: []parameter.Parameter{
-					{
-						Name:   "TOWN",
-						Source: new("Springfield"),
-					},
+					{Name: "TOWN", Source: new("Springfield")},
 				},
 			}
-			session := startTerminalResolver(t, input, nil)
+			session := startTerminalResolver(t, toResolve, nil)
 
 			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
 			session.SendKeys(t, clearInput+"edited")
@@ -278,7 +272,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		})
 
 		t.Run("restores the configured value over the detected alternative", func(t *testing.T) {
-			input := parameter.ProjectParameters{
+			toResolve := parameter.ProjectParameters{
 				Parameters: []parameter.Parameter{
 					{
 						Name:          "TOWN",
@@ -287,7 +281,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, input, nil)
+			session := startTerminalResolver(t, toResolve, nil)
 
 			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
 			session.SendKeys(t, clearInput+"edited")
@@ -300,7 +294,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		})
 
 		t.Run("restores a configured empty value", func(t *testing.T) {
-			input := parameter.ProjectParameters{
+			toResolve := parameter.ProjectParameters{
 				Parameters: []parameter.Parameter{
 					{
 						Name:          "TOWN",
@@ -308,7 +302,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 					},
 				},
 			}
-			session := startTerminalResolver(t, input, nil)
+			session := startTerminalResolver(t, toResolve, nil)
 
 			requirePromptContainsFragments(t, session, readyHint)
 			session.SendKeys(t, "edited")
@@ -339,7 +333,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			},
 		} {
 			t.Run(test.name, func(t *testing.T) {
-				input := parameter.ProjectParameters{
+				toResolve := parameter.ProjectParameters{
 					Parameters: []parameter.Parameter{
 						{
 							Name:          "SNACK",
@@ -347,7 +341,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 						},
 					},
 				}
-				session := startTerminalResolver(t, input, fact.FormatScalar(fact.NoTargetEvaluator))
+				session := startTerminalResolver(t, toResolve, fact.FormatScalar(fact.NoTargetEvaluator))
 
 				requirePromptContainsFragments(t, session, test.hint)
 				session.SendKeys(t, "Pink frosted donut"+enter)
@@ -438,7 +432,7 @@ type terminalResolverSession struct {
 }
 
 func startTerminalResolver(
-	t *testing.T, input parameter.ProjectParameters, evaluate fact.ScalarEvaluator,
+	t *testing.T, toResolve parameter.ProjectParameters, evaluate fact.ScalarEvaluator,
 ) *terminalResolverSession {
 	t.Helper()
 	t.Setenv("NO_COLOR", "1")
@@ -468,7 +462,7 @@ func startTerminalResolver(
 	resolver := parameter.NewInteractiveResolver(t.Context(), resolverEnd, resolverEnd, evaluate, true)
 	go func() {
 		defer close(session.done)
-		session.values, session.err = resolver.Resolve(input)
+		session.values, session.err = resolver.Resolve(toResolve)
 	}()
 	t.Cleanup(func() {
 		select {
