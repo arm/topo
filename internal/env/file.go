@@ -19,6 +19,7 @@ const DefaultFilename = ".env.topo"
 var DefaultFilenames = []string{".env", DefaultFilename}
 
 var escapes = strings.NewReplacer(
+	"$", "$$",
 	"\\", "\\\\",
 	"\"", "\\\"",
 	"\n", "\\n",
@@ -56,12 +57,8 @@ func ReadFiles(paths []string) (map[string]string, error) {
 
 var assignmentHeader = regexp.MustCompile(`^[ \t]*(?:export[ \t]+)?([\pL\pN_.\[\]-]+)[ \t]*[=:][ \t]*`)
 
-type EncodeOptions struct {
-	PreserveInterpolation bool
-}
-
 // UpdateFile applies assignments and removals; a nil update removes a variable and a non-nil update sets its value.
-func UpdateFile(path string, changes map[string]*string, options EncodeOptions) error {
+func UpdateFile(path string, changes map[string]*string) error {
 	if len(changes) == 0 {
 		return nil
 	}
@@ -70,7 +67,7 @@ func UpdateFile(path string, changes map[string]*string, options EncodeOptions) 
 	if err != nil && !fileMissing {
 		return fmt.Errorf("failed to read env file: %w", err)
 	}
-	updated, err := applyEnvChanges(string(content), encodeChanges(changes, options))
+	updated, err := applyEnvChanges(string(content), changes)
 	if err != nil {
 		return fmt.Errorf("failed to update env file: %w", err)
 	}
@@ -84,24 +81,8 @@ func UpdateFile(path string, changes map[string]*string, options EncodeOptions) 
 	return nil
 }
 
-func ToString(changes map[string]*string, options EncodeOptions) (string, error) {
-	return applyEnvChanges("", encodeChanges(changes, options))
-}
-
-func encodeChanges(changes map[string]*string, options EncodeOptions) map[string]*string {
-	encodedChanges := make(map[string]*string, len(changes))
-	for name, value := range changes {
-		if value == nil {
-			encodedChanges[name] = nil
-			continue
-		}
-		escaped := escapes.Replace(*value)
-		if !options.PreserveInterpolation {
-			escaped = strings.ReplaceAll(escaped, "$", "$$")
-		}
-		encodedChanges[name] = &escaped
-	}
-	return encodedChanges
+func ToString(changes map[string]*string) (string, error) {
+	return applyEnvChanges("", changes)
 }
 
 func applyEnvChanges(content string, changes map[string]*string) (string, error) {
@@ -139,9 +120,9 @@ func applyEnvChanges(content string, changes map[string]*string) (string, error)
 			continue
 		}
 		result.WriteString(content[:start])
-		if value, ok := changes[header[1]]; ok {
+		if supplied {
 			result.WriteString("\"")
-			result.WriteString(*value)
+			result.WriteString(escapes.Replace(*value))
 			result.WriteString("\"")
 			delete(remainingAssignments, header[1])
 		} else {
@@ -155,7 +136,7 @@ func applyEnvChanges(content string, changes map[string]*string) (string, error)
 	for _, name := range slices.Sorted(maps.Keys(remainingAssignments)) {
 		result.WriteString(name)
 		result.WriteString("=\"")
-		result.WriteString(*remainingAssignments[name])
+		result.WriteString(escapes.Replace(*remainingAssignments[name]))
 		result.WriteString("\"\n")
 	}
 	return result.String(), nil
