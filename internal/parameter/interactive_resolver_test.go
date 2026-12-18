@@ -210,6 +210,28 @@ func TestNewInteractiveResolver(t *testing.T) {
 		assert.Equal(t, parameter.Changes{"TOWN": new("Springfield")}, got)
 	})
 
+	t.Run("accepts an empty detected value for a presence-only requirement", func(t *testing.T) {
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:   "CATCHPHRASE",
+					Source: new(""),
+					References: []parameter.Reference{
+						{Expression: "${CATCHPHRASE?required}"},
+					},
+				},
+			},
+		}
+		session := startTerminalResolver(t, input, nil, true)
+
+		requirePromptContainsFragments(t, session, readyHint)
+		session.SendKeys(t, enter)
+		got, err := session.WaitForResult(t)
+
+		require.NoError(t, err)
+		assert.Equal(t, parameter.Changes{"CATCHPHRASE": new("")}, got)
+	})
+
 	t.Run("restoring the initial value with Ctrl+R", func(t *testing.T) {
 		const restoreHint = "Ctrl+R to restore initial value · Ctrl+C to cancel"
 
@@ -297,28 +319,6 @@ func TestNewInteractiveResolver(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, parameter.Changes{"TOWN": new("Heights")}, got)
 		})
-	})
-
-	t.Run("accepts an empty detected value for a presence-only requirement", func(t *testing.T) {
-		input := parameter.ProjectParameters{
-			Parameters: []parameter.Parameter{
-				{
-					Name:   "CATCHPHRASE",
-					Source: new(""),
-					References: []parameter.Reference{
-						{Expression: "${CATCHPHRASE?required}"},
-					},
-				},
-			},
-		}
-		session := startTerminalResolver(t, input, nil, true)
-
-		requirePromptContainsFragments(t, session, readyHint)
-		session.SendKeys(t, enter)
-		got, err := session.WaitForResult(t)
-
-		require.NoError(t, err)
-		assert.Equal(t, parameter.Changes{"CATCHPHRASE": new("")}, got)
 	})
 
 	t.Run("browser picker", func(t *testing.T) {
