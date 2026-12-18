@@ -37,9 +37,9 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}}
 		session := startTerminalResolver(t, input, nil, false)
 
-		requirePromptContains(t, session, "1/2 CHARACTER", "> Bart", readyHint)
+		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "> Bart", readyHint)
 		session.SendKeys(t, clearInput+"Lisa"+enter)
-		requirePromptContains(t, session, "2/2 HANGOUT")
+		requirePromptContainsFragments(t, session, "2/2 HANGOUT")
 		session.SendKeys(t, "Kwik-E-Mart"+enter)
 		got, err := session.WaitForResult(t)
 
@@ -51,7 +51,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "CHARACTER", ExistingValue: new("Marge")}}}
 		session := startTerminalResolver(t, input, nil, false)
 
-		requirePromptContains(t, session, "> Marge", readyHint)
+		requirePromptContainsFragments(t, session, "> Marge", readyHint)
 		session.SendKeys(t, enter)
 		got, err := session.WaitForResult(t)
 
@@ -63,7 +63,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "CHARACTER", ExistingValue: new("")}}}
 		session := startTerminalResolver(t, input, nil, false)
 
-		requirePromptContains(t, session, readyHint)
+		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
 		got, err := session.WaitForResult(t)
 
@@ -75,7 +75,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "CHARACTER", ExistingValue: new("Homer")}}}
 		session := startTerminalResolver(t, input, nil, false)
 
-		requirePromptContains(t, session, "> Homer", readyHint)
+		requirePromptContainsFragments(t, session, "> Homer", readyHint)
 		session.SendKeys(t, clearInput+enter)
 		got, err := session.WaitForResult(t)
 
@@ -90,7 +90,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}}}
 		session := startTerminalResolver(t, input, nil, false)
 
-		requirePromptContains(t, session,
+		requirePromptContainsFragments(t, session,
 			"1/1 CHARACTER",
 			"Who’s coming along?",
 			`Example: "Milhouse"`,
@@ -110,11 +110,11 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}}}
 		session := startTerminalResolver(t, input, nil, false)
 
-		requirePromptContains(t, session, "Enter a value to continue · Ctrl+C to cancel")
+		requirePromptContainsFragments(t, session, "Enter a value to continue · Ctrl+C to cancel")
 		session.SendKeys(t, enter)
-		requirePromptContains(t, session, "CHARACTER is required, enter a value to continue")
+		requirePromptContainsFragments(t, session, "CHARACTER is required, enter a value to continue")
 		session.SendKeys(t, "Ned Flanders")
-		requirePromptContains(t, session, "> Ned Flanders", readyHint)
+		requirePromptContainsFragments(t, session, "> Ned Flanders", readyHint)
 		session.SendKeys(t, enter)
 		got, err := session.WaitForResult(t)
 
@@ -128,7 +128,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}}}
 		session := startTerminalResolver(t, input, nil, false)
 
-		requirePromptContains(t, session, readyHint)
+		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
 		got, err := session.WaitForResult(t)
 
@@ -143,7 +143,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}}}
 		session := startTerminalResolver(t, input, nil, true)
 
-		requirePromptContains(t, session,
+		requirePromptContainsFragments(t, session,
 			"Detected on target: Springfield",
 			"> Springfield",
 			readyHint,
@@ -180,12 +180,12 @@ func TestNewInteractiveResolver(t *testing.T) {
 				}
 				session := startTerminalResolver(t, input, nil, true)
 
-				requirePromptContains(t, session, readyHint)
+				requirePromptContainsFragments(t, session, readyHint)
 				if test.detected != nil {
-					requirePromptContains(t, session, "Detected on target: "+*test.detected)
+					requirePromptContainsFragments(t, session, "Detected on target: "+*test.detected)
 				}
 				session.SendKeys(t, clearInput+"edited")
-				requirePromptContains(t, session, "Ctrl+R to restore initial value · Ctrl+C to cancel")
+				requirePromptContainsFragments(t, session, "Ctrl+R to restore initial value · Ctrl+C to cancel")
 				session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
 				got, err := session.WaitForResult(t)
 
@@ -201,7 +201,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}}}
 		session := startTerminalResolver(t, input, nil, true)
 
-		requirePromptContains(t, session, readyHint)
+		requirePromptContainsFragments(t, session, readyHint)
 		session.SendKeys(t, enter)
 		got, err := session.WaitForResult(t)
 
@@ -230,7 +230,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "SNACK", BrowserPicker: &test.url}}}
 				session := startTerminalResolver(t, input, fact.FormatScalar(fact.NoTargetEvaluator), true)
 
-				requirePromptContains(t, session, test.hint)
+				requirePromptContainsFragments(t, session, test.hint)
 				session.SendKeys(t, "Pink frosted donut"+enter)
 				got, err := session.WaitForResult(t)
 
@@ -288,7 +288,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				}
 				session := startTerminalResolver(t, toResolve, test.evaluate, true)
 
-				requirePromptContains(t, session, test.message, readyHint)
+				requirePromptContainsFragments(t, session, test.message, readyHint)
 				session.SendKeys(t, enter)
 				got, err := session.WaitForResult(t)
 
@@ -299,7 +299,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 }
 
-func requirePromptContains(t *testing.T, session *terminalResolverSession, fragments ...string) {
+func requirePromptContainsFragments(t *testing.T, session *terminalResolverSession, fragments ...string) {
 	t.Helper()
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		output := session.CapturedOutput()
@@ -356,7 +356,8 @@ func startTerminalResolver(
 		case <-session.done:
 		default:
 			// Closing a PTY alone may not interrupt a pending read on macOS.
-			_, err := io.WriteString(testEnd, "\x03")
+			const ctrlC = "\x03"
+			_, err := io.WriteString(testEnd, ctrlC)
 			assert.NoError(t, err)
 			select {
 			case <-session.done:
