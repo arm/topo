@@ -36,7 +36,7 @@ func NewInteractiveResolver(
 func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
 	for i, parameter := range input.Parameters {
-		suggested, sourceErr := r.resolveSuggestedValue(parameter.Source)
+		suggested, sourceErr := r.resolveSuggestedValue(parameter.Suggested)
 		hasExistingValue := parameter.ExistingValue != nil && *parameter.ExistingValue != ""
 		hasPresets := suggested != "" || hasExistingValue
 

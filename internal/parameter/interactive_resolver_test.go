@@ -254,7 +254,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 	t.Run("Current is first choice when Suggested is also available", func(t *testing.T) {
 		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
-				{Name: "TOWN", ExistingValue: new("Shelbyville"), Source: new("Springfield")},
+				{Name: "TOWN", ExistingValue: new("Shelbyville"), Suggested: new("Springfield")},
 			},
 		}
 		resolverDone := make(chan struct{})
@@ -315,7 +315,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				toResolve := parameter.ProjectParameters{
 					Parameters: []parameter.Parameter{
-						{Name: "MODEL", Source: test.source},
+						{Name: "MODEL", Suggested: test.source},
 					},
 				}
 				resolverDone := make(chan struct{})
