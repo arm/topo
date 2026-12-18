@@ -12,15 +12,15 @@ var cpuFeatureDocs = map[string]cpuFeatureDoc{
 	},
 	"asimddp": {
 		description: "Compute several 8-bit integer dot products in one Neon instruction.",
-		url:         "https://documentation-service.arm.com/static/61b85a52a2506b46a5c323aa#page=6",
+		url:         "https://developer.arm.com/community/arm-community-blogs/b/tools-software-ides-blog/posts/dot-neoverse-n1-accelerating-dsp-functions-with-the-dot-instructions",
 	},
 	"bf16": {
 		description: "Use bfloat16 to halve memory use for data that needs less precision than FP32.",
-		url:         "https://learn.arm.com/learning-paths/servers-and-cloud-computing/whisper/whisper_deploy/",
+		url:         "https://learn.arm.com/learning-paths/cross-platform/integer-vs-floats/introduction-integer-float-types/#other-floating-point-data-types-fp16-bf16-and-fp8",
 	},
 	"i8mm": {
 		description: "Multiply 8-bit integer matrices and add the results in one instruction.",
-		url:         "https://learn.arm.com/insights/executorch/#cpu-features-such",
+		url:         "https://newsroom.arm.com/blog/democratizing-ai-on-mobile#h-how-arm-and-tecno-enable-real-time-generative-ai-on-smartphones:~:text=Integer%208%2Dbit%20Matrix%20Multiply%20%28i8MM%29",
 	},
 	"sme": {
 		description: "Speed up matrix multiplication by updating a whole matrix tile at once.",
