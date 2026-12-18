@@ -41,7 +41,7 @@ func TestFactsResolver(t *testing.T) {
 	})
 
 	t.Run("resolves a source through the expression and scalar evaluators", func(t *testing.T) {
-		target := schema.NewTarget(nil, schema.Memory{TotalKiB: 4096}, nil)
+		target := schema.NewTarget(nil, schema.Memory{TotalKiB: 4096}, nil, nil)
 		evaluate := fact.FormatScalar(func(_ context.Context, source string) (any, error) {
 			return expression.Evaluate(source, target)
 		})

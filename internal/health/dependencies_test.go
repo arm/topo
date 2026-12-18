@@ -12,6 +12,7 @@ import (
 	"github.com/arm/topo/internal/runner"
 	"github.com/arm/topo/internal/ssh"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNewConnectivityDependency(t *testing.T) {
@@ -594,5 +595,22 @@ func TestNewDependencyOnRemotePodmanAPI(t *testing.T) {
 			Severity: health.SeverityError,
 			Message:  result.Err.Error(),
 		}}, got)
+	})
+}
+
+func TestNewDependencyOnVulkaninfo(t *testing.T) {
+	t.Run("is informational if missing", func(t *testing.T) {
+		result := health.NewDependencyOnVulkaninfo(&runner.Fake{}).Check(t.Context())
+
+		require.NotNil(t, result.Failure)
+		assert.Equal(t, health.SeverityInfo, result.Failure.Severity)
+		assert.Contains(t, result.Failure.Fix.Description, "vulkan-tools")
+	})
+	t.Run("passes when installed", func(t *testing.T) {
+		r := &runner.Fake{Binaries: []string{"vulkaninfo"}}
+
+		result := health.NewDependencyOnVulkaninfo(r).Check(t.Context())
+
+		assert.Equal(t, health.DependencyCheckResult{SuccessValue: "vulkaninfo"}, result)
 	})
 }

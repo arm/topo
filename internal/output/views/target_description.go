@@ -40,11 +40,30 @@ const targetDescriptionTemplate = `
   {{- if $i }}{{ "\n" }}{{ end }}
 {{ factLine " Name: " (printf "target.remoteproc[%d].name" $i) }}
 {{- end }}
+
+{{ if eq .VulkanDevice nil }}{{ header "Vulkan devices (unavailable)" }}
+ {{ gray "Check that vulkaninfo is installed and working on the target." }}
+{{- else }}{{ header (printf "Vulkan devices (%d)" (len .VulkanDevice)) }}{{ end }}
+{{- range $i, $device := .VulkanDevice }}
+  {{- $path := printf "target.vulkan_device[%d]" $i }}
+  {{- if $i }}{{ "\n" }}{{ end }}
+{{ factLine " Name:        " (print $path ".name") }}
+{{ factLine " Type:        " (print $path ".type") }}
+{{ hexIDLine " Vendor ID:   " (print $path ".vendor_id") $device.VendorID }}
+{{ hexIDLine " Device ID:   " (print $path ".device_id") $device.DeviceID }}
+{{- end }}
 `
 
 func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
+	line := func(label, path string, value any) string {
+		return fmt.Sprintf("%s%v  %s", p.Color(term.Gray, label), value, p.Color(term.Dim, path))
+	}
 	funcs := template.FuncMap{
 		"header": func(s string) string { return term.Header(s, p) },
+		"gray":   func(s string) string { return p.Color(term.Gray, s) },
+		"hexIDLine": func(label, path string, id int64) string {
+			return line(label, path, fmt.Sprintf("0x%04x", id))
+		},
 		"factLine": func(label, path string) (string, error) {
 			value, err := expression.Evaluate(path, d.Target)
 			if err != nil {
@@ -53,7 +72,7 @@ func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
 			if items, ok := value.([]string); ok {
 				value = itemCount(len(items))
 			}
-			return fmt.Sprintf("%s%v  %s", p.Color(term.Gray, label), value, p.Color(term.Dim, path)), nil
+			return line(label, path, value), nil
 		},
 		"featureLines": func(features []string) []string {
 			return featureLines(p, features, d.AllFeatures)
