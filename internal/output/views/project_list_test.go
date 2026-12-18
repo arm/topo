@@ -75,7 +75,7 @@ func TestProjectList(t *testing.T) {
 	})
 
 	t.Run("indents every line of a requirement error without changing caret alignment", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "{{ target. }}"}
+		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
 		projects := views.ProjectList{{
 			Project: catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
 			CheckedRequirements: []catalog.RequirementWithCompatibility{{
