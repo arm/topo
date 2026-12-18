@@ -1,7 +1,7 @@
 package views
 
 import (
-	"bytes"
+	"strings"
 	"text/template"
 
 	"github.com/arm/topo/internal/catalog"
@@ -10,50 +10,49 @@ import (
 
 type ProjectList []catalog.ProjectWithCompatibility
 
-const projectListTemplate = `
-{{- define "projectRow" }}
-{{- if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ cyan .Name }}
-  {{ blue "Clone:" }}
-    {{ cloneCommand . }}
-{{- if .Features }}
-  {{ blue "Features:" }}
-  {{- if .CheckedFeatures }}
-    {{- range .CheckedFeatures }}
-      {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Feature }}
-    {{- end }}
-  {{- else }}
-  {{- range .Features }}
-    {{ . }}
-  {{- end }}
-  {{- end }}
-{{- end }}
-{{- if .Requirements }}
-  {{ blue "Requirements:" }}
-  {{- if .CheckedRequirements }}
-  {{- range .CheckedRequirements }}
-    {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Condition }}
-    {{- if .Error }}
-      {{ red (printf "Error: %s" .Error) }}
-    {{- end }}
-  {{- end }}
-  {{- else }}
-  {{- range .Requirements }}
-    {{ or .Description .Condition }}
-  {{- end }}
-  {{- end }}
-{{- end }}
+const projectWidth = 68
+
+const projectListTemplate = `{{ range $i, $_ := . }}{{ if $i }}
+{{ divider }}
+
+{{ end }}{{ bold .Name }}
 {{- if .Description }}
 
 {{ wrap .Description }}
 {{- end }}
+{{- if .Features }}
+
+{{ label "Features:" }}
+  {{- if .CheckedFeatures }}
+    {{- range .CheckedFeatures }}
+{{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Feature }}
+    {{- end }}
+  {{- else }}
+    {{- range .Features }}
+{{ . }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if .Requirements }}
+
+{{ label "Requirements:" }}
+  {{- if .CheckedRequirements }}
+    {{- range .CheckedRequirements }}
+{{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Condition }}
+      {{- if .Error }}
+  {{ red (printf "Error: %s" .Error) }}
+      {{- end }}
+    {{- end }}
+  {{- else }}
+    {{- range .Requirements }}
+  {{ or .Description .Condition }}
+    {{- end }}
+  {{- end }}
 {{- end }}
 
-{{- define "projectList" }}
-{{- range . }}
-{{- template "projectRow" . }}
-
-{{ end }}
-{{- end }}`
+{{ label "Clone:" }}
+  topo clone {{ cloneSource . }}
+{{ end }}`
 
 func (r ProjectList) AsJSON() (string, error) {
 	return asJSON(r)
@@ -68,10 +67,20 @@ func (r ProjectList) AsPlain(palette term.Palette) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "projectList", r); err != nil {
+	var buf strings.Builder
+	if err := tmpl.Execute(&buf, r); err != nil {
 		return "", err
 	}
 
 	return buf.String(), nil
+}
+
+func wrapProjectDescription(description string) string {
+	paragraphs := strings.Split(strings.TrimSpace(description), "\n\n")
+	for i, paragraph := range paragraphs {
+		if !strings.Contains(paragraph, "\n- ") && !strings.Contains(paragraph, "\n* ") {
+			paragraphs[i] = strings.ReplaceAll(paragraph, "\n", " ")
+		}
+	}
+	return term.WrapText(strings.Join(paragraphs, "\n\n"), projectWidth, 0)
 }
