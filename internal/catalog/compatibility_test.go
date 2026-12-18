@@ -10,9 +10,9 @@ import (
 
 func TestAnnotateRequirementsCompatibility(t *testing.T) {
 	for _, test := range []struct {
-		name       string
-		expression string
-		want       catalog.CompatibilityStatus
+		name      string
+		condition string
+		want      catalog.CompatibilityStatus
 	}{
 		{"accepts wrapped CEL", "{{ target.memory.total_kib >= 4096 }}", catalog.CompatibilitySupported},
 		{"accepts whitespace around a wrapper", " \n{{\n target.memory.total_kib >= 4096 \n}}\t", catalog.CompatibilitySupported},
@@ -20,7 +20,7 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 		{"preserves braces inside CEL strings", `{{ "}}" == "}}" }}`, catalog.CompatibilitySupported},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			requirement := catalog.Requirement{Expression: test.expression}
+			requirement := catalog.Requirement{Condition: test.condition}
 			project := catalog.Project{Requirements: []catalog.Requirement{requirement}}
 			targetFacts := &fact.TargetReport{Memory: fact.Memory{TotalKiB: 4096}}
 			want := []catalog.ProjectWithCompatibility{{
@@ -39,7 +39,7 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 
 	t.Run("errors take precedence and do not skip later requirements", func(t *testing.T) {
 		project := catalog.Project{Requirements: []catalog.Requirement{
-			{Expression: "{{ false }}"}, {Expression: "{{ target. }}"}, {Expression: "{{ false }}"}, {Expression: "{{ true }}"},
+			{Condition: "{{ false }}"}, {Condition: "{{ target. }}"}, {Condition: "{{ false }}"}, {Condition: "{{ true }}"},
 		}}
 		want := []catalog.RequirementWithCompatibility{
 			{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityUnsupported},
@@ -54,9 +54,9 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 	})
 
 	for _, test := range []struct {
-		name       string
-		expression string
-		message    string
+		name      string
+		condition string
+		message   string
 	}{
 		{"rejects malformed CEL", "{{ target. }}", "compile CEL expression"},
 		{"rejects non-boolean results", `{{ target.memory.total_kib }}`, "must return a boolean"},
@@ -72,10 +72,10 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 		{"rejects nested wrappers", "{{ {{ true }} }}", "compile CEL expression"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			project := catalog.Project{Requirements: []catalog.Requirement{{Expression: test.expression}}}
+			project := catalog.Project{Requirements: []catalog.Requirement{{Condition: test.condition}}}
 			targetFacts := &fact.TargetReport{}
 
-			other := catalog.Project{Requirements: []catalog.Requirement{{Expression: "{{ false }}"}, {Expression: "{{ true }}"}}}
+			other := catalog.Project{Requirements: []catalog.Requirement{{Condition: "{{ false }}"}, {Condition: "{{ true }}"}}}
 			got := catalog.AnnotateRequirementsCompatibility(targetFacts, []catalog.Project{project, other})
 
 			assert.Equal(t, catalog.CompatibilityError, got[0].Compatibility)
@@ -88,10 +88,10 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 
 	sve := catalog.Requirement{
 		Description: new("SVE is enabled"),
-		Expression:  `{{ target.cpu.exists(cpu, "sve" in cpu.features) }}`,
+		Condition:   `{{ target.cpu.exists(cpu, "sve" in cpu.features) }}`,
 	}
-	neon := catalog.Requirement{Expression: `{{ target.cpu.exists(cpu, "asimd" in cpu.features) }}`}
-	remoteproc := catalog.Requirement{Expression: `{{ size(target.remoteproc) > 0 }}`}
+	neon := catalog.Requirement{Condition: `{{ target.cpu.exists(cpu, "asimd" in cpu.features) }}`}
+	remoteproc := catalog.Requirement{Condition: `{{ size(target.remoteproc) > 0 }}`}
 	sveProcessors := []fact.CPU{{Features: []string{"sve"}}}
 	neonProcessors := []fact.CPU{{Features: []string{"asimd"}}}
 	remoteProcessors := []fact.RemoteProcessor{{Name: "m3"}}

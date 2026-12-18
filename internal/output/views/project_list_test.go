@@ -14,8 +14,8 @@ import (
 )
 
 func TestProjectList(t *testing.T) {
-	t.Run("uses expression when requirement description is absent", func(t *testing.T) {
-		requirement := catalog.Requirement{Expression: "{{ true }}"}
+	t.Run("uses condition when requirement description is absent", func(t *testing.T) {
+		requirement := catalog.Requirement{Condition: "{{ true }}"}
 		for _, checked := range []bool{false, true} {
 			projects := views.ProjectList{{Project: catalog.Project{Requirements: []catalog.Requirement{requirement}}}}
 			want := "Requirements:\n    {{ true }}\n"
@@ -34,7 +34,7 @@ func TestProjectList(t *testing.T) {
 	})
 
 	t.Run("reports requirement errors in JSON", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "{{ target. }}"}
+		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
 		projects := views.ProjectList{{
 			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
 			Compatibility: catalog.CompatibilityError,
@@ -55,7 +55,7 @@ func TestProjectList(t *testing.T) {
 	})
 
 	t.Run("reports requirement errors in plain text", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Expression: "{{ target. }}"}
+		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
 		projects := views.ProjectList{{
 			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
 			Compatibility: catalog.CompatibilityError,
@@ -94,8 +94,8 @@ func TestProjectList(t *testing.T) {
 
 	t.Run("prints each requirement result even after a failed requirement", func(t *testing.T) {
 		project := catalog.Project{Name: "mixed", URL: "url.git", Requirements: []catalog.Requirement{
-			{Description: new("Missing capability"), Expression: "{{ false }}"},
-			{Description: new("Available capability"), Expression: "{{ true }}"},
+			{Description: new("Missing capability"), Condition: "{{ false }}"},
+			{Description: new("Available capability"), Condition: "{{ true }}"},
 		}}
 		var outBuf bytes.Buffer
 
@@ -188,7 +188,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "blah blah blah",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "{{ true }}"}, {Description: new("almond"), Expression: "{{ true }}"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Condition: "{{ true }}"}, {Description: new("almond"), Condition: "{{ true }}"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -223,7 +223,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "This sentence exists purely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "{{ true }}"}, {Description: new("almond"), Expression: "{{ true }}"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Condition: "{{ true }}"}, {Description: new("almond"), Condition: "{{ true }}"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -259,7 +259,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "blah blah blah\n\nblah blah blah",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "{{ true }}"}, {Description: new("almond"), Expression: "{{ true }}"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Condition: "{{ true }}"}, {Description: new("almond"), Condition: "{{ true }}"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -323,7 +323,7 @@ name-of-other-project
 				Project: catalog.Project{
 					Name:         "name-of-project",
 					Description:  "blah blah blah\n\nblah blah blah",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "{{ true }}"}, {Description: new("almond"), Expression: "{{ true }}"}},
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Condition: "{{ true }}"}, {Description: new("almond"), Condition: "{{ true }}"}},
 					URL:          "url.git",
 					Ref:          "main",
 				},
@@ -348,8 +348,8 @@ name-of-other-project
 				"description": "blah blah blah\n\nblah blah blah",
 				"features":    nil,
 				"requirements": []any{
-					map[string]any{"description": "walnut", "expression": "{{ true }}"},
-					map[string]any{"description": "almond", "expression": "{{ true }}"},
+					map[string]any{"description": "walnut", "condition": "{{ true }}"},
+					map[string]any{"description": "almond", "condition": "{{ true }}"},
 				},
 				"url": "url.git",
 				"ref": "main",
