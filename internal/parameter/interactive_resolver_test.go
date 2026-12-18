@@ -31,10 +31,15 @@ const (
 
 func TestNewInteractiveResolver(t *testing.T) {
 	t.Run("prompts for parameters in order", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{
-			{Name: "CHARACTER", ExistingValue: new("Bart")},
-			{Name: "HANGOUT"},
-		}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:          "CHARACTER",
+					ExistingValue: new("Bart"),
+				},
+				{Name: "HANGOUT"},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, false)
 
 		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "> Bart", readyHint)
@@ -48,7 +53,14 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepting the existing value leaves it unchanged", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "CHARACTER", ExistingValue: new("Marge")}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:          "CHARACTER",
+					ExistingValue: new("Marge"),
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, false)
 
 		requirePromptContainsFragments(t, session, "> Marge", readyHint)
@@ -60,7 +72,14 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepting an existing empty value leaves it unchanged", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "CHARACTER", ExistingValue: new("")}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:          "CHARACTER",
+					ExistingValue: new(""),
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, false)
 
 		requirePromptContainsFragments(t, session, readyHint)
@@ -72,7 +91,14 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("clearing an existing nonempty value unsets it", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "CHARACTER", ExistingValue: new("Homer")}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:          "CHARACTER",
+					ExistingValue: new("Homer"),
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, false)
 
 		requirePromptContainsFragments(t, session, "> Homer", readyHint)
@@ -84,10 +110,21 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("shows details and references before accepting a value", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{
-			Name: "CHARACTER", Description: "Who’s coming along?", Example: "Milhouse",
-			References: []parameter.Reference{{Path: "springfield-roster", Expression: "${CHARACTER:-Bart}/${CHARACTER:-Lisa}"}},
-		}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:        "CHARACTER",
+					Description: "Who’s coming along?",
+					Example:     "Milhouse",
+					References: []parameter.Reference{
+						{
+							Path:       "springfield-roster",
+							Expression: "${CHARACTER:-Bart}/${CHARACTER:-Lisa}",
+						},
+					},
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, false)
 
 		requirePromptContainsFragments(t, session,
@@ -105,9 +142,16 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("rejects blank required input before accepting a value", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{
-			Name: "CHARACTER", References: []parameter.Reference{{Expression: "${CHARACTER:?required}"}},
-		}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name: "CHARACTER",
+					References: []parameter.Reference{
+						{Expression: "${CHARACTER:?required}"},
+					},
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, false)
 
 		requirePromptContainsFragments(t, session, "Enter a value to continue · Ctrl+C to cancel")
@@ -123,9 +167,16 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepts blank input when the nested requirement is for another parameter", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{
-			Name: "HANGOUT", References: []parameter.Reference{{Expression: "${HANGOUT:-Kwik-E-Mart}/${HANGOUT:-${CHARACTER:?required}}"}},
-		}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name: "HANGOUT",
+					References: []parameter.Reference{
+						{Expression: "${HANGOUT:-Kwik-E-Mart}/${HANGOUT:-${CHARACTER:?required}}"},
+					},
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, false)
 
 		requirePromptContainsFragments(t, session, readyHint)
@@ -137,10 +188,14 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("prefills the detected value when no value exists", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{
-			Name:   "TOWN",
-			Source: new("Springfield"),
-		}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:   "TOWN",
+					Source: new("Springfield"),
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, true)
 
 		requirePromptContainsFragments(t, session,
@@ -175,7 +230,11 @@ func TestNewInteractiveResolver(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				input := parameter.ProjectParameters{
 					Parameters: []parameter.Parameter{
-						{Name: "TOWN", ExistingValue: test.existing, Source: test.detected},
+						{
+							Name:          "TOWN",
+							ExistingValue: test.existing,
+							Source:        test.detected,
+						},
 					},
 				}
 				session := startTerminalResolver(t, input, nil, true)
@@ -196,9 +255,17 @@ func TestNewInteractiveResolver(t *testing.T) {
 	})
 
 	t.Run("accepts an empty detected value for a presence-only requirement", func(t *testing.T) {
-		input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{
-			Name: "CATCHPHRASE", Source: new(""), References: []parameter.Reference{{Expression: "${CATCHPHRASE?required}"}},
-		}}}
+		input := parameter.ProjectParameters{
+			Parameters: []parameter.Parameter{
+				{
+					Name:   "CATCHPHRASE",
+					Source: new(""),
+					References: []parameter.Reference{
+						{Expression: "${CATCHPHRASE?required}"},
+					},
+				},
+			},
+		}
 		session := startTerminalResolver(t, input, nil, true)
 
 		requirePromptContainsFragments(t, session, readyHint)
@@ -227,7 +294,14 @@ func TestNewInteractiveResolver(t *testing.T) {
 			},
 		} {
 			t.Run(test.name, func(t *testing.T) {
-				input := parameter.ProjectParameters{Parameters: []parameter.Parameter{{Name: "SNACK", BrowserPicker: &test.url}}}
+				input := parameter.ProjectParameters{
+					Parameters: []parameter.Parameter{
+						{
+							Name:          "SNACK",
+							BrowserPicker: &test.url,
+						},
+					},
+				}
 				session := startTerminalResolver(t, input, fact.FormatScalar(fact.NoTargetEvaluator), true)
 
 				requirePromptContainsFragments(t, session, test.hint)
