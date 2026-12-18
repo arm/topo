@@ -283,12 +283,12 @@ func TestNewInteractiveResolver(t *testing.T) {
 			hint string
 		}{
 			{
-				name: "offers Ctrl+O for a literal URL without a target",
+				name: "offers Ctrl+O for a browser picker",
 				url:  "https://picker.example/snacks",
 				hint: "Press Enter to continue · Ctrl+O to choose in browser · Ctrl+C to cancel",
 			},
 			{
-				name: "omits Ctrl+O for a URL that needs a target",
+				name: "omits Ctrl+O when the URL can't be evaluated without a target",
 				url:  "https://picker.example/snacks?memory={{ target.memory.total_kib }}",
 				hint: readyHint,
 			},
