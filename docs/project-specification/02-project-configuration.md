@@ -96,18 +96,6 @@ Topo derives which parameters are required or have defaults from [environment va
 
 If a parameter has a required reference and no current value, Topo requires a value during configuration.
 
-## Migrate a legacy configured project for use with Topo 14.0.0
-
-Topo 14.0.0 replaces configuration by rewriting literal build arguments with configuration through environment variable references.
-Before configuring a legacy project, run:
-
-```sh
-topo configure --migrate-to-env
-```
-
-The migration moves current parameter values to `.env.topo` and replaces their uses in the Compose file with environment variable references.
-Review the Compose file changes after migration. Then use `topo configure` to update parameter values.
-
 ## Parameter Hints
 
 Parameter definitions may include `hints`, which Implementations can use to discover, filter, or suggest suitable parameter values. Hints do not define validation constraints, and Implementations may ignore hints they do not understand.
