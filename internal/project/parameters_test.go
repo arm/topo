@@ -20,7 +20,7 @@ func TestLoadParameters(t *testing.T) {
     MEMORY_KIB:
       description: Total target memory in KiB
       example: "1048576"
-      source: "{{ target.memory.total_kib }}"
+      suggested: "{{ target.memory.total_kib }}"
     EMPTY: {}
     UNSET: {}
 `)
@@ -33,7 +33,7 @@ func TestLoadParameters(t *testing.T) {
 				Name:        "MEMORY_KIB",
 				Description: "Total target memory in KiB",
 				Example:     "1048576",
-				Source:      new("{{ target.memory.total_kib }}"),
+				Suggested:   new("{{ target.memory.total_kib }}"),
 			},
 			{Name: "EMPTY"},
 			{Name: "UNSET"},
@@ -125,7 +125,7 @@ x-topo:
 		})
 	})
 
-	t.Run("rejects non-scalar source definitions", func(t *testing.T) {
+	t.Run("rejects non-scalar suggested definitions", func(t *testing.T) {
 		for _, test := range []struct {
 			name  string
 			value string
@@ -137,32 +137,32 @@ x-topo:
 				path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
     MODEL:
-      source: `+test.value+"\n")
+      suggested: `+test.value+"\n")
 
 				_, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
-				assert.ErrorContains(t, err, `invalid source for parameter "MODEL"`)
+				assert.ErrorContains(t, err, `invalid suggested for parameter "MODEL"`)
 			})
 		}
 	})
 
-	t.Run("decodes source as an optional string", func(t *testing.T) {
+	t.Run("decodes suggested as an optional string", func(t *testing.T) {
 		path := testutil.RequireWriteComposeFile(t, t.TempDir(), `x-topo:
   parameters:
-    EMPTY: {source: ""}
+    EMPTY: {suggested: ""}
     OMITTED: {}
-    NULL_FIELDS: {source: null}
-    NUMBER: {source: 123}
+    NULL_FIELDS: {suggested: null}
+    NUMBER: {suggested: 123}
 `)
 
 		projectParameters, err := project.LoadParameters(project.Scope{ComposeFiles: []string{path}})
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []parameter.Parameter{
-			{Name: "EMPTY", Source: new("")},
+			{Name: "EMPTY", Suggested: new("")},
 			{Name: "OMITTED"},
 			{Name: "NULL_FIELDS"},
-			{Name: "NUMBER", Source: new("123")},
+			{Name: "NUMBER", Suggested: new("123")},
 		}, projectParameters.Parameters)
 	})
 
