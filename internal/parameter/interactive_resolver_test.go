@@ -210,48 +210,93 @@ func TestNewInteractiveResolver(t *testing.T) {
 		assert.Equal(t, parameter.Changes{"TOWN": new("Springfield")}, got)
 	})
 
-	t.Run("Ctrl+R restores the initial value without submitting", func(t *testing.T) {
-		for _, test := range []struct {
-			name      string
-			existing  *string
-			detected  *string
-			wantFinal string
-		}{
-			{name: "configured value", existing: new("Shelbyville"), wantFinal: "Shelbyville Heights"},
-			{name: "detected value", detected: new("Springfield"), wantFinal: "Springfield Heights"},
-			{
-				name:      "configured value over detected alternative",
-				existing:  new("Shelbyville"),
-				detected:  new("Springfield"),
-				wantFinal: "Shelbyville Heights",
-			},
-			{name: "configured empty value", existing: new(""), wantFinal: " Heights"},
-		} {
-			t.Run(test.name, func(t *testing.T) {
-				input := parameter.ProjectParameters{
-					Parameters: []parameter.Parameter{
-						{
-							Name:          "TOWN",
-							ExistingValue: test.existing,
-							Source:        test.detected,
-						},
+	t.Run("restoring the initial value with Ctrl+R", func(t *testing.T) {
+		const restoreHint = "Ctrl+R to restore initial value · Ctrl+C to cancel"
+
+		t.Run("restores the configured value", func(t *testing.T) {
+			input := parameter.ProjectParameters{
+				Parameters: []parameter.Parameter{
+					{
+						Name:          "TOWN",
+						ExistingValue: new("Shelbyville"),
 					},
-				}
-				session := startTerminalResolver(t, input, nil, true)
+				},
+			}
+			session := startTerminalResolver(t, input, nil, false)
 
-				requirePromptContainsFragments(t, session, readyHint)
-				if test.detected != nil {
-					requirePromptContainsFragments(t, session, "Detected on target: "+*test.detected)
-				}
-				session.SendKeys(t, clearInput+"edited")
-				requirePromptContainsFragments(t, session, "Ctrl+R to restore initial value · Ctrl+C to cancel")
-				session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
-				got, err := session.WaitForResult(t)
+			requirePromptContainsFragments(t, session, readyHint)
+			session.SendKeys(t, clearInput+"edited")
+			requirePromptContainsFragments(t, session, restoreHint)
+			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
+			got, err := session.WaitForResult(t)
 
-				require.NoError(t, err)
-				assert.Equal(t, parameter.Changes{"TOWN": new(test.wantFinal)}, got)
-			})
-		}
+			require.NoError(t, err)
+			assert.Equal(t, parameter.Changes{"TOWN": new("Shelbyville Heights")}, got)
+		})
+
+		t.Run("restores the detected value when none is configured", func(t *testing.T) {
+			input := parameter.ProjectParameters{
+				Parameters: []parameter.Parameter{
+					{
+						Name:   "TOWN",
+						Source: new("Springfield"),
+					},
+				},
+			}
+			session := startTerminalResolver(t, input, nil, true)
+
+			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
+			session.SendKeys(t, clearInput+"edited")
+			requirePromptContainsFragments(t, session, restoreHint)
+			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
+			got, err := session.WaitForResult(t)
+
+			require.NoError(t, err)
+			assert.Equal(t, parameter.Changes{"TOWN": new("Springfield Heights")}, got)
+		})
+
+		t.Run("restores the configured value over the detected alternative", func(t *testing.T) {
+			input := parameter.ProjectParameters{
+				Parameters: []parameter.Parameter{
+					{
+						Name:          "TOWN",
+						ExistingValue: new("Shelbyville"),
+						Source:        new("Springfield"),
+					},
+				},
+			}
+			session := startTerminalResolver(t, input, nil, true)
+
+			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
+			session.SendKeys(t, clearInput+"edited")
+			requirePromptContainsFragments(t, session, restoreHint)
+			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
+			got, err := session.WaitForResult(t)
+
+			require.NoError(t, err)
+			assert.Equal(t, parameter.Changes{"TOWN": new("Shelbyville Heights")}, got)
+		})
+
+		t.Run("restores a configured empty value", func(t *testing.T) {
+			input := parameter.ProjectParameters{
+				Parameters: []parameter.Parameter{
+					{
+						Name:          "TOWN",
+						ExistingValue: new(""),
+					},
+				},
+			}
+			session := startTerminalResolver(t, input, nil, false)
+
+			requirePromptContainsFragments(t, session, readyHint)
+			session.SendKeys(t, "edited")
+			requirePromptContainsFragments(t, session, restoreHint)
+			session.SendKeys(t, string(term.CtrlR)+"Heights"+enter)
+			got, err := session.WaitForResult(t)
+
+			require.NoError(t, err)
+			assert.Equal(t, parameter.Changes{"TOWN": new("Heights")}, got)
+		})
 	})
 
 	t.Run("accepts an empty detected value for a presence-only requirement", func(t *testing.T) {
