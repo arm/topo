@@ -222,6 +222,19 @@ func TestInteractiveResolver(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, prompt.Actions)
 		assert.NotContains(t, prompt.Hint(prompt.Initial, ""), "Ctrl+O")
+		assert.Contains(t, prompt.Content, "   i Select a target to use the browser picker.")
+	})
+
+	t.Run("explains how to enable automatic detection when the source needs a target", func(t *testing.T) {
+		var prompt term.Prompt
+		evaluate := fact.FormatScalar(fact.NoTargetEvaluator)
+		resolver := parameter.NewInteractiveResolver(t.Context(), recordPrompt(&prompt), term.Palette{}, evaluate, true)
+		parameters := []parameter.Parameter{{Name: "MODEL", Source: new("{{ target.cpu[0].name }}")}}
+
+		_, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
+
+		require.NoError(t, err)
+		assert.Contains(t, prompt.Content, "   i Select a target to detect a value automatically.")
 	})
 
 	t.Run("shows one notice when both the source and browser picker need a missing target", func(t *testing.T) {
@@ -240,7 +253,7 @@ func TestInteractiveResolver(t *testing.T) {
 		assert.Equal(t, []string{
 			"   1/1 MODEL",
 			"",
-			"   i No target selected. Target facts are unavailable.",
+			"   i Select a target to detect a value automatically or use the browser picker.",
 		}, prompt.Content)
 	})
 

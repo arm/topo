@@ -160,11 +160,17 @@ func formatParameterPromptContent(
 	if hasWarnings {
 		lines = append(lines, "")
 	}
-	if noSourceTarget || noPickerTarget {
-		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" No target selected. Target facts are unavailable.")
+	info := "   " + palette.Color(term.Blue, "i") + " "
+	switch {
+	case noSourceTarget && noPickerTarget:
+		lines = append(lines, info+"Select a target to detect a value automatically or use the browser picker.")
+	case noSourceTarget:
+		lines = append(lines, info+"Select a target to detect a value automatically.")
+	case noPickerTarget:
+		lines = append(lines, info+"Select a target to use the browser picker.")
 	}
 	if detectedValue != nil {
-		lines = append(lines, "   "+palette.Color(term.Blue, "i")+" Detected on target: "+*detectedValue)
+		lines = append(lines, info+"Detected on target: "+*detectedValue)
 	}
 	if number > 1 {
 		lines = append([]string{""}, lines...)
