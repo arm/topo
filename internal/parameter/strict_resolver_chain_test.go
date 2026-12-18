@@ -34,8 +34,8 @@ func TestStrictResolverChain(t *testing.T) {
 		factsResolver := parameter.NewFactsResolver(t.Context(), evaluate)
 		resolver := parameter.NewStrictResolverChain(cliResolver, factsResolver)
 		parameters := []parameter.Parameter{
-			{Name: "OVERRIDE", Source: new("{{ target.cpu[0].cores }}")},
-			{Name: "REMOVE", Source: new("{{ target.cpu[0].cores }}")},
+			{Name: "OVERRIDE", Suggested: new("{{ target.cpu[0].cores }}")},
+			{Name: "REMOVE", Suggested: new("{{ target.cpu[0].cores }}")},
 		}
 
 		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})

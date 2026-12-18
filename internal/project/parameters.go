@@ -85,9 +85,9 @@ func loadParameterMetadata(composeFilePath string) ([]parameter.Parameter, *stri
 	parameters := make([]parameter.Parameter, 0, len(raw.Metadata.Parameters))
 	for name, fields := range raw.Metadata.Parameters {
 		param := parameter.Parameter{Name: name, Description: fields.Description, Example: fields.Example}
-		if fields.Source.Kind != 0 {
-			if err := fields.Source.Decode(&param.Source); err != nil {
-				return nil, nil, fmt.Errorf("invalid source for parameter %q in %s: %w", name, composeFilePath, err)
+		if fields.Suggested.Kind != 0 {
+			if err := fields.Suggested.Decode(&param.Suggested); err != nil {
+				return nil, nil, fmt.Errorf("invalid suggested for parameter %q in %s: %w", name, composeFilePath, err)
 			}
 		}
 		if fields.BrowserPicker.Kind != 0 {
@@ -153,7 +153,7 @@ type parameterMetadata struct {
 }
 
 type parameterFields struct {
-	Source        yaml.Node `yaml:"source,omitempty"`
+	Suggested     yaml.Node `yaml:"suggested,omitempty"`
 	BrowserPicker yaml.Node `yaml:"browser_picker,omitempty"`
 	Description   string    `yaml:"description"`
 	Example       string    `yaml:"example,omitempty"`
