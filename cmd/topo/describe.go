@@ -15,7 +15,7 @@ const describeAllFlag = "all"
 var describeCmd = &cobra.Command{
 	Use:    "describe",
 	Short:  "Describe the hardware characteristics of the target",
-	Long:   "Show the target's CPUs, CPU features, total memory, and remote processors. JSON output always includes every CPU feature.",
+	Long:   "Show the target's CPUs, CPU features, total memory, remote processors, and Vulkan devices. JSON output always includes every CPU feature.",
 	Hidden: true,
 	Args:   cobra.ExactArgs(0),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -38,7 +38,10 @@ var describeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return views.Print(views.TargetDescription{Target: report.AsTarget(), AllFeatures: all}, os.Stdout, outputFormat)
+		return views.Print(views.TargetDescription{
+			Target:      report.AsTarget(),
+			AllFeatures: all,
+		}, os.Stdout, outputFormat)
 	},
 }
 

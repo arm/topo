@@ -1,6 +1,6 @@
 FROM docker:dind
 
-RUN apk add --no-cache --upgrade openssh-server util-linux
+RUN apk add --no-cache --upgrade openssh-server util-linux vulkan-tools
 
 RUN echo "PasswordAuthentication yes" >> /etc/ssh/sshd_config && \
     echo "PermitEmptyPasswords yes" >> /etc/ssh/sshd_config && \

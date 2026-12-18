@@ -40,6 +40,24 @@ func TestEnvironment(t *testing.T) {
 }
 
 func TestEvaluateBoolean(t *testing.T) {
+	t.Run("unavailable Vulkan devices are absent but support list operations", func(t *testing.T) {
+		values := (&fact.TargetReport{}).AsTarget()
+
+		got, err := expression.EvaluateBoolean("!has(target.vulkan_device) && target.vulkan_device.size() == 0", values)
+
+		require.NoError(t, err)
+		assert.True(t, got)
+	})
+
+	t.Run("an empty Vulkan device list is present", func(t *testing.T) {
+		values := (&fact.TargetReport{Vulkan: []fact.VulkanDevice{}}).AsTarget()
+
+		got, err := expression.EvaluateBoolean("has(target.vulkan_device)", values)
+
+		require.NoError(t, err)
+		assert.True(t, got)
+	})
+
 	for _, test := range []struct {
 		name string
 		cpu  []schema.CPU
@@ -91,7 +109,7 @@ func TestEvaluateBoolean(t *testing.T) {
 func TestEvaluate(t *testing.T) {
 	for _, source := range []string{"target.", ""} {
 		t.Run("rejects invalid CEL: "+source, func(t *testing.T) {
-			target := schema.NewTarget(nil, schema.Memory{}, nil)
+			target := schema.NewTarget(nil, schema.Memory{}, nil, nil)
 
 			got, err := expression.Evaluate(source, target)
 

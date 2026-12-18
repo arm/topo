@@ -12,6 +12,7 @@ import (
 
 func TestCollectTargetReport(t *testing.T) {
 	const remoteprocCommand = "LC_ALL=C grep -H ^ /sys/class/remoteproc/*/name"
+	const vulkanInfoCommand = "vulkaninfo -o '/dev/stdout' --vkconfig_output"
 	newRunner := func() *runner.Fake {
 		return &runner.Fake{
 			Commands: map[string]runner.FakeResult{
@@ -41,6 +42,32 @@ func TestCollectTargetReport(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
+	})
+
+	t.Run("includes Vulkan devices when available", func(t *testing.T) {
+		r := newRunner()
+		r.Commands[vulkanInfoCommand] = runner.FakeResult{Output: `{"Device Properties and Extensions": {
+			"GPU0": {"VkPhysicalDeviceProperties": {
+				"deviceName": "Example GPU", "deviceType": "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU",
+				"vendorID": "0x13b5", "deviceID": "0x12"
+			}}
+		}}`}
+
+		report, err := fact.CollectTargetReport(t.Context(), r)
+
+		require.NoError(t, err)
+		assert.Equal(t, []fact.VulkanDevice{
+			{Name: "Example GPU", Type: "integrated_gpu", VendorID: 0x13b5, DeviceID: 0x12},
+		}, report.Vulkan)
+	})
+
+	t.Run("propagates a timeout during optional discovery", func(t *testing.T) {
+		r := newRunner()
+		r.Commands[vulkanInfoCommand] = runner.FakeResult{Err: runner.ErrTimeout}
+
+		_, err := fact.CollectTargetReport(t.Context(), r)
+
+		assert.ErrorIs(t, err, runner.ErrTimeout)
 	})
 
 	for _, test := range []struct {
@@ -76,6 +103,7 @@ func TestTargetReport(t *testing.T) {
 				CPU:        []fact.CPU{{Name: "Cortex-A55", Cores: 4, Features: []string{"asimd", "sve"}}},
 				Memory:     fact.Memory{TotalKiB: 4096},
 				Remoteproc: []fact.RemoteProcessor{{Name: "m4-control"}},
+				Vulkan:     []fact.VulkanDevice{{Name: "Example GPU", Type: "integrated_gpu", VendorID: 0x13b5, DeviceID: 0xffffffff}},
 			}
 			want := &schema.Target{
 				CPU: []schema.CPU{{
@@ -83,8 +111,9 @@ func TestTargetReport(t *testing.T) {
 					Cores:    4,
 					Features: []string{"asimd", "sve"},
 				}},
-				Memory:     schema.Memory{TotalKiB: 4096},
-				Remoteproc: []schema.RemoteProcessor{{Name: "m4-control"}},
+				Memory:       schema.Memory{TotalKiB: 4096},
+				Remoteproc:   []schema.RemoteProcessor{{Name: "m4-control"}},
+				VulkanDevice: []schema.VulkanDevice{{Name: "Example GPU", Type: "integrated_gpu", VendorID: 0x13b5, DeviceID: 0xffffffff}},
 			}
 
 			got := report.AsTarget()

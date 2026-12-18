@@ -20,6 +20,10 @@ func TestTargetDescription(t *testing.T) {
 		},
 		Memory:     fact.Memory{TotalKiB: 8192},
 		Remoteproc: []fact.RemoteProcessor{{Name: "m4-control"}, {Name: "dsp-audio"}},
+		Vulkan: []fact.VulkanDevice{
+			{Name: "Example GPU", Type: "integrated_gpu", VendorID: 0x13b5, DeviceID: 0x12},
+			{Name: "Software renderer", Type: "cpu", VendorID: 0x10005, DeviceID: 0},
+		},
 	}
 
 	t.Run("AsPlain", func(t *testing.T) {
@@ -46,6 +50,17 @@ func TestTargetDescription(t *testing.T) {
  Name: m4-control  target.remoteproc[0].name
 
  Name: dsp-audio  target.remoteproc[1].name
+
+── Vulkan devices (2) ──────────────────────────────────────
+ Name:        Example GPU  target.vulkan_device[0].name
+ Type:        integrated_gpu  target.vulkan_device[0].type
+ Vendor ID:   0x13b5  target.vulkan_device[0].vendor_id
+ Device ID:   0x0012  target.vulkan_device[0].device_id
+
+ Name:        Software renderer  target.vulkan_device[1].name
+ Type:        cpu  target.vulkan_device[1].type
+ Vendor ID:   0x10005  target.vulkan_device[1].vendor_id
+ Device ID:   0x0000  target.vulkan_device[1].device_id
 `
 
 			err := views.Print(toPrint, &out, term.Plain)
@@ -65,8 +80,19 @@ func TestTargetDescription(t *testing.T) {
 			assert.NotContains(t, out.String(), "use -a")
 		})
 
-		t.Run("shows a zero count when there are no remote processors", func(t *testing.T) {
-			report := fact.TargetReport{CPU: []fact.CPU{{Name: "Unknown"}}}
+		t.Run("shows unavailable when vulkaninfo could not report devices", func(t *testing.T) {
+			report := fact.TargetReport{}
+			toPrint := views.TargetDescription{Target: report.AsTarget()}
+
+			out, err := toPrint.AsPlain(term.Palette{})
+
+			require.NoError(t, err)
+			assert.Contains(t, out, "Vulkan devices (unavailable)")
+			assert.Contains(t, out, "Check that vulkaninfo is installed and working on the target.")
+		})
+
+		t.Run("shows zero counts for absent remote processors and Vulkan devices", func(t *testing.T) {
+			report := fact.TargetReport{Vulkan: []fact.VulkanDevice{}}
 			toPrint := views.TargetDescription{Target: report.AsTarget()}
 			var out bytes.Buffer
 
@@ -74,6 +100,7 @@ func TestTargetDescription(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Contains(t, out.String(), "Remote processors (0)")
+			assert.Contains(t, out.String(), "Vulkan devices (0)")
 		})
 	})
 
@@ -86,11 +113,24 @@ func TestTargetDescription(t *testing.T) {
 				err := views.Print(toPrint, &out, term.JSON)
 
 				require.NoError(t, err)
-				assert.JSONEq(t, `{"cpu":[{"name":"Cortex-A55","cores":4,"features":["aes","asimd","sve"]},{"name":"Second CPU","cores":1,"features":["aes"]}],"memory":{"total_kib":8192},"remoteproc":[{"name":"m4-control"},{"name":"dsp-audio"}]}`, out.String())
+				assert.JSONEq(t, `{"cpu":[{"name":"Cortex-A55","cores":4,"features":["aes","asimd","sve"]},{"name":"Second CPU","cores":1,"features":["aes"]}],"memory":{"total_kib":8192},"vulkan_device":[
+					{"name":"Example GPU","type":"integrated_gpu","vendor_id":5045,"device_id":18},
+					{"name":"Software renderer","type":"cpu","vendor_id":65541,"device_id":0}
+				],"remoteproc":[{"name":"m4-control"},{"name":"dsp-audio"}]}`, out.String())
 			}
 		})
 
-		t.Run("renders empty feature and remote processor lists as arrays", func(t *testing.T) {
+		t.Run("includes an empty array when Vulkan discovery finds no devices", func(t *testing.T) {
+			report := fact.TargetReport{Vulkan: []fact.VulkanDevice{}}
+			description := views.TargetDescription{Target: report.AsTarget()}
+
+			out, err := description.AsJSON()
+
+			require.NoError(t, err)
+			assert.JSONEq(t, `{"cpu":[],"memory":{"total_kib":0},"remoteproc":[],"vulkan_device":[]}`, out)
+		})
+
+		t.Run("omits unavailable Vulkan data and keeps empty processor and feature arrays", func(t *testing.T) {
 			report := fact.TargetReport{CPU: []fact.CPU{{Name: "Unknown"}}}
 			toPrint := views.TargetDescription{Target: report.AsTarget()}
 			var out bytes.Buffer

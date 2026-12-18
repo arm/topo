@@ -363,12 +363,27 @@ func NewDependencyOnRemoteprocRuntimeShim(target ssh.Destination, r runner.Runne
 
 func NewDependencyOnLscpu(r runner.Runner) Dependency {
 	return Dependency{
-		Label: "Hardware Info",
+		Label: "CPU Info",
 		Check: func(ctx context.Context) DependencyCheckResult {
 			if err := r.BinaryExists(ctx, "lscpu"); err != nil {
 				return DependencyCheckResult{Failure: &DependencyCheckFailure{Severity: SeverityError, Message: err.Error()}}
 			}
 			return DependencyCheckResult{SuccessValue: "lscpu"}
+		},
+	}
+}
+
+func NewDependencyOnVulkaninfo(r runner.Runner) Dependency {
+	return Dependency{
+		Label: "Vulkan Device Info",
+		Check: func(ctx context.Context) DependencyCheckResult {
+			if err := r.BinaryExists(ctx, "vulkaninfo"); err != nil {
+				return DependencyCheckResult{Failure: &DependencyCheckFailure{
+					Severity: SeverityInfo, Message: err.Error(),
+					Fix: &Fix{Description: "Install vulkan-tools to discover Vulkan devices."},
+				}}
+			}
+			return DependencyCheckResult{SuccessValue: "vulkaninfo"}
 		},
 	}
 }

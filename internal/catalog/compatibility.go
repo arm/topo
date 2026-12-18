@@ -43,7 +43,7 @@ func annotateRequirements(evaluate func(string) (bool, error), requirements []Re
 			compatibility = CompatibilityUnknown
 			continue
 		}
-		supported, err := evaluateRequirement(requirement.Expression, evaluate)
+		supported, err := evaluateRequirement(requirement.Condition, evaluate)
 		if err != nil {
 			compatibility = CompatibilityError
 			checked[i].Compatibility = CompatibilityError

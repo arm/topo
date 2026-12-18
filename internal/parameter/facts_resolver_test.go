@@ -2,7 +2,6 @@ package parameter_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/arm/topo/internal/expression"
@@ -24,24 +23,24 @@ func TestFactsResolver(t *testing.T) {
 		assert.Empty(t, got)
 	})
 
-	t.Run("wraps evaluator errors with the parameter name and source", func(t *testing.T) {
-		evaluationError := errors.New("evaluation failed")
-		evaluate := func(_ context.Context, key string) (string, error) {
-			require.Equal(t, "target.memory", key)
-			return "", evaluationError
-		}
-		resolver := parameter.NewFactsResolver(t.Context(), evaluate)
-		parameters := []parameter.Parameter{{Name: "MEMORY_OBJECT", Source: new("{{ target.memory }}")}}
+	for _, test := range []struct{ name, source string }{
+		{"returns no changes when a source evaluates to a non-scalar value", "{{ target.memory }}"},
+		{"returns no changes when a source fails to evaluate", "{{ target. }}"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			evaluate := fact.NewReportEvaluator(&fact.TargetReport{})
+			resolver := parameter.NewFactsResolver(t.Context(), fact.FormatScalar(evaluate))
+			parameters := []parameter.Parameter{{Name: "MEMORY", Source: &test.source}}
 
-		got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
+			got, err := resolver.Resolve(parameter.ProjectParameters{Parameters: parameters})
 
-		require.ErrorContains(t, err, `failed to resolve MEMORY_OBJECT from "{{ target.memory }}"`)
-		assert.ErrorIs(t, err, evaluationError)
-		assert.Nil(t, got)
-	})
+			require.NoError(t, err)
+			assert.Empty(t, got)
+		})
+	}
 
 	t.Run("resolves a source through the expression and scalar evaluators", func(t *testing.T) {
-		target := schema.NewTarget(nil, schema.Memory{TotalKiB: 4096}, nil)
+		target := schema.NewTarget(nil, schema.Memory{TotalKiB: 4096}, nil, nil)
 		evaluate := fact.FormatScalar(func(_ context.Context, source string) (any, error) {
 			return expression.Evaluate(source, target)
 		})
