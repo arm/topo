@@ -287,7 +287,7 @@ func newConfigurationResolver(
 		}
 	}
 	if interactive {
-		resolvers = append(resolvers, parameter.NewInteractiveResolverForTerminal(
+		resolvers = append(resolvers, parameter.NewInteractiveResolver(
 			cmd.Context(), os.Stdin, output, evaluate, experimentalFeatures,
 		))
 	} else if experimentalFeatures {
