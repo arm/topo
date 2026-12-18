@@ -25,11 +25,11 @@ const projectListTemplate = `{{ range $i, $_ := . }}{{ if $i }}
 {{ label "Features:" }}
   {{- if .CheckedFeatures }}
     {{- range .CheckedFeatures }}
-{{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Feature }}
+  {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Feature }}
     {{- end }}
   {{- else }}
     {{- range .Features }}
-{{ . }}
+  {{ . }}
     {{- end }}
   {{- end }}
 {{- end }}
@@ -38,9 +38,9 @@ const projectListTemplate = `{{ range $i, $_ := . }}{{ if $i }}
 {{ label "Requirements:" }}
   {{- if .CheckedRequirements }}
     {{- range .CheckedRequirements }}
-{{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Expression }}
+  {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Expression }}
       {{- if .Error }}
-  {{ red (printf "Error: %s" .Error) }}
+    {{ red (printf "Error: %s" .Error) }}
       {{- end }}
     {{- end }}
   {{- else }}
