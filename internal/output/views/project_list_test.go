@@ -3,6 +3,7 @@ package views_test
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/arm/topo/internal/catalog"
@@ -18,12 +19,12 @@ func TestProjectList(t *testing.T) {
 		requirement := catalog.Requirement{Expression: "{{ true }}"}
 		for _, checked := range []bool{false, true} {
 			projects := views.ProjectList{{Project: catalog.Project{Requirements: []catalog.Requirement{requirement}}}}
-			want := "Requirements:\n    {{ true }}\n"
+			want := "Requirements:\n  {{ true }}\n"
 			if checked {
 				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
 					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
 				}}
-				want = "Requirements:\n    ✓ {{ true }}\n"
+				want = "Requirements:\n✓ {{ true }}\n"
 			}
 
 			plain, err := projects.AsPlain(term.Palette{})
@@ -68,9 +69,9 @@ func TestProjectList(t *testing.T) {
 		err := views.Print(projects, &outBuf, term.Plain)
 
 		require.NoError(t, err)
-		assert.Contains(t, outBuf.String(), "! broken")
+		assert.True(t, strings.HasPrefix(outBuf.String(), "broken\n\nRequirements:"))
 		assert.Contains(t, outBuf.String(), `! CPU support
-      Error: invalid expression`)
+  Error: invalid expression`)
 	})
 
 	t.Run("prints legacy features without a target", func(t *testing.T) {
@@ -83,12 +84,13 @@ func TestProjectList(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, `legacy
-  Clone:
-    topo clone url.git
-  Features:
-    SVE
-    NEON
 
+Features:
+SVE
+NEON
+
+Clone:
+  topo clone url.git
 `, outBuf.String())
 	})
 
@@ -103,218 +105,91 @@ func TestProjectList(t *testing.T) {
 		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
 
 		require.NoError(t, err)
-		assert.Equal(t, "✗ mixed\n  Clone:\n    topo clone url.git\n  Requirements:\n    ✗ Missing capability\n    ✓ Available capability\n\n", outBuf.String())
+		assert.Equal(t, `mixed
+
+Requirements:
+✗ Missing capability
+✓ Available capability
+
+Clone:
+  topo clone url.git
+`, outBuf.String())
 	})
 
-	t.Run("prints multiple items correctly", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name:        "name-of-project",
-					Description: "blah blah blah",
-					URL:         "url.git",
-					Ref:         "main",
-				},
-			},
-			{
-				Project: catalog.Project{
-					Name:        "name-of-other-project",
-					Description: "blah blah blah",
-					URL:         "url.git",
-					Ref:         "main",
-				},
-			},
+	t.Run("separates projects and preserves pinned clone commands", func(t *testing.T) {
+		projects := views.ProjectList{
+			{Project: catalog.Project{Name: "Hello World", Description: "A minimal app.\n", URL: "hello.git", Ref: "main"}},
+			{Project: catalog.Project{Name: "Benchmark", Description: "Compare processors.", URL: "benchmark.git",
+				Requirements: []catalog.Requirement{{Description: new("Supports NEON")}, {Description: new("Supports SVE")}}}},
 		}
 
-		var outBuf bytes.Buffer
+		got, err := projects.AsPlain(term.Palette{})
 
-		err := views.Print(
-			views.ProjectList(projects),
-			&outBuf,
-			term.Plain,
-		)
 		require.NoError(t, err)
+		assert.Equal(t, `Hello World
 
-		want := `name-of-project
-  Clone:
-    topo clone url.git#main
+A minimal app.
 
-  blah blah blah
+Clone:
+  topo clone hello.git#main
 
-name-of-other-project
-  Clone:
-    topo clone url.git#main
+`+strings.Repeat("─", 68)+`
 
-  blah blah blah
+Benchmark
 
-`
-		assert.Equal(t, want, outBuf.String())
+Compare processors.
+
+Requirements:
+  Supports NEON
+  Supports SVE
+
+Clone:
+  topo clone benchmark.git
+`, got)
 	})
 
-	t.Run("ignores requirements when none present", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name:        "name-of-project",
-					Description: "blah blah blah",
-					URL:         "url.git",
-					Ref:         "main",
-				},
-			},
-		}
+	t.Run("wraps descriptions and preserves paragraph breaks", func(t *testing.T) {
+		projects := views.ProjectList{{Project: catalog.Project{Name: "Demo", URL: "demo.git",
+			Description: "This sentence exists\npurely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.\n\nSecond paragraph.\n- One\n- Two"}}}
 
-		var outBuf bytes.Buffer
+		got, err := projects.AsPlain(term.Palette{})
 
-		err := views.Print(
-			views.ProjectList(projects),
-			&outBuf,
-			term.Plain,
-		)
 		require.NoError(t, err)
+		assert.Equal(t, `Demo
 
-		want := `name-of-project
-  Clone:
-    topo clone url.git#main
+This sentence exists purely to verify that text wrapping behaves
+correctly when the content is long enough to span multiple lines.
 
-  blah blah blah
+Second paragraph.
+- One
+- Two
 
-`
-		assert.Equal(t, want, outBuf.String())
+Clone:
+  topo clone demo.git
+`, got)
 	})
 
-	t.Run("includes requirement descriptions when present", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name:         "name-of-project",
-					Description:  "blah blah blah",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "{{ true }}"}, {Description: new("almond"), Expression: "{{ true }}"}},
-					URL:          "url.git",
-					Ref:          "main",
-				},
-			},
+	t.Run("uses describe palette for labels, dividers and repository links", func(t *testing.T) {
+		const url = "https://example.com/demo.git"
+		palette := term.Palette{EnableColors: true, EnableHyperlinks: true}
+		projects := views.ProjectList{
+			{Project: catalog.Project{Name: "Demo", URL: url, Ref: "main"}},
+			{Project: catalog.Project{Name: "Other", URL: url}},
 		}
 
-		var outBuf bytes.Buffer
+		got, err := projects.AsPlain(palette)
 
-		err := views.Print(
-			views.ProjectList(projects),
-			&outBuf,
-			term.Plain,
-		)
 		require.NoError(t, err)
-
-		want := `name-of-project
-  Clone:
-    topo clone url.git#main
-  Requirements:
-    walnut
-    almond
-
-  blah blah blah
-
-`
-		assert.Equal(t, want, outBuf.String())
+		assert.Contains(t, got, palette.Color(term.Bold, "Demo"))
+		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+"\n  topo clone "+palette.Link(url, url)+palette.Color(term.Dim, "#main"))
+		assert.Contains(t, got, palette.Color(term.Dim, strings.Repeat("─", 68)))
 	})
 
-	t.Run("correctly wraps long descriptions", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name:         "name-of-project",
-					Description:  "This sentence exists purely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "{{ true }}"}, {Description: new("almond"), Expression: "{{ true }}"}},
-					URL:          "url.git",
-					Ref:          "main",
-				},
-			},
-		}
+	t.Run("prints nothing for an empty catalog", func(t *testing.T) {
+		got, err := views.ProjectList{}.AsPlain(term.Palette{})
 
-		var outBuf bytes.Buffer
-
-		err := views.Print(
-			views.ProjectList(projects),
-			&outBuf,
-			term.Plain,
-		)
 		require.NoError(t, err)
-
-		want := `name-of-project
-  Clone:
-    topo clone url.git#main
-  Requirements:
-    walnut
-    almond
-
-  This sentence exists purely to verify that text wrapping behaves correctly
-  when the content is long enough to span multiple lines.
-
-`
-		assert.Equal(t, want, outBuf.String())
-	})
-
-	t.Run("correctly splits paragraphs in the description", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name:         "name-of-project",
-					Description:  "blah blah blah\n\nblah blah blah",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Expression: "{{ true }}"}, {Description: new("almond"), Expression: "{{ true }}"}},
-					URL:          "url.git",
-					Ref:          "main",
-				},
-			},
-		}
-
-		var outBuf bytes.Buffer
-
-		err := views.Print(
-			views.ProjectList(projects),
-			&outBuf,
-			term.Plain,
-		)
-		require.NoError(t, err)
-
-		want := `name-of-project
-  Clone:
-    topo clone url.git#main
-  Requirements:
-    walnut
-    almond
-
-  blah blah blah
-
-  blah blah blah
-
-`
-		assert.Equal(t, want, outBuf.String())
-	})
-
-	t.Run("omits ref from clone command when ref is empty", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name: "name-of-project",
-					URL:  "url.git",
-				},
-			},
-		}
-
-		var outBuf bytes.Buffer
-
-		err := views.Print(
-			views.ProjectList(projects),
-			&outBuf,
-			term.Plain,
-		)
-		require.NoError(t, err)
-
-		want := `name-of-project
-  Clone:
-    topo clone url.git
-
-`
-		assert.Equal(t, want, outBuf.String())
+		assert.Empty(t, got)
 	})
 
 	t.Run("correctly prints json", func(t *testing.T) {
@@ -359,42 +234,22 @@ name-of-other-project
 		assert.Equal(t, want, got)
 	})
 
-	t.Run("prints compatibility marker when supported = true", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name: "name-of-project",
-					URL:  "url.git",
-					Ref:  "main",
-				},
-				Compatibility: catalog.CompatibilitySupported,
+	t.Run("shows compatibility on individual features only", func(t *testing.T) {
+		project := catalog.Project{Name: "Demo", URL: "demo.git", Features: []string{"NEON", "SVE"}}
+		projects := views.ProjectList{{Project: project, Compatibility: catalog.CompatibilitySupported,
+			CheckedFeatures: []catalog.FeatureWithCompatibility{
+				{Feature: "NEON", Compatibility: catalog.CompatibilitySupported},
+				{Feature: "SVE", Compatibility: catalog.CompatibilityUnsupported},
 			},
-		}
+		}}
+		palette := term.Palette{EnableColors: true}
 
-		var outBuf bytes.Buffer
-		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
+		got, err := projects.AsPlain(palette)
+
 		require.NoError(t, err)
-
-		assert.Equal(t, "✓ name-of-project\n  Clone:\n    topo clone url.git#main\n\n", outBuf.String())
-	})
-
-	t.Run("prints compatibility marker if project is compatible and vice versa", func(t *testing.T) {
-		compatibleProject := catalog.ProjectWithCompatibility{
-			Project:       catalog.Project{Name: "lasagne"},
-			Compatibility: catalog.CompatibilitySupported,
-		}
-		incompatibleProject := catalog.ProjectWithCompatibility{
-			Project:       catalog.Project{Name: "spaghetti"},
-			Compatibility: catalog.CompatibilityUnsupported,
-		}
-		projects := []catalog.ProjectWithCompatibility{compatibleProject, incompatibleProject}
-
-		var outBuf bytes.Buffer
-		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
-		require.NoError(t, err)
-
-		assert.Contains(t, outBuf.String(), "✓ lasagne")
-		assert.Contains(t, outBuf.String(), "✗ spaghetti")
+		assert.Equal(t, palette.Color(term.Bold, "Demo")+"\n\n"+palette.Color(term.Gray, "Features:")+"\n"+
+			palette.Color(term.Green, "✓")+" NEON\n"+palette.Color(term.Red, "✗")+" SVE\n\n"+
+			palette.Color(term.Gray, "Clone:")+"\n  topo clone demo.git\n", got)
 	})
 
 	t.Run("json includes compatibility marker if project is compatible and vice versa", func(t *testing.T) {

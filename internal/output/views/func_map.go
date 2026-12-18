@@ -11,13 +11,13 @@ import (
 func getFuncMap(palette term.Palette) template.FuncMap {
 	f := template.FuncMap{
 		"join":              strings.Join,
-		"wrap":              func(s string) string { return term.WrapText(s, 80, 2) },
-		"cyan":              func(s string) string { return palette.Color(term.Cyan, s) },
-		"blue":              func(s string) string { return palette.Color(term.Blue, s) },
-		"yellow":            func(s string) string { return palette.Color(term.Yellow, s) },
+		"wrap":              wrapProjectDescription,
+		"bold":              func(s string) string { return palette.Color(term.Bold, s) },
+		"label":             func(s string) string { return palette.Color(term.Gray, s) },
+		"divider":           func() string { return palette.Color(term.Dim, strings.Repeat("─", projectWidth)) },
 		"red":               func(s string) string { return palette.Color(term.Red, s) },
 		"compatibilityMark": func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, palette) },
-		"cloneCommand":      cloneCommand,
+		"cloneSource":       func(project catalog.ProjectWithCompatibility) string { return cloneSource(project, palette) },
 	}
 
 	return f
@@ -36,10 +36,10 @@ func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) stri
 	return ""
 }
 
-func cloneCommand(project catalog.ProjectWithCompatibility) string {
-	source := project.URL
+func cloneSource(project catalog.ProjectWithCompatibility, palette term.Palette) string {
+	source := palette.Link(project.URL, project.URL)
 	if project.Ref != "" {
-		source += "#" + project.Ref
+		source += palette.Color(term.Dim, "#"+project.Ref)
 	}
-	return "topo clone " + source
+	return source
 }
