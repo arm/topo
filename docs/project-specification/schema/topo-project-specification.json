@@ -20,13 +20,6 @@
               "type": "string",
               "description": "Multiline human-readable explanation of what the Project does."
             },
-            "features": {
-              "type": "array",
-              "description": "Target features required or utilised by the Project (e.g., `SVE`, `NEON`, `SME`).",
-              "items": {
-                "type": "string"
-              }
-            },
             "requirements": {
               "type": "array",
               "description": "Conditions a target must satisfy to support the Project.",
@@ -62,14 +55,6 @@
                   "description": {
                     "type": "string",
                     "description": "Context displayed in user prompts."
-                  },
-                  "required": {
-                    "type": "boolean",
-                    "description": "Deprecated. Topo versions >13.0.0 ignore this property. Use required env var interpolation in your Project's compose file instead e.g. `${REQUIRED_PARAMETER:?error}`."
-                  },
-                  "default": {
-                    "type": "string",
-                    "description": "Deprecated. Topo versions >11.0.1 ignore this property. Use defaulted env var interpolation in your Project's compose file instead e.g. `${DEFAULTED_PARAMETER:-default}`."
                   },
                   "source": {
                     "type": ["string", "number", "boolean", "null"],
