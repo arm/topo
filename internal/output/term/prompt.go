@@ -55,7 +55,11 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 
 	state := choiceState{choices: prompt.Choices}
 	var validationMessage string
-	painter := promptPainter{choices: prompt.Choices, readlineRowIndex: readlineRowIndex}
+	painter := promptPainter{
+		choices:          prompt.Choices,
+		readlineRowIndex: readlineRowIndex,
+		palette:          NewPaletteFor(outputFile),
+	}
 	if editable {
 		painter.prefix = painter.rowLabel(readlineRowIndex, false)
 	}
@@ -250,6 +254,7 @@ func (paint promptPaintFunc) Paint(line []rune, _ int) []rune {
 type promptPainter struct {
 	choices          []Choice
 	readlineRowIndex int
+	palette          Palette
 	prefix           string
 }
 
@@ -313,7 +318,7 @@ func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth
 func (p *promptPainter) rowLabel(index int, selected bool) string {
 	marker := "○"
 	if selected {
-		marker = "●"
+		marker = p.palette.Color(Magenta, "●")
 	}
 	return "   " + marker + " " + p.choices[index].Label + ": "
 }

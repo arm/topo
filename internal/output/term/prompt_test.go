@@ -30,6 +30,8 @@ const (
 )
 
 func TestReadPrompt(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+
 	t.Run("first choice is selected for submission by default", func(t *testing.T) {
 		prompt := term.Prompt{Choices: []term.Choice{
 			{Label: "Red pill", Value: "See the truth"},
