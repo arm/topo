@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/arm/topo/internal/fact"
@@ -36,19 +37,9 @@ func NewInteractiveResolver(
 func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
 	for i, parameter := range input.Parameters {
-		sourceChoice, sourceErr := r.resolveSuggestedChoice(parameter.Source)
-		var choices []term.Choice
-		if sourceChoice != nil {
-			choices = append(choices, *sourceChoice)
-		}
-		if parameter.ExistingValue != nil && *parameter.ExistingValue != "" {
-			choices = append(choices, term.Choice{Label: "Existing:", Value: *parameter.ExistingValue})
-		}
-		customLabel := "Custom:"
-		if len(choices) == 0 {
-			customLabel = ">"
-		}
-		choices = append(choices, term.Choice{Label: customLabel, Editable: true})
+		suggested, sourceErr := r.resolveSuggestedValue(parameter.Source)
+		hasExistingValue := parameter.ExistingValue != nil && *parameter.ExistingValue != ""
+		hasPresets := suggested != "" || hasExistingValue
 
 		validate := func(value string) error {
 			if err := parameter.AssertSatisfiedBy(contentfulStringOrNil(value)); err != nil {
@@ -56,15 +47,28 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			}
 			return nil
 		}
-		submitted, err := term.ReadPrompt(r.in, r.out, term.Prompt{
-			Choices:  choices,
+		var suggestedChoices, existingChoices []term.Choice
+		if suggested != "" {
+			suggestedChoices = []term.Choice{term.NewChoice("Suggested:", suggested)}
+		}
+		if hasExistingValue {
+			existingChoices = []term.Choice{term.NewChoice("Existing:", *parameter.ExistingValue)}
+		}
+		customLabel := ">"
+		if hasPresets {
+			customLabel = "Custom:"
+		}
+		prompt := term.Prompt{
+			Choices:  slices.Concat(suggestedChoices, existingChoices, []term.Choice{term.NewEditableChoice(customLabel)}),
 			Validate: validate,
 			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), sourceErr, r.palette),
 			Hint: func(value string, errorMsg string) string {
 				canSubmit := errorMsg == "" && validate(value) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, len(choices) > 1, r.palette)
+				return formatParameterPromptHint(errorMsg, canSubmit, hasPresets, r.palette)
 			},
-		})
+		}
+
+		submitted, err := term.ReadPrompt(r.in, r.out, prompt)
 		if err != nil {
 			return nil, err
 		}
@@ -79,20 +83,13 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 	return changes, nil
 }
 
-func (r *InteractiveResolver) resolveSuggestedChoice(source *string) (*term.Choice, error) {
+func (r *InteractiveResolver) resolveSuggestedValue(source *string) (string, error) {
 	if !r.experimentalFeatures || source == nil {
-		return nil, nil
+		return "", nil
 	}
-	value, err := Substitute(r.ctx, *source, func(ctx context.Context, expression string) (string, error) {
+	return Substitute(r.ctx, *source, func(ctx context.Context, expression string) (string, error) {
 		return r.evaluate(ctx, expression)
 	})
-	if err != nil {
-		return nil, err
-	}
-	if value == "" {
-		return nil, nil
-	}
-	return &term.Choice{Label: "Suggested:", Value: value}, nil
 }
 
 func contentfulStringOrNil(value string) *string {

@@ -33,11 +33,13 @@ func TestReadPrompt(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 
 	t.Run("first choice is selected for submission by default", func(t *testing.T) {
-		prompt := term.Prompt{Choices: []term.Choice{
-			{Label: "Red pill:", Value: "See the truth"},
-			{Label: "Blue pill:", Value: "Wake up at home"},
-			{Label: "Custom:", Editable: true},
-		}}
+		prompt := term.Prompt{
+			Choices: []term.Choice{
+				term.NewChoice("Red pill:", "See the truth"),
+				term.NewChoice("Blue pill:", "Wake up at home"),
+				term.NewEditableChoice("Custom:"),
+			},
+		}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
 
@@ -59,11 +61,13 @@ func TestReadPrompt(t *testing.T) {
 	})
 
 	t.Run("moves the filled circle to the focused row", func(t *testing.T) {
-		prompt := term.Prompt{Choices: []term.Choice{
-			{Label: "Red pill:", Value: "See the truth"},
-			{Label: "Blue pill:", Value: "Wake up at home"},
-			{Label: "Custom:", Editable: true},
-		}}
+		prompt := term.Prompt{
+			Choices: []term.Choice{
+				term.NewChoice("Red pill:", "See the truth"),
+				term.NewChoice("Blue pill:", "Wake up at home"),
+				term.NewEditableChoice("Custom:"),
+			},
+		}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
 		go func() {
@@ -90,11 +94,13 @@ func TestReadPrompt(t *testing.T) {
 	})
 
 	t.Run("preserves a draft while navigating to presets and back", func(t *testing.T) {
-		prompt := term.Prompt{Choices: []term.Choice{
-			{Label: "Red pill:", Value: "See the truth"},
-			{Label: "Custom:", Editable: true},
-			{Label: "Blue pill:", Value: "Wake up at home"},
-		}}
+		prompt := term.Prompt{
+			Choices: []term.Choice{
+				term.NewChoice("Red pill:", "See the truth"),
+				term.NewEditableChoice("Custom:"),
+				term.NewChoice("Blue pill:", "Wake up at home"),
+			},
+		}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
 
@@ -120,10 +126,12 @@ func TestReadPrompt(t *testing.T) {
 	})
 
 	t.Run("allows only one editable choice", func(t *testing.T) {
-		prompt := term.Prompt{Choices: []term.Choice{
-			{Label: "Custom", Editable: true},
-			{Label: "Other", Editable: true},
-		}}
+		prompt := term.Prompt{
+			Choices: []term.Choice{
+				term.NewEditableChoice("Custom"),
+				term.NewEditableChoice("Other"),
+			},
+		}
 		testEnd, terminal, err := pty.Open()
 		require.NoError(t, err)
 		t.Cleanup(func() {
@@ -138,10 +146,8 @@ func TestReadPrompt(t *testing.T) {
 
 	t.Run("accepts only valid values", func(t *testing.T) {
 		prompt := term.Prompt{
-			Choices: []term.Choice{
-				{Label: "Value?", Editable: true},
-			},
 			Validate: requireValue,
+			Choices:  []term.Choice{term.NewEditableChoice("Value?")},
 		}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
@@ -166,8 +172,8 @@ func TestReadPrompt(t *testing.T) {
 	t.Run("shows a validation error in the hint and clears it on cursor movement", func(t *testing.T) {
 		const readyHint = "Enter a value"
 		prompt := term.Prompt{
-			Choices:  []term.Choice{{Label: ">", Editable: true}},
 			Validate: requireValue,
+			Choices:  []term.Choice{term.NewEditableChoice(">")},
 			Hint: func(_ string, errorMessage string) string {
 				if errorMessage != "" {
 					return errorMessage
@@ -196,7 +202,9 @@ func TestReadPrompt(t *testing.T) {
 	})
 
 	t.Run("returns an interrupt on cancellation", func(t *testing.T) {
-		prompt := term.Prompt{Choices: []term.Choice{{Label: ">", Editable: true}}}
+		prompt := term.Prompt{
+			Choices: []term.Choice{term.NewEditableChoice(">")},
+		}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
 
