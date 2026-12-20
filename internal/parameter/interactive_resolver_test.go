@@ -89,7 +89,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		assert.Empty(t, got)
 	})
 
-	t.Run("submitting blank Custom unsets an empty Existing value", func(t *testing.T) {
+	t.Run("submitting blank input unsets an empty existing value", func(t *testing.T) {
 		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
@@ -109,7 +109,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "● Custom: ", readyHint)
+		requirePromptContainsFragments(t, session, "   > ", readyHint)
 		session.SendKeys(t, enter)
 		<-resolverDone
 
@@ -213,7 +213,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		session.SendKeys(t, enter)
 		requirePromptContainsFragments(t, session, "CHARACTER is required, enter a value to continue")
 		session.SendKeys(t, "Ned Flanders")
-		requirePromptContainsFragments(t, session, "● Custom: Ned Flanders", readyHint)
+		requirePromptContainsFragments(t, session, "   > Ned Flanders", readyHint)
 		session.SendKeys(t, enter)
 		<-resolverDone
 

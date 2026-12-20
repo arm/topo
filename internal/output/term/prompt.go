@@ -16,7 +16,7 @@ import (
 )
 
 type Choice struct {
-	Label    string
+	Label    string // Display text, including any punctuation.
 	Editable bool
 	Value    string // Used only for non-editable choices.
 }
@@ -260,7 +260,7 @@ type promptPainter struct {
 
 func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth int, finishing bool) []rune {
 	runes := readline.Runes{}
-	prefixWidth := runes.WidthAll([]rune(p.prefix))
+	prefixWidth := runes.WidthAll(runes.ColorFilter([]rune(p.prefix)))
 	rowsAbove := p.readlineRowIndex
 	if terminalWidth > 0 && prefixWidth > 0 {
 		// Readline emits its prefix before calling Paint; back up if it wrapped.
@@ -316,11 +316,14 @@ func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth
 }
 
 func (p *promptPainter) rowLabel(index int, selected bool) string {
-	marker := "○"
-	if selected {
-		marker = p.palette.Color(Magenta, "●")
+	choice := p.choices[index]
+	if len(p.choices) == 1 && choice.Editable {
+		return "   " + p.palette.Color(Magenta, choice.Label) + " "
 	}
-	return "   " + marker + " " + p.choices[index].Label + ": "
+	if selected {
+		return "   " + p.palette.Color(Magenta, "● "+choice.Label) + " "
+	}
+	return "   ○ " + choice.Label + " "
 }
 
 func (p *promptPainter) writeNonEditableChoiceRow(output *strings.Builder, index, selected int) {

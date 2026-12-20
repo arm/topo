@@ -42,9 +42,13 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			choices = append(choices, *sourceChoice)
 		}
 		if parameter.ExistingValue != nil && *parameter.ExistingValue != "" {
-			choices = append(choices, term.Choice{Label: "Existing", Value: *parameter.ExistingValue})
+			choices = append(choices, term.Choice{Label: "Existing:", Value: *parameter.ExistingValue})
 		}
-		choices = append(choices, term.Choice{Label: "Custom", Editable: true})
+		customLabel := "Custom:"
+		if len(choices) == 0 {
+			customLabel = ">"
+		}
+		choices = append(choices, term.Choice{Label: customLabel, Editable: true})
 
 		validate := func(value string) error {
 			if err := parameter.AssertSatisfiedBy(contentfulStringOrNil(value)); err != nil {
@@ -88,7 +92,7 @@ func (r *InteractiveResolver) resolveSuggestedChoice(source *string) (*term.Choi
 	if value == "" {
 		return nil, nil
 	}
-	return &term.Choice{Label: "Suggested", Value: value}, nil
+	return &term.Choice{Label: "Suggested:", Value: value}, nil
 }
 
 func contentfulStringOrNil(value string) *string {
