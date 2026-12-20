@@ -36,64 +36,70 @@ func NewInteractiveResolver(
 func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
 	for i, parameter := range input.Parameters {
-		detectedValue, sourceErr := r.substitute(parameter.Source)
-		initial := ""
-		if parameter.ExistingValue != nil {
-			initial = *parameter.ExistingValue
-		} else if detectedValue != nil {
-			initial = *detectedValue
+		sourceChoice, sourceErr := r.resolveSuggestedChoice(parameter.Source)
+		var choices []term.Choice
+		if sourceChoice != nil {
+			choices = append(choices, *sourceChoice)
 		}
+		if parameter.ExistingValue != nil && *parameter.ExistingValue != "" {
+			choices = append(choices, term.Choice{Label: "Existing", Value: *parameter.ExistingValue})
+		}
+		choices = append(choices, term.Choice{Label: "Custom", Editable: true})
 
-		valueFromInput := func(input string) *string {
-			if detectedValue != nil && input == *detectedValue {
-				return detectedValue
-			}
-			return contentfulStringOrNil(input)
-		}
-		validate := func(input string) error {
-			if err := parameter.AssertSatisfiedBy(valueFromInput(input)); err != nil {
+		validate := func(value string) error {
+			if err := parameter.AssertSatisfiedBy(contentfulStringOrNil(value)); err != nil {
 				return fmt.Errorf("%s is required, enter a value to continue", parameter.Name)
 			}
 			return nil
 		}
-		value, err := term.ReadPrompt(r.in, r.out, term.Prompt{
+		submitted, err := term.ReadPrompt(r.in, r.out, term.Prompt{
+			Choices:  choices,
 			Validate: validate,
-			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), detectedValue, sourceErr, r.palette),
-			Hint: func(input, errorMsg string) string {
-				canSubmit := errorMsg == "" && validate(input) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, r.palette)
+			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), sourceErr, r.palette),
+			Hint: func(value string, errorMsg string) string {
+				canSubmit := errorMsg == "" && validate(value) == nil
+				return formatParameterPromptHint(errorMsg, canSubmit, len(choices) > 1, r.palette)
 			},
-			Initial: initial,
-			Prefix:  "   " + r.palette.Color(term.Magenta, ">") + " ",
 		})
 		if err != nil {
 			return nil, err
 		}
 
-		if parameter.ExistingValue != nil && value == *parameter.ExistingValue {
+		value := contentfulStringOrNil(submitted)
+		existing := parameter.ExistingValue
+		if (value == nil && existing == nil) || (value != nil && existing != nil && *value == *existing) {
 			continue
 		}
-		if parameter.ExistingValue == nil && detectedValue == nil && value == "" {
-			continue
-		}
-		changes[parameter.Name] = valueFromInput(value)
+		changes[parameter.Name] = value
 	}
 	return changes, nil
 }
 
-func (r *InteractiveResolver) substitute(input *string) (*string, error) {
-	if !r.experimentalFeatures || input == nil {
+func (r *InteractiveResolver) resolveSuggestedChoice(source *string) (*term.Choice, error) {
+	if !r.experimentalFeatures || source == nil {
 		return nil, nil
 	}
-	value, err := Substitute(r.ctx, *input, r.evaluate)
+	value, err := Substitute(r.ctx, *source, func(ctx context.Context, expression string) (string, error) {
+		return r.evaluate(ctx, expression)
+	})
 	if err != nil {
 		return nil, err
 	}
-	return &value, nil
+	if value == "" {
+		return nil, nil
+	}
+	return &term.Choice{Label: "Suggested", Value: value}, nil
+}
+
+func contentfulStringOrNil(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func formatParameterPromptContent(
-	parameter Parameter, number, total int, detectedValue *string, sourceErr error, palette term.Palette,
+	parameter Parameter, number, total int, sourceErr error, palette term.Palette,
 ) []string {
 	progress := palette.Color(term.Dim, fmt.Sprintf("%d/%d", number, total))
 	lines := []string{fmt.Sprintf("   %s %s", progress, parameter.Name), ""}
@@ -126,10 +132,7 @@ func formatParameterPromptContent(
 	}
 	info := "   " + palette.Color(term.Blue, "i") + " "
 	if noSourceTarget {
-		lines = append(lines, info+"Select a target to detect a value automatically.")
-	}
-	if detectedValue != nil {
-		lines = append(lines, info+"Detected on target: "+*detectedValue)
+		lines = append(lines, info+"Select a target to detect a value automatically.", "")
 	}
 	if number > 1 {
 		lines = append([]string{""}, lines...)
@@ -137,22 +140,18 @@ func formatParameterPromptContent(
 	return lines
 }
 
-func formatParameterPromptHint(errorMsg string, canSubmit bool, palette term.Palette) string {
+func formatParameterPromptHint(errorMsg string, canSubmit, hasChoices bool, palette term.Palette) string {
 	var message string
 	switch {
 	case errorMsg != "":
 		message = palette.Color(term.Red, "✗") + " " + errorMsg
 	case canSubmit:
-		message = palette.Color(term.Dim, "Press Enter to continue")
+		message = palette.Color(term.Dim, "Enter to confirm")
 	default:
 		message = palette.Color(term.Dim, "Enter a value to continue")
 	}
-	return "   " + message + palette.Color(term.Dim, " · Ctrl+C to cancel")
-}
-
-func contentfulStringOrNil(input string) *string {
-	if input == "" {
-		return nil
+	if hasChoices {
+		message += palette.Color(term.Dim, " · ↑/↓ choose")
 	}
-	return &input
+	return "   " + message + palette.Color(term.Dim, " · Ctrl+C cancel")
 }

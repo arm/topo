@@ -23,13 +23,19 @@ const (
 	enter                = "\r"
 	ctrlC                = "\x03"
 	leftArrow            = "\x1b[D"
+	upArrow              = "\x1b[A"
+	downArrow            = "\x1b[B"
 	requiredValueMessage = "value is required"
 	promptTimeout        = 5 * time.Second
 )
 
 func TestReadPrompt(t *testing.T) {
-	t.Run("edits a prefilled value", func(t *testing.T) {
-		prompt := term.Prompt{Prefix: "> ", Initial: "hello"}
+	t.Run("first choice is selected for submission by default", func(t *testing.T) {
+		prompt := term.Prompt{Choices: []term.Choice{
+			{Label: "Red pill", Value: "See the truth"},
+			{Label: "Blue pill", Value: "Wake up at home"},
+			{Label: "Custom", Editable: true},
+		}}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
 
@@ -40,36 +46,53 @@ func TestReadPrompt(t *testing.T) {
 			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
 		}()
 
-		session.expectOutput(t, "> hello")
-		session.sendKeys(t, "!"+enter)
-		<-promptDone
-
-		require.NoError(t, err)
-		assert.Equal(t, "hello!", got)
-	})
-
-	t.Run("accepts a prefilled required value without editing", func(t *testing.T) {
-		prompt := term.Prompt{Prefix: "> ", Initial: "hello", Validate: requireValue}
-		promptDone := make(chan struct{})
-		session := newPromptSession(t, promptDone)
-
-		var got string
-		var err error
-		go func() {
-			defer close(promptDone)
-			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
-		}()
-
-		session.expectOutput(t, "> hello")
+		session.expectOutput(t, "● Red pill: See the truth")
+		session.expectOutput(t, "○ Blue pill: Wake up at home")
+		session.expectOutput(t, "○ Custom: ")
 		session.sendKeys(t, enter)
 		<-promptDone
 
 		require.NoError(t, err)
-		assert.Equal(t, "hello", got)
+		assert.Equal(t, "See the truth", got)
 	})
 
-	t.Run("rejects invalid input before accepting a valid value", func(t *testing.T) {
-		prompt := term.Prompt{Prefix: "> ", Validate: requireValue}
+	t.Run("moves the filled circle to the focused row", func(t *testing.T) {
+		prompt := term.Prompt{Choices: []term.Choice{
+			{Label: "Red pill", Value: "See the truth"},
+			{Label: "Blue pill", Value: "Wake up at home"},
+			{Label: "Custom", Editable: true},
+		}}
+		promptDone := make(chan struct{})
+		session := newPromptSession(t, promptDone)
+		go func() {
+			defer close(promptDone)
+			_, _ = term.ReadPrompt(session.terminal, session.terminal, prompt)
+		}()
+
+		session.expectOutput(t, "● Red pill: See the truth")
+		session.expectOutput(t, "○ Blue pill: Wake up at home")
+		session.expectOutput(t, "○ Custom: ")
+
+		session.sendKeys(t, downArrow)
+		session.expectOutput(t, "○ Red pill: See the truth")
+		session.expectOutput(t, "● Blue pill: Wake up at home")
+		session.expectOutput(t, "○ Custom: ")
+
+		session.sendKeys(t, downArrow)
+		session.expectOutput(t, "○ Blue pill: Wake up at home")
+		session.expectOutput(t, "● Custom: ")
+
+		session.sendKeys(t, upArrow)
+		session.expectOutput(t, "● Blue pill: Wake up at home")
+		session.expectOutput(t, "○ Custom: ")
+	})
+
+	t.Run("preserves a draft while navigating to presets and back", func(t *testing.T) {
+		prompt := term.Prompt{Choices: []term.Choice{
+			{Label: "Red pill", Value: "See the truth"},
+			{Label: "Custom", Editable: true},
+			{Label: "Blue pill", Value: "Wake up at home"},
+		}}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
 
@@ -80,7 +103,55 @@ func TestReadPrompt(t *testing.T) {
 			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
 		}()
 
-		session.expectOutput(t, "> ")
+		session.expectOutput(t, "● Red pill: See the truth")
+		session.expectOutput(t, "○ Custom: ")
+		session.sendKeys(t, downArrow+"Follow the white rabbt"+leftArrow)
+		session.expectOutput(t, "● Custom: Follow the white rabbt")
+		session.sendKeys(t, downArrow+"ignored")
+		session.expectOutput(t, "○ Custom: Follow the white rabbt")
+		session.expectOutput(t, "● Blue pill: Wake up at home")
+		session.sendKeys(t, upArrow+"i"+enter)
+		<-promptDone
+
+		require.NoError(t, err)
+		assert.Equal(t, "Follow the white rabbit", got)
+	})
+
+	t.Run("allows only one editable choice", func(t *testing.T) {
+		prompt := term.Prompt{Choices: []term.Choice{
+			{Label: "Custom", Editable: true},
+			{Label: "Other", Editable: true},
+		}}
+		testEnd, terminal, err := pty.Open()
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			assert.NoError(t, terminal.Close())
+			assert.NoError(t, testEnd.Close())
+		})
+
+		assert.PanicsWithValue(t, "internal error: ReadPrompt accepts only one editable choice", func() {
+			_, _ = term.ReadPrompt(terminal, terminal, prompt)
+		})
+	})
+
+	t.Run("accepts only valid values", func(t *testing.T) {
+		prompt := term.Prompt{
+			Choices: []term.Choice{
+				{Label: "Custom", Editable: true},
+			},
+			Validate: requireValue,
+		}
+		promptDone := make(chan struct{})
+		session := newPromptSession(t, promptDone)
+
+		var got string
+		var err error
+		go func() {
+			defer close(promptDone)
+			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+		}()
+
+		session.expectOutput(t, "● Custom: ")
 		session.sendKeys(t, enter)
 		session.expectOutput(t, requiredValueMessage)
 		session.sendKeys(t, "hello"+enter)
@@ -90,11 +161,12 @@ func TestReadPrompt(t *testing.T) {
 		assert.Equal(t, "hello", got)
 	})
 
-	t.Run("shows a validation error in the hint only after invalid Enter and clears it on cursor movement", func(t *testing.T) {
+	t.Run("shows a validation error in the hint and clears it on cursor movement", func(t *testing.T) {
 		const readyHint = "Enter a value"
 		prompt := term.Prompt{
+			Choices:  []term.Choice{{Label: "Custom", Editable: true}},
 			Validate: requireValue,
-			Hint: func(_, errorMessage string) string {
+			Hint: func(_ string, errorMessage string) string {
 				if errorMessage != "" {
 					return errorMessage
 				}
@@ -122,7 +194,7 @@ func TestReadPrompt(t *testing.T) {
 	})
 
 	t.Run("returns an interrupt on cancellation", func(t *testing.T) {
-		prompt := term.Prompt{Prefix: "> "}
+		prompt := term.Prompt{Choices: []term.Choice{{Label: "Custom", Editable: true}}}
 		promptDone := make(chan struct{})
 		session := newPromptSession(t, promptDone)
 
@@ -132,7 +204,7 @@ func TestReadPrompt(t *testing.T) {
 			_, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
 		}()
 
-		session.expectOutput(t, "> ")
+		session.expectOutput(t, "● Custom: ")
 		session.sendKeys(t, ctrlC)
 		<-promptDone
 
@@ -140,8 +212,8 @@ func TestReadPrompt(t *testing.T) {
 	})
 }
 
-func requireValue(input string) error {
-	if input == "" {
+func requireValue(value string) error {
+	if value == "" {
 		return errors.New(requiredValueMessage)
 	}
 	return nil
