@@ -68,4 +68,4 @@ const (
 	HTTPSRawGithubusercontentCOMArmTopoProjectCatalogMainDataCatalogSchemaJSON Schema = "https://raw.githubusercontent.com/arm/topo-project-catalog/main/data/catalog.schema.json"
 )
 
-const CatalogSchemaVersion = "v2.5.1"
+const CatalogSchemaVersion = "v3.0.0"
