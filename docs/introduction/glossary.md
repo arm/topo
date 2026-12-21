@@ -46,11 +46,11 @@ A required component (library, service, or another app) that must be available f
 
 ## Topo Project
 
-A containerised sample project that provides a starting point for development. It includes application code, build configuration, and an **x-topo** metadata block describing required hardware **features** and configurable parameters. **Projects** are configured when cloned. Topo allows the discovery and **deployment** of **Topo Projects** for validation.
+A containerised sample project that provides a starting point for development. It includes application code, build configuration, and an **x-topo** metadata block describing hardware requirements and configurable parameters. **Projects** are configured when cloned. Topo allows the discovery and **deployment** of **Topo Projects** for validation.
 
 ## X-Topo
 
-A metadata extension defined within a Compose file that describes a **Project**'s purpose, hardware requirements, **features**, and configurable parameters. Enables tooling (such as Topo) to provide validation, filtering, and interactive setup.
+A metadata extension defined within a Compose file that describes a **Project**'s purpose, hardware requirements and configurable parameters. Enables tooling (such as Topo) to provide validation, filtering, and interactive setup.
 
 ## Feature
 
