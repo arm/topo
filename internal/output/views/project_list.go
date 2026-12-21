@@ -74,13 +74,3 @@ func (r ProjectList) AsPlain(palette term.Palette) (string, error) {
 
 	return buf.String(), nil
 }
-
-func wrapProjectDescription(description string) string {
-	paragraphs := strings.Split(strings.TrimSpace(description), "\n\n")
-	for i, paragraph := range paragraphs {
-		if !strings.Contains(paragraph, "\n- ") && !strings.Contains(paragraph, "\n* ") {
-			paragraphs[i] = strings.ReplaceAll(paragraph, "\n", " ")
-		}
-	}
-	return term.WrapText(strings.Join(paragraphs, "\n\n"), projectWidth, 0)
-}
