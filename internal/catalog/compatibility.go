@@ -33,10 +33,6 @@ func annotateRequirements(evaluate func(string) (bool, error), requirements []Re
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {
 		checked[i].Requirement = requirement
-		if evaluate == nil {
-			compatibility = CompatibilityUnknown
-			continue
-		}
 		supported, err := evaluateRequirement(requirement.Condition, evaluate)
 		if err != nil {
 			compatibility = CompatibilityError
