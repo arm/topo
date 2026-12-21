@@ -1,0 +1,95 @@
+--- a/README.md
++++ b/README.md
+@@ -1,37 +1,16 @@
+ # SIMD Visual Benchmark
+-
+-> This is a [Topo](https://github.com/arm/topo) Project and follows the [Topo Project Specification](https://github.com/arm/topo/tree/main/docs/project-specification).
+ 
+ Visual demonstration of SIMD performance benefits on Arm processors. Compare scalar (no SIMD), NEON (128-bit), and SVE (scalable vector) implementations running identical image processing workloads side-by-side.
+ 
+ It demonstrates:
+ 
+-- Use of multi-stage docker builds with Topo
++- Use of multi-stage docker builds
+ - Running and profiling hardware acceleration features with a simple image box blur algorithm
+ - An interactive web dashboard to run and view the benchmark results
+ 
+-To find out more about the project format, see the [Topo Project Specification](https://github.com/arm/topo/tree/main/docs/project-specification).
++## Dashboard
+ 
+-## Usage
+-
+-To use this project download and install `topo` from [arm/topo](https://github.com/arm/topo)
+-
+-### Clone the project:
+-
+-```bash
+-topo clone git@github.com:Arm-Examples/topo-simd-visual-benchmark.git
+-```
+-
+-### Build and Deploy the project:
+-
+-```bash
+-cd topo-simd-visual-benchmark
+-topo deploy --target <ip-address-of-target>
+-```
+-
+-### What you will see
+-
+-Once deployment completes, open a browser to `http://<ip-address-of-target>:8095`, click "Run" in the top right and you'll
++Open `http://<ip-address-of-target>:8095` and click "Run".
+ 
+ ![screenshot of the webpage showing a greeting for Clark Kent](./.screenshot.png)
+ 
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -1,6 +1,6 @@
+ # Contribution Guidelines
+ 
+-This topo example project is open for external contributors, and welcomes contributions.
++This example project is open for external contributors, and welcomes contributions.
+ 
+ This project is licensed under the [APACHE 2](http://www.apache.org/licenses/LICENSE-2.0) license and all accepted contributions must have the same license.
+ 
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -45,39 +45,3 @@
+       - processor-sve
+     ports:
+       - "8095:8080"
+-
+-x-topo:
+-  name: "SIMD Visual Benchmark"
+-  description: |
+-    Visual demonstration of SIMD performance benefits on Arm processors.
+-    Compare scalar (no SIMD), NEON (128-bit), and SVE (scalable vector)
+-    implementations running identical image processing workloads side-by-side.
+-
+-    This demo shows real hardware acceleration through three C++ services
+-    compiled with different architecture flags, processing the same box blur
+-    algorithm on images. Performance differences are measured in real-time
+-    and displayed in an interactive web dashboard.
+-
+-    Perfect for demonstrating to non-technical audiences the concrete benefits
+-    of SIMD optimizations, with visual results and quantified speedups.
+-
+-  requirements:
+-    - description: "At least one processor supports SVE or NEON FP16 arithmetic."
+-      condition: >-
+-        {{ target.cpu.exists(cpu,
+-          "sve" in cpu.features ||
+-          ("asimd" in cpu.features && "asimdhp" in cpu.features)) }}
+-
+-  parameters:
+-    USE_NEON:
+-      description: "Use the NEON processor in the dashboard when NEON FP16 arithmetic is supported."
+-      source: >-
+-        {{ target.cpu.exists(cpu,
+-          "asimd" in cpu.features && "asimdhp" in cpu.features) }}
+-    USE_SVE:
+-      description: "Use the SVE processor in the dashboard when SVE is present."
+-      source: >-
+-        {{ target.cpu.exists(cpu, "sve" in cpu.features) }}
+-
+-  deployment_success_message: |
+-    The SIMD Visual Benchmark has been successfully deployed. You can access the dashboard at http://${TOPO_TARGET_HOSTNAME?:<ip address of target>}:8095.
