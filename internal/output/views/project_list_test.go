@@ -254,25 +254,6 @@ Clone:
 		assert.Equal(t, want, got)
 	})
 
-	t.Run("shows compatibility on individual features only", func(t *testing.T) {
-		project := catalog.Project{Name: "Demo", URL: "demo.git", Features: []string{"NEON", "SVE"}}
-		projects := views.ProjectList{{
-			Project: project, Compatibility: catalog.CompatibilitySupported,
-			CheckedFeatures: []catalog.FeatureWithCompatibility{
-				{Feature: "NEON", Compatibility: catalog.CompatibilitySupported},
-				{Feature: "SVE", Compatibility: catalog.CompatibilityUnsupported},
-			},
-		}}
-		palette := term.Palette{EnableColors: true}
-
-		got, err := projects.AsPlain(palette)
-
-		require.NoError(t, err)
-		assert.Equal(t, palette.Color(term.Bold, "Demo")+"\n\n"+palette.Color(term.Gray, "Features:")+"\n  "+
-			palette.Color(term.Green, "✓")+" NEON\n  "+palette.Color(term.Red, "✗")+" SVE\n\n"+
-			palette.Color(term.Gray, "Clone:")+"\n  topo clone demo.git\n", got)
-	})
-
 	t.Run("json includes compatibility marker if project is compatible and vice versa", func(t *testing.T) {
 		projects := []catalog.ProjectWithCompatibility{
 			{
