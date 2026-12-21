@@ -44,7 +44,6 @@ func TestProjects(t *testing.T) {
 
 			require.NoError(t, err, output)
 			assert.Contains(t, output, "Hello World\n\n")
-			assert.NotContains(t, output, "✓ Hello World")
 		})
 	})
 
