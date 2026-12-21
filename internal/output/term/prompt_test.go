@@ -79,8 +79,10 @@ func TestReadPrompt(t *testing.T) {
 		}()
 
 		session.expectOutput(t, "● Red pill: See the truth")
+
 		session.sendKeys(t, "é")
 		session.expectOutput(t, "● Custom: é")
+
 		session.sendKeys(t, "clair"+enter)
 		<-promptDone
 
@@ -140,11 +142,14 @@ func TestReadPrompt(t *testing.T) {
 
 		session.expectOutput(t, "● Red pill: See the truth")
 		session.expectOutput(t, "○ Custom: ")
+
 		session.sendKeys(t, downArrow+"Follow the white rabbt"+leftArrow)
 		session.expectOutput(t, "● Custom: Follow the white rabbt")
+
 		session.sendKeys(t, upArrow+leftArrow)
 		session.expectOutput(t, "● Red pill: See the truth")
 		session.expectOutput(t, "○ Custom: Follow the white rabbt")
+
 		session.sendKeys(t, "i"+enter)
 		<-promptDone
 
@@ -168,8 +173,10 @@ func TestReadPrompt(t *testing.T) {
 		}()
 
 		session.expectOutput(t, "   Value? ")
+
 		session.sendKeys(t, enter)
 		session.expectOutput(t, requiredValueMessage)
+
 		session.sendKeys(t, "hello"+enter)
 		<-promptDone
 
@@ -199,10 +206,13 @@ func TestReadPrompt(t *testing.T) {
 		}()
 
 		session.expectOutput(t, readyHint)
+
 		session.sendKeys(t, enter)
 		session.expectOutput(t, requiredValueMessage)
+
 		session.sendKeys(t, leftArrow)
 		session.expectOutput(t, readyHint)
+
 		session.sendKeys(t, "hello"+enter)
 		<-promptDone
 
