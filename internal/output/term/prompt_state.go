@@ -1,7 +1,7 @@
 package term
 
 type choiceState struct {
-	presets         []Preset
+	choices         []Choice
 	selected        int
 	editableText    string
 	validate        func(string) error
@@ -13,22 +13,22 @@ func (s *choiceState) selectPrev() {
 }
 
 func (s *choiceState) selectNext() {
-	s.selected = min(len(s.presets), s.selected+1)
+	s.selected = min(len(s.choices), s.selected+1)
 }
 
 func (s *choiceState) selectEditable() {
-	s.selected = len(s.presets)
+	s.selected = len(s.choices)
 }
 
 func (s *choiceState) isSelectedEditable() bool {
-	return s.selected == len(s.presets)
+	return s.selected == len(s.choices)
 }
 
 func (s *choiceState) selectedValue() string {
 	if s.isSelectedEditable() {
 		return s.editableText
 	}
-	return s.presets[s.selected].Value
+	return s.choices[s.selected].value
 }
 
 func (s *choiceState) canSubmit() bool {

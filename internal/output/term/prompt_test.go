@@ -34,9 +34,9 @@ func TestReadPrompt(t *testing.T) {
 
 	t.Run("first choice is selected for submission by default", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
-				{Label: "Blue pill:", Value: "Wake up at home"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
+				term.NewFixedChoice("Blue pill:", "Wake up at home"),
 			},
 			EditableLabel: "Custom:",
 		}
@@ -60,11 +60,11 @@ func TestReadPrompt(t *testing.T) {
 		assert.Equal(t, "See the truth", got)
 	})
 
-	t.Run("typing on a preset selects Custom and keeps the first character", func(t *testing.T) {
+	t.Run("typing on a choice selects Custom and keeps the first character", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
-				{Label: "Blue pill:", Value: "Wake up at home"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
+				term.NewFixedChoice("Blue pill:", "Wake up at home"),
 			},
 			EditableLabel: "Custom:",
 		}
@@ -92,9 +92,9 @@ func TestReadPrompt(t *testing.T) {
 
 	t.Run("moves the filled circle to the focused row", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
-				{Label: "Blue pill:", Value: "Wake up at home"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
+				term.NewFixedChoice("Blue pill:", "Wake up at home"),
 			},
 			EditableLabel: "Custom:",
 		}
@@ -123,10 +123,10 @@ func TestReadPrompt(t *testing.T) {
 		session.expectOutput(t, "○ Custom: ")
 	})
 
-	t.Run("preserves a draft while navigating to presets and back", func(t *testing.T) {
+	t.Run("preserves a draft while navigating to choices and back", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
 			},
 			EditableLabel: "Custom:",
 		}
