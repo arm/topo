@@ -38,14 +38,14 @@ const projectListTemplate = `{{ range $i, $_ := . }}{{ if $i }}
 {{ label "Requirements:" }}
   {{- if .CheckedRequirements }}
     {{- range .CheckedRequirements }}
-  {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Condition }}
+   {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ or .Description .Condition }}
       {{- if .Error }}
-{{ dim (indentError (printf "Error: %s" .Error)) }}
+{{ white (indentError .Error) }}
       {{- end }}
     {{- end }}
   {{- else }}
     {{- range .Requirements }}
-  {{ or .Description .Condition }}
+   {{ or .Description .Condition }}
     {{- end }}
   {{- end }}
 {{- end }}

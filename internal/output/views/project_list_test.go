@@ -19,12 +19,12 @@ func TestProjectList(t *testing.T) {
 		requirement := catalog.Requirement{Condition: "{{ true }}"}
 		for _, checked := range []bool{false, true} {
 			projects := views.ProjectList{{Project: catalog.Project{Requirements: []catalog.Requirement{requirement}}}}
-			want := "Requirements:\n  {{ true }}\n"
+			want := "Requirements:\n   {{ true }}\n"
 			if checked {
 				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
 					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
 				}}
-				want = "Requirements:\n  ✓ {{ true }}\n"
+				want = "Requirements:\n   ✓ {{ true }}\n"
 			}
 
 			plain, err := projects.AsPlain(term.Palette{})
@@ -70,8 +70,8 @@ func TestProjectList(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, strings.HasPrefix(outBuf.String(), "broken\n\nRequirements:"))
-		assert.Contains(t, outBuf.String(), `! CPU support
-    Error: invalid expression`)
+		assert.Contains(t, outBuf.String(), `? CPU support
+       invalid expression`)
 	})
 
 	t.Run("indents every line of a requirement error without changing caret alignment", func(t *testing.T) {
@@ -87,7 +87,7 @@ func TestProjectList(t *testing.T) {
 		plain, err := projects.AsPlain(term.Palette{})
 
 		require.NoError(t, err)
-		assert.Contains(t, plain, "  ! CPU support\n    Error: invalid expression\n     | target.\n     | .......^\n")
+		assert.Contains(t, plain, "   ? CPU support\n       invalid expression\n        | target.\n        | .......^\n")
 	})
 
 	t.Run("prints legacy features without a target", func(t *testing.T) {
@@ -124,8 +124,8 @@ Clone:
 		assert.Equal(t, `mixed
 
 Requirements:
-  ✗ Missing capability
-  ✓ Available capability
+   ✗ Missing capability
+   ✓ Available capability
 
 Clone:
   topo clone url.git
@@ -158,8 +158,8 @@ Benchmark
 Compare processors.
 
 Requirements:
-  Supports NEON
-  Supports SVE
+   Supports NEON
+   Supports SVE
 
 Clone:
   topo clone benchmark.git
