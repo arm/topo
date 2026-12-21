@@ -46,21 +46,22 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			}
 			return nil
 		}
-		var choices []term.Choice
+		var presets []term.Preset
 		if hasExistingValue {
-			choices = append(choices, term.NewChoice("Current:", *parameter.ExistingValue))
+			presets = append(presets, term.Preset{Label: "Current:", Value: *parameter.ExistingValue})
 		}
 		if suggested != "" {
-			choices = append(choices, term.NewChoice("Suggested:", suggested))
+			presets = append(presets, term.Preset{Label: "Suggested:", Value: suggested})
 		}
 		customLabel := ">"
 		if hasPresets {
 			customLabel = "Custom:"
 		}
 		prompt := term.Prompt{
-			Choices:  append(choices, term.NewEditableChoice(customLabel)),
-			Validate: validate,
-			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), sourceErr, r.palette),
+			Presets:       presets,
+			EditableLabel: customLabel,
+			Validate:      validate,
+			Content:       formatParameterPromptContent(parameter, i+1, len(input.Parameters), sourceErr, r.palette),
 			Hint: func(value string, errorMsg string) string {
 				canSubmit := errorMsg == "" && validate(value) == nil
 				return formatParameterPromptHint(errorMsg, canSubmit, hasPresets, r.palette)

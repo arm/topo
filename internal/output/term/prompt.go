@@ -15,28 +15,18 @@ import (
 	"github.com/chzyer/readline"
 )
 
-// Choice is a row in a prompt. Use the constructors to create one.
-type Choice struct {
-	label    string
-	editable bool
-	value    string
-}
-
-// NewChoice creates a choice that submits a fixed value.
-func NewChoice(label, value string) Choice {
-	return Choice{label: label, value: value}
-}
-
-// NewEditableChoice creates a choice that lets the user enter a value.
-func NewEditableChoice(label string) Choice {
-	return Choice{label: label, editable: true}
+// Preset is a prompt row that submits a fixed value.
+type Preset struct {
+	Label string
+	Value string
 }
 
 type Prompt struct {
-	Choices  []Choice                 // Display order. The first row starts selected; at most one row is editable.
-	Validate func(value string) error // A non-nil error blocks submission and is shown in the hint.
-	Content  []string
-	Hint     func(value string, errorMsg string) string
+	Presets       []Preset                 // Optional fixed rows above the editable row, in display order.
+	EditableLabel string                   // Label for the single editable row at the bottom.
+	Validate      func(value string) error // A non-nil error blocks submission and is shown in the hint.
+	Content       []string
+	Hint          func(value string, errorMsg string) string
 }
 
 func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err error) {
@@ -44,36 +34,19 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 		panic("internal error: ReadPrompt not running in an interactive terminal")
 	}
 
-	if len(prompt.Choices) == 0 {
-		panic("internal error: ReadPrompt requires at least one choice")
-	}
-	// Place readline on the editable row, or on the last row in a preset-only prompt.
-	readlineRowIndex := len(prompt.Choices) - 1
-	editable := false
-	for i, choice := range prompt.Choices {
-		if choice.editable {
-			if editable {
-				panic("internal error: ReadPrompt accepts only one editable choice")
-			}
-			readlineRowIndex, editable = i, true
-		}
-	}
-
 	inputFd := int(inputFile.Fd())   // #nosec G115 - posix fds and Windows handles fit into an int
 	outputFd := int(outputFile.Fd()) // #nosec G115
 	var inputOriginalState *readline.State
 	output := &promptOutput{writer: outputFile}
 
-	state := choiceState{choices: prompt.Choices}
+	state := choiceState{presets: prompt.Presets}
 	var validationMessage string
 	painter := promptPainter{
-		choices:          prompt.Choices,
-		readlineRowIndex: readlineRowIndex,
-		palette:          NewPaletteFor(outputFile),
+		presets:       prompt.Presets,
+		editableLabel: prompt.EditableLabel,
+		palette:       NewPaletteFor(outputFile),
 	}
-	if editable {
-		painter.prefix = painter.rowLabel(readlineRowIndex, false)
-	}
+	painter.prefix = painter.rowLabel(prompt.EditableLabel, false)
 	getTerminalWidth := func() int {
 		terminalWidth, _, err := readline.GetSize(outputFd)
 		if err != nil {
@@ -165,7 +138,7 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 			return "", err
 		}
 	}
-	if _, err := fmt.Fprint(outputFile, strings.Repeat(lineBreak, readlineRowIndex)); err != nil {
+	if _, err := fmt.Fprint(outputFile, strings.Repeat(lineBreak, len(prompt.Presets))); err != nil {
 		return "", err
 	}
 	editableText, err := editor.Readline()
@@ -232,7 +205,7 @@ func (w *promptOutput) Close() error {
 }
 
 type choiceState struct {
-	choices      []Choice
+	presets      []Preset
 	selected     int
 	editableText string
 }
@@ -242,19 +215,18 @@ func (s *choiceState) selectPrev() {
 }
 
 func (s *choiceState) selectNext() {
-	s.selected = min(len(s.choices)-1, s.selected+1)
+	s.selected = min(len(s.presets), s.selected+1)
 }
 
 func (s *choiceState) isSelectedEditable() bool {
-	return s.choices[s.selected].editable
+	return s.selected == len(s.presets)
 }
 
 func (s *choiceState) selectedValue() string {
-	choice := s.choices[s.selected]
-	if choice.editable {
+	if s.isSelectedEditable() {
 		return s.editableText
 	}
-	return choice.value
+	return s.presets[s.selected].Value
 }
 
 type promptPaintFunc func([]rune) []rune
@@ -264,16 +236,16 @@ func (paint promptPaintFunc) Paint(line []rune, _ int) []rune {
 }
 
 type promptPainter struct {
-	choices          []Choice
-	readlineRowIndex int
-	palette          Palette
-	prefix           string
+	presets       []Preset
+	editableLabel string
+	palette       Palette
+	prefix        string
 }
 
 func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth int, finishing bool) []rune {
 	runes := readline.Runes{}
 	prefixWidth := runes.WidthAll(runes.ColorFilter([]rune(p.prefix)))
-	rowsAbove := p.readlineRowIndex
+	rowsAbove := len(p.presets)
 	if terminalWidth > 0 && prefixWidth > 0 {
 		// Readline emits its prefix before calling Paint; back up if it wrapped.
 		rowsAbove += (prefixWidth - 1) / terminalWidth
@@ -284,42 +256,31 @@ func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth
 	if rowsAbove > 0 {
 		fmt.Fprintf(&output, cursorUpRows, rowsAbove)
 	}
-	for i := range p.readlineRowIndex {
-		p.writeNonEditableChoiceRow(&output, i, selected)
+	for i, preset := range p.presets {
+		p.writePresetRow(&output, preset, i == selected)
 		output.WriteString(lineBreak)
 	}
 
-	column := 0
-	if p.choices[p.readlineRowIndex].editable {
-		column = p.writeEditableChoiceRow(&output, editableText, selected, terminalWidth, prefixWidth)
-	} else {
-		p.writeNonEditableChoiceRow(&output, p.readlineRowIndex, selected)
-	}
-	rowsBelow := 0
-	for i := p.readlineRowIndex + 1; i < len(p.choices); i++ {
-		output.WriteString(lineBreak)
-		p.writeNonEditableChoiceRow(&output, i, selected)
-		rowsBelow++
-	}
+	editing := selected == len(p.presets)
+	column := p.writeEditableRow(&output, editableText, editing, terminalWidth, prefixWidth)
 	if finishing {
 		output.WriteString(showCursor + lineBreak)
 		return []rune(output.String())
 	}
 
-	if hint != "" {
-		output.WriteString(lineBreak + lineBreak + disableAutowrap + hint + enableAutowrap)
-		rowsBelow += 2
-	}
 	// Readline expects the cursor back at the end of its buffer before it moves
 	// left to the editing position.
+	if hint != "" {
+		output.WriteString(lineBreak + lineBreak + disableAutowrap + hint + enableAutowrap)
+	}
 	output.WriteString(carriageReturn)
-	if rowsBelow > 0 {
-		fmt.Fprintf(&output, cursorUpRows, rowsBelow)
+	if hint != "" {
+		fmt.Fprintf(&output, cursorUpRows, 2)
 	}
 	if column > 0 {
 		fmt.Fprintf(&output, cursorForwardColumns, column)
 	}
-	if p.choices[selected].editable {
+	if editing {
 		output.WriteString(showCursor)
 	} else {
 		output.WriteString(hideCursor)
@@ -327,28 +288,27 @@ func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth
 	return []rune(output.String())
 }
 
-func (p *promptPainter) rowLabel(index int, selected bool) string {
-	choice := p.choices[index]
-	if len(p.choices) == 1 && choice.editable {
-		return "   " + p.palette.Color(Magenta, choice.label) + " "
+func (p *promptPainter) rowLabel(label string, selected bool) string {
+	if len(p.presets) == 0 {
+		return "   " + p.palette.Color(Magenta, label) + " "
 	}
 	if selected {
-		return "   " + p.palette.Color(Magenta, "● "+choice.label) + " "
+		return "   " + p.palette.Color(Magenta, "● "+label) + " "
 	}
-	return "   ○ " + choice.label + " "
+	return "   ○ " + label + " "
 }
 
-func (p *promptPainter) writeNonEditableChoiceRow(output *strings.Builder, index, selected int) {
+func (p *promptPainter) writePresetRow(output *strings.Builder, preset Preset, selected bool) {
 	// Keep presets to one physical row so readline's row stays fixed.
-	value := p.choices[index].value
+	value := preset.Value
 	if strings.IndexFunc(value, func(r rune) bool { return !unicode.IsGraphic(r) }) >= 0 {
 		value = strconv.QuoteToGraphic(value)
 	}
-	output.WriteString(disableAutowrap + p.rowLabel(index, index == selected) + value + enableAutowrap)
+	output.WriteString(disableAutowrap + p.rowLabel(preset.Label, selected) + value + enableAutowrap)
 }
 
-func (p *promptPainter) writeEditableChoiceRow(output *strings.Builder, editableText string, selected, terminalWidth, prefixWidth int) int {
-	output.WriteString(p.rowLabel(p.readlineRowIndex, selected == p.readlineRowIndex) + editableText)
+func (p *promptPainter) writeEditableRow(output *strings.Builder, editableText string, selected bool, terminalWidth, prefixWidth int) int {
+	output.WriteString(p.rowLabel(p.editableLabel, selected) + editableText)
 	runes := readline.Runes{}
 	cells := prefixWidth + runes.WidthAll([]rune(editableText))
 	if terminalWidth > 0 {
