@@ -60,13 +60,13 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 		Painter: promptPaintFunc(func(line []rune) []rune {
 			// Readline appends a newline to the buffer for its final paint on submit,
 			// interrupt, or Ctrl+D on an empty buffer. End the prompt instead of restoring the edit cursor.
-			editableText, finishing := strings.CutSuffix(string(line), lineFeed)
+			editableText, isFinalPaint := strings.CutSuffix(string(line), lineFeed)
 			state.editableText = editableText
 			hint := validationMessage
-			if !finishing && prompt.Hint != nil {
+			if !isFinalPaint && prompt.Hint != nil {
 				hint = prompt.Hint(state.selectedValue(), hint)
 			}
-			return painter.paint(editableText, hint, state.selected, getTerminalWidth(), finishing)
+			return painter.paint(editableText, hint, state.selected, getTerminalWidth(), isFinalPaint)
 		}),
 		Stdout:              output,
 		Stderr:              output,
@@ -221,7 +221,7 @@ type promptPainter struct {
 	prefix        string
 }
 
-func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth int, finishing bool) []rune {
+func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth int, isFinalPaint bool) []rune {
 	runes := readline.Runes{}
 	prefixWidth := runes.WidthAll(runes.ColorFilter([]rune(p.prefix)))
 	rowsAbove := len(p.presets)
@@ -242,7 +242,7 @@ func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth
 
 	editing := selected == len(p.presets)
 	column := p.writeEditableRow(&output, editableText, editing, terminalWidth, prefixWidth)
-	if finishing {
+	if isFinalPaint {
 		output.WriteString(showCursor + lineBreak)
 		return []rune(output.String())
 	}
