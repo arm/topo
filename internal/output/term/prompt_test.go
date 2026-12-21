@@ -60,6 +60,34 @@ func TestReadPrompt(t *testing.T) {
 		assert.Equal(t, "See the truth", got)
 	})
 
+	t.Run("typing on a preset selects Custom and keeps the first character", func(t *testing.T) {
+		prompt := term.Prompt{
+			Presets: []term.Preset{
+				{Label: "Red pill:", Value: "See the truth"},
+				{Label: "Blue pill:", Value: "Wake up at home"},
+			},
+			EditableLabel: "Custom:",
+		}
+		promptDone := make(chan struct{})
+		session := newPromptSession(t, promptDone)
+
+		var got string
+		var err error
+		go func() {
+			defer close(promptDone)
+			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+		}()
+
+		session.expectOutput(t, "● Red pill: See the truth")
+		session.sendKeys(t, "é")
+		session.expectOutput(t, "● Custom: é")
+		session.sendKeys(t, "clair"+enter)
+		<-promptDone
+
+		require.NoError(t, err)
+		assert.Equal(t, "éclair", got)
+	})
+
 	t.Run("moves the filled circle to the focused row", func(t *testing.T) {
 		prompt := term.Prompt{
 			Presets: []term.Preset{
@@ -114,10 +142,10 @@ func TestReadPrompt(t *testing.T) {
 		session.expectOutput(t, "○ Custom: ")
 		session.sendKeys(t, downArrow+"Follow the white rabbt"+leftArrow)
 		session.expectOutput(t, "● Custom: Follow the white rabbt")
-		session.sendKeys(t, upArrow+"ignored")
+		session.sendKeys(t, upArrow+leftArrow)
 		session.expectOutput(t, "● Red pill: See the truth")
 		session.expectOutput(t, "○ Custom: Follow the white rabbt")
-		session.sendKeys(t, downArrow+"i"+enter)
+		session.sendKeys(t, "i"+enter)
 		<-promptDone
 
 		require.NoError(t, err)

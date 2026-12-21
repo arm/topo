@@ -126,10 +126,14 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 				return key, false
 			}
 		default:
-			if !state.isSelectedEditable() {
+			if state.isSelectedEditable() {
+				break
+			}
+			if !unicode.IsPrint(key) {
 				// Use CharBell as a no-op so editing keys can't modify the hidden text in the editable row.
 				return readline.CharBell, true
 			}
+			state.selected = len(state.presets)
 		}
 		return key, true
 	}
