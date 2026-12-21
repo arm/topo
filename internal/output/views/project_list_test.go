@@ -19,12 +19,16 @@ func TestProjectList(t *testing.T) {
 		requirement := catalog.Requirement{Condition: "{{ true }}"}
 		for _, checked := range []bool{false, true} {
 			projects := views.ProjectList{{Project: catalog.Project{Requirements: []catalog.Requirement{requirement}}}}
-			want := "Requirements:\n   {{ true }}\n"
+			want := `Requirements:
+   {{ true }}
+`
 			if checked {
 				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
 					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
 				}}
-				want = "Requirements:\n   ✓ {{ true }}\n"
+				want = `Requirements:
+   ✓ {{ true }}
+`
 			}
 
 			plain, err := projects.AsPlain(term.Palette{})
@@ -69,7 +73,9 @@ func TestProjectList(t *testing.T) {
 		err := views.Print(projects, &outBuf, term.Plain)
 
 		require.NoError(t, err)
-		assert.True(t, strings.HasPrefix(outBuf.String(), "broken\n\nRequirements:"))
+		assert.True(t, strings.HasPrefix(outBuf.String(), `broken
+
+Requirements:`))
 		assert.Contains(t, outBuf.String(), `? CPU support
        invalid expression`)
 	})
@@ -80,14 +86,20 @@ func TestProjectList(t *testing.T) {
 			Project: catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
 			CheckedRequirements: []catalog.RequirementWithCompatibility{{
 				Requirement: requirement, Compatibility: catalog.CompatibilityError,
-				Error: "invalid expression\n | target.\n | .......^",
+				Error: `invalid expression
+ | target.
+ | .......^`,
 			}},
 		}}
 
 		plain, err := projects.AsPlain(term.Palette{})
 
 		require.NoError(t, err)
-		assert.Contains(t, plain, "   ? CPU support\n       invalid expression\n        | target.\n        | .......^\n")
+		assert.Contains(t, plain, `   ? CPU support
+       invalid expression
+        | target.
+        | .......^
+`)
 	})
 
 	t.Run("prints legacy features without a target", func(t *testing.T) {
@@ -134,7 +146,8 @@ Clone:
 
 	t.Run("separates projects and preserves pinned clone commands", func(t *testing.T) {
 		projects := views.ProjectList{
-			{Project: catalog.Project{Name: "Hello World", Description: "A minimal app.\n", URL: "hello.git", Ref: "main"}},
+			{Project: catalog.Project{Name: "Hello World", Description: `A minimal app.
+`, URL: "hello.git", Ref: "main"}},
 			{Project: catalog.Project{
 				Name: "Benchmark", Description: "Compare processors.", URL: "benchmark.git",
 				Requirements: []catalog.Requirement{{Description: new("Supports NEON")}, {Description: new("Supports SVE")}},
@@ -169,7 +182,12 @@ Clone:
 	t.Run("wraps descriptions and preserves paragraph breaks", func(t *testing.T) {
 		projects := views.ProjectList{{Project: catalog.Project{
 			Name: "Demo", URL: "demo.git",
-			Description: "This sentence exists\npurely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.\n\nSecond paragraph.\n- One\n- Two",
+			Description: `This sentence exists
+purely to verify that text wrapping behaves correctly when the content is long enough to span multiple lines.
+
+Second paragraph.
+- One
+- Two`,
 		}}}
 
 		got, err := projects.AsPlain(term.Palette{})
@@ -201,8 +219,12 @@ Clone:
 
 		require.NoError(t, err)
 		assert.Contains(t, got, palette.Color(term.Bold, "Demo"))
-		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+"\n  topo clone "+url+"#main\n")
-		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+"\n  topo clone "+url+"\n")
+		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+`
+  topo clone https://example.com/demo.git#main
+`)
+		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+`
+  topo clone https://example.com/demo.git
+`)
 		assert.Contains(t, got, palette.Color(term.Dim, strings.Repeat("─", 68)))
 	})
 
