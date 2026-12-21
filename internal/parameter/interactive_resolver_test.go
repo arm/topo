@@ -51,7 +51,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "● Existing: Bart", "○ Custom: ", readyHint)
+		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "● Current: Bart", "○ Custom: ", readyHint)
 		session.SendKeys(t, downArrow+"Lisa"+enter)
 		requirePromptContainsFragments(t, session, "2/2 HANGOUT")
 		session.SendKeys(t, "Kwik-E-Mart"+enter)
@@ -81,7 +81,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "● Existing: Marge", "○ Custom: ", readyHint)
+		requirePromptContainsFragments(t, session, "● Current: Marge", "○ Custom: ", readyHint)
 		session.SendKeys(t, enter)
 		<-resolverDone
 
@@ -117,7 +117,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		assert.Equal(t, parameter.Changes{"CHARACTER": nil}, got)
 	})
 
-	t.Run("submitting blank Custom instead of Existing unsets it", func(t *testing.T) {
+	t.Run("submitting blank Custom instead of Current unsets it", func(t *testing.T) {
 		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
@@ -137,7 +137,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "● Existing: Homer", "○ Custom: ", readyHint)
+		requirePromptContainsFragments(t, session, "● Current: Homer", "○ Custom: ", readyHint)
 		session.SendKeys(t, downArrow+enter)
 		<-resolverDone
 
@@ -251,7 +251,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		assert.Empty(t, got)
 	})
 
-	t.Run("Suggested is first choice when Existing is also available", func(t *testing.T) {
+	t.Run("Current is first choice when Suggested is also available", func(t *testing.T) {
 		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{Name: "TOWN", ExistingValue: new("Shelbyville"), Source: new("Springfield")},
@@ -270,8 +270,8 @@ func TestNewInteractiveResolver(t *testing.T) {
 
 		requirePromptContainsFragments(
 			t, session,
-			"● Suggested: Springfield",
-			"○ Existing: Shelbyville",
+			"● Current: Shelbyville",
+			"○ Suggested: Springfield",
 			"○ Custom: ",
 			readyHint,
 		)
@@ -279,7 +279,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		<-resolverDone
 
 		require.NoError(t, err)
-		assert.Equal(t, parameter.Changes{"TOWN": new("Springfield")}, got)
+		assert.Empty(t, got)
 	})
 
 	t.Run("expression feedback", func(t *testing.T) {

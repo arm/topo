@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/arm/topo/internal/fact"
@@ -47,19 +46,19 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			}
 			return nil
 		}
-		var suggestedChoices, existingChoices []term.Choice
-		if suggested != "" {
-			suggestedChoices = []term.Choice{term.NewChoice("Suggested:", suggested)}
-		}
+		var choices []term.Choice
 		if hasExistingValue {
-			existingChoices = []term.Choice{term.NewChoice("Existing:", *parameter.ExistingValue)}
+			choices = append(choices, term.NewChoice("Current:", *parameter.ExistingValue))
+		}
+		if suggested != "" {
+			choices = append(choices, term.NewChoice("Suggested:", suggested))
 		}
 		customLabel := ">"
 		if hasPresets {
 			customLabel = "Custom:"
 		}
 		prompt := term.Prompt{
-			Choices:  slices.Concat(suggestedChoices, existingChoices, []term.Choice{term.NewEditableChoice(customLabel)}),
+			Choices:  append(choices, term.NewEditableChoice(customLabel)),
 			Validate: validate,
 			Content:  formatParameterPromptContent(parameter, i+1, len(input.Parameters), sourceErr, r.palette),
 			Hint: func(value string, errorMsg string) string {
