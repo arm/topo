@@ -1,8 +1,6 @@
 package main
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"strings"
 
@@ -68,11 +66,7 @@ interactive prompts.`,
 			return err
 		}
 
-		err = project.Clone(os.Stdout, path, projectSource, resolver, migrateToEnv(cmd))
-		if errors.Is(err, project.ErrParameterMigrationRequired) {
-			return fmt.Errorf("%w; try cloning again with '--migrate-to-env'", err)
-		}
-		return err
+		return project.Clone(os.Stdout, path, projectSource, resolver)
 	},
 }
 
@@ -81,6 +75,5 @@ func init() {
 		addTargetFlag(topoCloneCmd)
 	}
 	addNoPromptFlag(topoCloneCmd)
-	addMigrateToEnvFlag(topoCloneCmd)
 	rootCmd.AddCommand(topoCloneCmd)
 }
