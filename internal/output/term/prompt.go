@@ -39,8 +39,7 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 	var inputOriginalState *readline.State
 	output := &promptOutput{writer: outputFile}
 
-	state := choiceState{presets: prompt.Presets}
-	var validationMessage string
+	state := choiceState{presets: prompt.Presets, validate: prompt.Validate}
 	painter := promptPainter{
 		presets:       prompt.Presets,
 		editableLabel: prompt.EditableLabel,
@@ -62,9 +61,14 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 			// interrupt, or Ctrl+D on an empty buffer. End the prompt instead of restoring the edit cursor.
 			editableText, isFinalPaint := strings.CutSuffix(string(line), lineFeed)
 			state.editableText = editableText
-			hint := validationMessage
-			if !isFinalPaint && prompt.Hint != nil {
-				hint = prompt.Hint(state.selectedValue(), hint)
+			var hint string
+			if !isFinalPaint {
+				if state.validationError != nil {
+					hint = state.validationError.Error()
+				}
+				if prompt.Hint != nil {
+					hint = prompt.Hint(state.selectedValue(), hint)
+				}
 			}
 			return painter.paint(editableText, hint, state.selected, getTerminalWidth(), isFinalPaint)
 		}),
@@ -97,7 +101,7 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 	}()
 
 	editor.Config.FuncFilterInputRune = func(key rune) (rune, bool) {
-		validationMessage = ""
+		state.clearValidationError()
 		switch key {
 		case readline.CharCtrlL:
 			// Repaint without clearing the rows reserved above the editor.
@@ -112,12 +116,7 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 			editor.Refresh()
 			return readline.CharBell, true
 		case readline.CharEnter, readline.CharCtrlJ:
-			if prompt.Validate != nil {
-				if err := prompt.Validate(state.selectedValue()); err != nil {
-					validationMessage = err.Error()
-					return key, false
-				}
-			}
+			return key, state.canSubmit()
 		case readline.CharInterrupt, 0:
 			// Let readline handle cancellation and EOF.
 		case readline.CharDelete:

@@ -1,9 +1,11 @@
 package term
 
 type choiceState struct {
-	presets      []Preset
-	selected     int
-	editableText string
+	presets         []Preset
+	selected        int
+	editableText    string
+	validate        func(string) error
+	validationError error
 }
 
 func (s *choiceState) selectPrev() {
@@ -27,4 +29,16 @@ func (s *choiceState) selectedValue() string {
 		return s.editableText
 	}
 	return s.presets[s.selected].Value
+}
+
+func (s *choiceState) canSubmit() bool {
+	if s.validate == nil {
+		return true
+	}
+	s.validationError = s.validate(s.selectedValue())
+	return s.validationError == nil
+}
+
+func (s *choiceState) clearValidationError() {
+	s.validationError = nil
 }
