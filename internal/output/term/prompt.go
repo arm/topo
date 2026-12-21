@@ -133,7 +133,7 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 				// Use CharBell as a no-op so editing keys can't modify the hidden text in the editable row.
 				return readline.CharBell, true
 			}
-			state.selected = len(state.presets)
+			state.selectEditable()
 		}
 		return key, true
 	}
@@ -206,31 +206,6 @@ func (w *promptOutput) Close() error {
 	w.closed = true
 	_, err := fmt.Fprint(w.writer, showCursor+endSynchronizedUpdate)
 	return err
-}
-
-type choiceState struct {
-	presets      []Preset
-	selected     int
-	editableText string
-}
-
-func (s *choiceState) selectPrev() {
-	s.selected = max(0, s.selected-1)
-}
-
-func (s *choiceState) selectNext() {
-	s.selected = min(len(s.presets), s.selected+1)
-}
-
-func (s *choiceState) isSelectedEditable() bool {
-	return s.selected == len(s.presets)
-}
-
-func (s *choiceState) selectedValue() string {
-	if s.isSelectedEditable() {
-		return s.editableText
-	}
-	return s.presets[s.selected].Value
 }
 
 type promptPaintFunc func([]rune) []rune
