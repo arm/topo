@@ -189,7 +189,7 @@ Clone:
 `, got)
 	})
 
-	t.Run("uses describe palette for labels, dividers and repository links", func(t *testing.T) {
+	t.Run("styles labels and dividers while keeping clone arguments plain", func(t *testing.T) {
 		const url = "https://example.com/demo.git"
 		palette := term.Palette{EnableColors: true, EnableHyperlinks: true}
 		projects := views.ProjectList{
@@ -201,7 +201,8 @@ Clone:
 
 		require.NoError(t, err)
 		assert.Contains(t, got, palette.Color(term.Bold, "Demo"))
-		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+"\n  topo clone "+palette.Link(url, url)+palette.Color(term.Dim, "#main"))
+		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+"\n  topo clone "+url+"#main\n")
+		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+"\n  topo clone "+url+"\n")
 		assert.Contains(t, got, palette.Color(term.Dim, strings.Repeat("─", 68)))
 	})
 

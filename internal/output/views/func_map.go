@@ -10,20 +10,15 @@ import (
 
 func getFuncMap(palette term.Palette) template.FuncMap {
 	f := template.FuncMap{
-		"join":              strings.Join,
-		"wrap":              wrapProjectDescription,
-		"bold":              func(s string) string { return palette.Color(term.Bold, s) },
-		"label":             func(s string) string { return palette.Color(term.Gray, s) },
-		"divider":           func() string { return palette.Color(term.Dim, strings.Repeat("─", projectWidth)) },
-		"indentError":       func(s string) string { return "       " + strings.ReplaceAll(s, "\n", "\n       ") },
-		"compatibilityMark": func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, palette) },
-		"cloneSource":       func(project catalog.ProjectWithCompatibility) string { return cloneSource(project, palette) },
+		"join":  strings.Join,
+		"bold":  func(s string) string { return palette.Color(term.Bold, s) },
+		"label": func(s string) string { return palette.Color(term.Gray, s) },
 	}
 
 	return f
 }
 
-func wrapProjectDescription(description string) string {
+func formatProjectDescription(description string) string {
 	paragraphs := strings.Split(strings.TrimSpace(description), "\n\n")
 	for i, paragraph := range paragraphs {
 		if !strings.Contains(paragraph, "\n- ") && !strings.Contains(paragraph, "\n* ") {
@@ -46,10 +41,9 @@ func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) stri
 	return ""
 }
 
-func cloneSource(project catalog.ProjectWithCompatibility, palette term.Palette) string {
-	source := palette.Link(project.URL, project.URL)
+func cloneSource(project catalog.ProjectWithCompatibility) string {
 	if project.Ref != "" {
-		source += palette.Color(term.Dim, "#"+project.Ref)
+		return project.URL + "#" + project.Ref
 	}
-	return source
+	return project.URL
 }

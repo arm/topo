@@ -60,6 +60,11 @@ func (r ProjectList) AsJSON() (string, error) {
 
 func (r ProjectList) AsPlain(palette term.Palette) (string, error) {
 	funcMap := getFuncMap(palette)
+	funcMap["wrap"] = formatProjectDescription
+	funcMap["divider"] = func() string { return palette.Color(term.Dim, strings.Repeat("─", projectWidth)) }
+	funcMap["indentError"] = func(s string) string { return "       " + strings.ReplaceAll(s, "\n", "\n       ") }
+	funcMap["compatibilityMark"] = func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, palette) }
+	funcMap["cloneSource"] = cloneSource
 	tmpl, err := template.
 		New("projectsList").
 		Funcs(funcMap).
