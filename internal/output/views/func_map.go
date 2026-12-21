@@ -10,22 +10,27 @@ import (
 
 func getFuncMap(palette term.Palette) template.FuncMap {
 	f := template.FuncMap{
-		"join":              strings.Join,
-		"wrap":              func(s string) string { return term.WrapText(s, 80, 2) },
-		"cyan":              func(s string) string { return palette.Color(term.Cyan, s) },
-		"blue":              func(s string) string { return palette.Color(term.Blue, s) },
-		"yellow":            func(s string) string { return palette.Color(term.Yellow, s) },
-		"red":               func(s string) string { return palette.Color(term.Red, s) },
-		"compatibilityMark": func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, palette) },
-		"cloneCommand":      cloneCommand,
+		"join":  strings.Join,
+		"bold":  func(s string) string { return palette.Color(term.Bold, s) },
+		"label": func(s string) string { return palette.Color(term.Gray, s) },
 	}
 
 	return f
 }
 
+func formatProjectDescription(description string) string {
+	paragraphs := strings.Split(strings.TrimSpace(description), "\n\n")
+	for i, paragraph := range paragraphs {
+		if !strings.Contains(paragraph, "\n- ") && !strings.Contains(paragraph, "\n* ") {
+			paragraphs[i] = strings.ReplaceAll(paragraph, "\n", " ")
+		}
+	}
+	return term.WrapText(strings.Join(paragraphs, "\n\n"), projectWidth, 0)
+}
+
 func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) string {
 	if c == catalog.CompatibilityError {
-		return palette.Color(term.Red, "!")
+		return palette.Color(term.Gray, "?")
 	}
 	if c == catalog.CompatibilitySupported {
 		return palette.Color(term.Green, "✓")
@@ -36,10 +41,9 @@ func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) stri
 	return ""
 }
 
-func cloneCommand(project catalog.ProjectWithCompatibility) string {
-	source := project.URL
+func cloneSource(project catalog.ProjectWithCompatibility) string {
 	if project.Ref != "" {
-		source += "#" + project.Ref
+		return project.URL + "#" + project.Ref
 	}
-	return "topo clone " + source
+	return project.URL
 }
