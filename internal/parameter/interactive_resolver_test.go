@@ -285,28 +285,28 @@ func TestNewInteractiveResolver(t *testing.T) {
 	t.Run("expression feedback", func(t *testing.T) {
 		for _, test := range []struct {
 			name      string
-			source    *string
+			suggested *string
 			evaluate  fact.ScalarEvaluator
 			fragments []string
 			want      parameter.Changes
 		}{
 			{
 				name:      "offers a resolved expression as Suggested",
-				source:    new("{{ target.cpu[0].name }}"),
+				suggested: new("{{ target.cpu[0].name }}"),
 				evaluate:  fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{CPU: []fact.CPU{{Name: "Cortex-A76"}}})),
 				fragments: []string{"● Suggested: Cortex-A76", "○ Custom: "},
 				want:      parameter.Changes{"MODEL": new("Cortex-A76")},
 			},
 			{
 				name:      "source needs a target",
-				source:    new("{{ target.cpu[0].name }}"),
+				suggested: new("{{ target.cpu[0].name }}"),
 				evaluate:  fact.FormatScalar(fact.NoTargetEvaluator),
 				fragments: []string{"Select a target to detect a value automatically."},
 				want:      parameter.Changes{},
 			},
 			{
 				name:      "source evaluation fails",
-				source:    new("{{ target.cpu[0].name }}"),
+				suggested: new("{{ target.cpu[0].name }}"),
 				evaluate:  fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{})),
 				fragments: []string{"Unable to detect a value from the target:"},
 				want:      parameter.Changes{},
@@ -315,7 +315,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				toResolve := parameter.ProjectParameters{
 					Parameters: []parameter.Parameter{
-						{Name: "MODEL", Suggested: test.source},
+						{Name: "MODEL", Suggested: test.suggested},
 					},
 				}
 				resolverDone := make(chan struct{})

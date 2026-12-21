@@ -24,7 +24,7 @@ func (m *mockResolver) Resolve(input parameter.ProjectParameters) (parameter.Cha
 }
 
 func TestStrictResolverChain(t *testing.T) {
-	t.Run("CLI assignments and removals override fact sources", func(t *testing.T) {
+	t.Run("CLI assignments and removals override suggested values", func(t *testing.T) {
 		cliResolver, err := parameter.NewCLIResolver([]string{"OVERRIDE=manual"}, []string{"REMOVE"})
 		require.NoError(t, err)
 		evaluate := func(_ context.Context, key string) (string, error) {
