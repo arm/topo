@@ -30,7 +30,7 @@ class RunnerTests(unittest.TestCase):
 
 
 @contextlib.contextmanager
-def fake_monitor(target, sandbox, folder, row):
+def fake_monitor(target, folder, row):
     yield
     row.update(dict.fromkeys(traffic.FIELDS, 123))
 
@@ -44,10 +44,12 @@ class OfflineSuite(unittest.TestCase):
             self.build = 0
         if object_detection.URL in " ".join(cmd):
             self.simd = False
-        if cmd[0] == "sbx":
-            return 0, "[]", ""
         if cmd[:2] == ["codex", "exec"]:
+            self.assertEqual(cmd[2:4], ["--sandbox", "danger-full-access"])
             self.assertEqual(cmd[cmd.index("-m") + 1], "gpt-6.2-sol")
+            self.assertEqual(
+                cmd[cmd.index("-c") + 1], 'model_reasoning_effort="medium"'
+            )
             self.assertEqual(
                 "resume" in cmd,
                 (self.build > 0 if self.simd else self.counter % self.width != 0),
@@ -150,10 +152,7 @@ class OfflineSuite(unittest.TestCase):
 
     def test_codex_iterations(self):
         rows = self.run_suite("codex", 3)
-        self.assertEqual(
-            {(r["workflow"], r["sandbox"]) for r in rows},
-            {("topo", "lab"), ("ssh", "base")},
-        )
+        self.assertEqual({r["workflow"] for r in rows}, {"topo", "ssh"})
         self.assertEqual([r["iteration"] for r in rows], list(map(str, range(8))) * 4)
 
     def test_full_suite_defaults(self):
@@ -187,7 +186,6 @@ class Reporting(unittest.TestCase):
                 driver="scripted",
                 workload="detection",
                 iterations=1,
-                sandbox=None,
                 scenario="initial",
                 timeout=10,
             )
@@ -219,6 +217,20 @@ class Instrumentation(unittest.TestCase):
             dict(build_ids="new", build_work_s=1.5, cached_steps=5, total_steps=8),
         )
 
+    def test_buildx_json_lines(self):
+        raw = '{"ref":"old"}\n{"ref":"default/default/new","created_at":"2026-01-01T00:00:00.000000001Z","completed_at":"2026-01-01T00:00:01.500000001Z","cached_steps":2,"total_steps":4}'
+        with patch("environment.docker", return_value=raw):
+            metrics = environment.inspect_builds(None, "ssh", {"old"})
+        self.assertEqual(
+            metrics,
+            dict(
+                build_ids="default/default/new",
+                build_work_s=1.5,
+                cached_steps=2,
+                total_steps=4,
+            ),
+        )
+
     def test_no_build_is_unknown(self):
         with patch("environment.docker", return_value="[]"):
             self.assertIn(
@@ -227,30 +239,31 @@ class Instrumentation(unittest.TestCase):
 
     def test_prunes_both_machines(self):
         with patch(
-            "environment.docker", side_effect=["abc", "", "", "", "", "", ""]
+            "environment.docker",
+            side_effect=["abc", "", "123\n456", "", "", "", "789", "", "", ""],
         ) as docker:
             environment.reset_cache(None)
         self.assertEqual(
             docker.call_args_list[1].args, (None, "topo", "rm", "-fv", "abc")
         )
         self.assertEqual(
-            [c.args[1] for c in docker.call_args_list if "prune" in c.args],
-            ["topo", "topo", "ssh", "ssh"],
+            [c.args[1:] for c in docker.call_args_list[2:]],
+            [
+                ("topo", "ps", "-aq"),
+                ("topo", "rm", "-f", "123", "456"),
+                ("topo", "buildx", "prune", "--all", "--force"),
+                ("topo", "image", "prune", "--all", "--force"),
+                ("ssh", "ps", "-aq"),
+                ("ssh", "rm", "-f", "789"),
+                ("ssh", "buildx", "prune", "--all", "--force"),
+                ("ssh", "image", "prune", "--all", "--force"),
+            ],
         )
 
-    def test_sandbox_network_snapshot(self):
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch("capture.execute", return_value=(0, "[]", "")) as run,
-        ):
-            environment.policy_snapshot(
-                argparse.Namespace(sandbox="lab"), Path(tmp), "after"
-            )
-            self.assertEqual(
-                run.call_args.args[0],
-                ["sbx", "policy", "log", "lab", "--type", "network", "--json"],
-            )
-            self.assertEqual((Path(tmp) / "network-after.json").read_text(), "[]")
+    def test_empty_machine_skips_container_removal(self):
+        with patch("environment.docker", return_value="") as docker:
+            environment.reset_cache(None)
+        self.assertFalse(any("rm" in c.args for c in docker.call_args_list))
 
     def test_raw_streams_and_timing(self):
         import capture
@@ -298,7 +311,6 @@ class AgentComparison(unittest.TestCase):
             effort="medium",
             workload="detection",
             scenario="label",
-            baseline_sandbox="base",
         )
 
     def test_baseline_prompt_leaves_tool_discovery_open(self):
@@ -334,19 +346,33 @@ class AgentComparison(unittest.TestCase):
                     bench.run(self.args)
                 reset.assert_not_called()
 
-    def test_rejects_topo_on_target(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            self.args.output = Path(tmp)
-            with patch(
-                "capture.execute", side_effect=[(0, "", ""), (1, "/bin/topo", "")]
-            ):
-                with self.assertRaisesRegex(RuntimeError, "without Topo"):
-                    environment.check_baseline(self.args)
+    def test_baseline_fails_when_agent_uses_local_topo(self):
+        event = '{"type":"item.completed","item":{"type":"command_execution","command":"topo deploy"}}'
+        self.args.driver = "codex"
+        from metrics import Metrics
+
+        with patch("capture.execute", return_value=(0, event, "")):
+            with self.assertRaisesRegex(RuntimeError, "invoked Topo"):
+                runner.drive(
+                    self.args,
+                    Path("."),
+                    "trial",
+                    "ssh",
+                    "",
+                    None,
+                    Metrics(),
+                    float("inf"),
+                    [],
+                )
+
+    def test_model_override(self):
+        cmd = runner.agent_args(self.args, "trial", "topo", "", None)
+        self.assertEqual(cmd[cmd.index("-m") + 1], "test")
 
 
 class BaselinePatches(unittest.TestCase):
     def test_scripted_baselines_strip_metadata_before_compose(self):
-        args = argparse.Namespace(target="pi", scenario="initial", sandbox=None)
+        args = argparse.Namespace(target="pi", scenario="initial")
         for steps in (
             object_detection.scripted(args, "trial", "ssh", ""),
             simd.scripted(args, "trial", "ssh", ""),
@@ -390,13 +416,13 @@ class BaselinePatches(unittest.TestCase):
             revision=simd.SHA,
             url=simd.URL,
             timeout=60,
-            sandbox=None,
         )
         with tempfile.TemporaryDirectory() as tmp:
             args.output = Path(tmp)
             with (
                 patch("capture.remote", side_effect=["", RuntimeError("patch failed")]),
-                patch("environment.history", return_value=set()),
+                patch("environment.history", return_value={}),
+                patch("runner.evidence"),
                 patch("runner.drive") as drive,
                 contextlib.redirect_stdout(io.StringIO()),
             ):

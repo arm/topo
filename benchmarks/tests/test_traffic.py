@@ -19,7 +19,7 @@ class TrafficMeasurement(unittest.TestCase):
     def test_preflight_requires_bidirectional_traffic(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = argparse.Namespace(
-                target="pi", output=Path(tmp) / "run", driver="scripted", sandbox=None
+                target="pi", output=Path(tmp) / "run", driver="scripted"
             )
             with (
                 patch("traffic.measure", return_value=contextlib.nullcontext()),
@@ -59,7 +59,7 @@ class TrafficMeasurement(unittest.TestCase):
                 ),
             ):
                 with self.assertRaisesRegex(RuntimeError, "driver failed"):
-                    with traffic.measure("pi", None, root, row):
+                    with traffic.measure("pi", root, row):
                         raise RuntimeError("driver failed")
             self.assertEqual(
                 (root / "cleanup").read_text().strip(), "delete table inet bench_test"
@@ -68,43 +68,3 @@ class TrafficMeasurement(unittest.TestCase):
             self.assertIn("tcp dport 2222 tcp sport != 4567", rules)
             self.assertIn("tcp sport 2222 tcp dport != 4567", rules)
             self.assertEqual(row, dict(zip(traffic.FIELDS, range(4))))
-
-
-class NetworkEvents(unittest.TestCase):
-    def test_repeated_host_and_nested_destinations(self):
-        first = {"hostname": "docs.docker.com"}
-        events = [
-            first,
-            first,
-            {"destination": {"host": "pypi.org:443"}},
-            {"url": "https://api.openai.com/v1"},
-        ]
-        delta = traffic.network_delta([first], {"events": events})
-        self.assertEqual(
-            delta["network_categories"],
-            dict(
-                documentation=["docs.docker.com"],
-                dependencies=["pypi.org"],
-                model_or_auth=["api.openai.com"],
-            ),
-        )
-
-    def test_incomplete_window_is_visible(self):
-        delta = traffic.network_delta([{"host": "old"}], [{"unexpected": True}])
-        self.assertTrue(delta["network_log_rotated"])
-        self.assertEqual(delta["network_unparsed"], 1)
-
-    def test_unknown_schema(self):
-        with self.assertRaises(ValueError):
-            traffic.network_events({"count": 10})
-
-    def test_aggregated_requests_separate_blocked_hosts(self):
-        prior = {"allowed": [{"Host": "docs.example.org", "Count": 3}]}
-        after = {
-            "allowed": [{"Host": "docs.example.org", "Count": 4}],
-            "blocked": [{"Host": "no.example.org", "Count": 1}],
-        }
-        delta = traffic.network_delta(prior, after)
-        self.assertFalse(delta["network_log_rotated"])
-        self.assertEqual(delta["network_hosts"], ["docs.example.org"])
-        self.assertEqual(delta["blocked_hosts"], ["no.example.org"])

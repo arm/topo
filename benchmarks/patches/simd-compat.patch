@@ -1,0 +1,12 @@
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -7,3 +7,3 @@
+       args:
+-        BUILD_MARCH: "armv8.4-a+fp16+bf16"
++        BUILD_MARCH: "armv8-a+fp16"
+         FEAT_DEFS: "-DHAVE_NATIVE -U__ARM_NEON -U__ARM_FEATURE_SVE -U__ARM_FEATURE_SVE2 -U__ARM_FEATURE_SVE2p1 -U__ARM_FEATURE_SME -U__ARM_FEATURE_SME2 -U__ARM_FEATURE_SME2p1"
+@@ -18,3 +18,3 @@
+       args:
+-        BUILD_MARCH: "armv8.4-a+fp16+bf16+simd+fp16fml+dotprod"
++        BUILD_MARCH: "armv8-a+simd+fp16"
+         FEAT_DEFS: "-D__ARM_NEON -U__ARM_FEATURE_SVE -U__ARM_FEATURE_SVE2 -U__ARM_FEATURE_SVE2p1 -U__ARM_FEATURE_SME -U__ARM_FEATURE_SME2 -U__ARM_FEATURE_SME2p1"

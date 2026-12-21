@@ -20,8 +20,6 @@ class Setup(unittest.TestCase):
             def fake(cmd, cwd, timeout):
                 self.assertNotIn("prune", cmd)
                 self.assertNotEqual(cmd[:2], ["codex", "exec"])
-                if cmd[0] == "sbx":
-                    return 0, "[]", ""
                 return 0, "Features : sve" if "Features" in cmd[-1] else "", ""
 
             with (
@@ -54,7 +52,7 @@ class Setup(unittest.TestCase):
             patch("environment.reset_cache"),
             patch(
                 "environment.inventory",
-                return_value=dict(cache='{"ID":"abc"}', images="", registry=""),
+                return_value=dict(cache='{"ID":"abc"}', images="", containers=""),
             ),
         ):
             with self.assertRaisesRegex(RuntimeError, "builder cache"):
@@ -62,21 +60,20 @@ class Setup(unittest.TestCase):
             for stage in ("before", "after"):
                 self.assertTrue((Path(tmp) / f"cache-{stage}.json").exists())
 
-    def test_unequal_sandbox_resources(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args = SimpleNamespace(
-                output=Path(tmp), sandbox="lab", baseline_sandbox="base"
-            )
+    def test_retained_images_or_containers_stop_trial(self):
+        clean = dict(cache="", images="", containers="")
+        for field in ("images", "containers"):
             with (
-                patch("environment.checked"),
-                patch("environment.policy_snapshot"),
+                self.subTest(field=field),
+                tempfile.TemporaryDirectory() as tmp,
+                patch("environment.reset_cache"),
                 patch(
-                    "environment.probe_machine",
-                    side_effect=[dict(docker="4 CPUs"), {}, dict(docker="8 CPUs"), {}],
+                    "environment.inventory",
+                    side_effect=[clean, clean, clean, {**clean, field: "abc"}],
                 ),
             ):
-                with self.assertRaisesRegex(RuntimeError, "Unequal host docker"):
-                    env.preflight(args, {})
+                with self.assertRaisesRegex(RuntimeError, f"{field} on the target"):
+                    env.cold_start(None, Path(tmp))
 
     def test_optional_thermal_sensors(self):
         with patch("capture.remote", side_effect=["temp=63800\nthrottled=0x50000", ""]):
@@ -111,3 +108,30 @@ class Setup(unittest.TestCase):
             self.assertIn("+changed", diff)
             self.assertIn("+added", diff)
             self.assertEqual(git("diff", "--cached"), "")
+
+
+@patch.dict("os.environ", TOPO_PORT="18737")
+class RegistryPort(unittest.TestCase):
+    def test_unrelated_host_listener_stops_preflight(self):
+        with patch("environment.checked", side_effect=["busy", ""]):
+            with self.assertRaisesRegex(RuntimeError, "Host registry port 18737"):
+                env.check_registry_port(SimpleNamespace(target="pi"))
+
+    def test_own_registry_can_be_reset(self):
+        with patch(
+            "environment.checked",
+            side_effect=["busy", "127.0.0.1:18737->5000/tcp", ""],
+        ):
+            self.assertEqual(
+                env.check_registry_port(SimpleNamespace(target="pi")), 18737
+            )
+
+    def test_busy_reverse_tunnel_port(self):
+        with patch("environment.checked", side_effect=["", "LISTEN"]):
+            with self.assertRaisesRegex(RuntimeError, "Target registry port 18737"):
+                env.check_registry_port(SimpleNamespace(target="pi"))
+
+    def test_bad_port_is_rejected(self):
+        with patch.dict("os.environ", TOPO_PORT="66000"):
+            with self.assertRaises(ValueError):
+                env.check_registry_port(SimpleNamespace(target="pi"))

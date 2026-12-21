@@ -20,15 +20,14 @@ def agent_args(args, name, workflow, marker, thread):
         else "SSH in and use Docker Compose directly on the board."
     )
     prompt = WORKLOADS[args.workload].prompt(args.target, route, marker, args.scenario)
-    cmd = ["codex", "exec"] + (["resume"] if thread else [])
-    cmd += [
-        "--json",
-        "--skip-git-repo-check",
-        "-m",
-        args.model,
-        "-c",
-        f'model_reasoning_effort="{args.effort}"',
-    ]
+    cmd = ["codex", "exec", "--sandbox", "danger-full-access"]
+    if thread:
+        cmd.append("resume")
+    cmd += ["--json", "--skip-git-repo-check"]
+    if args.model:
+        cmd += ["-m", args.model]
+    if args.effort:
+        cmd += ["-c", f'model_reasoning_effort="{args.effort}"']
     return cmd + ([thread] if thread else []) + [prompt]
 
 
@@ -52,6 +51,8 @@ def drive(args, directory, name, workflow, marker, thread, metrics, deadline, ev
         if agent:
             for line in out.splitlines():
                 metrics.event(json.loads(line))
+            if workflow == "ssh" and "topo" in metrics.clis:
+                raise RuntimeError("Codex invoked Topo during the SSH baseline")
         else:
             metrics.command(
                 shlex.join(cmd)
@@ -68,7 +69,7 @@ def drive(args, directory, name, workflow, marker, thread, metrics, deadline, ev
 
 def phase(args, directory, pair, workflow, name, iteration, thread, previous):
     folder = args.output / name / (f"edit-{iteration}" if iteration else "initial")
-    with capture.recording(folder, getattr(args, "sandbox", None)):
+    with capture.recording(folder):
         return measure(
             args, directory, pair, workflow, name, iteration, thread, previous, folder
         )
@@ -87,7 +88,6 @@ def measure(args, directory, pair, workflow, name, iteration, thread, previous, 
         builds = env.history(args, workflow)
     except OBSERVATION_ERRORS as exc:
         row["history_error"] = str(exc)
-    before = None
     monitor_s = 0
     start = time.monotonic()
     try:
@@ -96,8 +96,7 @@ def measure(args, directory, pair, workflow, name, iteration, thread, previous, 
         if args.driver == "codex" and not iteration:
             row["acquire_s"] = env.stage_project(args, directory, name, workflow)
         temperatures(args, row, "before")
-        before = env.policy_snapshot(args, folder, "before")
-        with traffic.measure(args.target, args.sandbox, folder, row):
+        with traffic.measure(args.target, folder, row):
             start = time.monotonic()
             deadline = start + args.timeout
             drive(
@@ -124,7 +123,7 @@ def measure(args, directory, pair, workflow, name, iteration, thread, previous, 
     row["wall_s"] = time.monotonic() - start - monitor_s
     row["checkout_revision"] = args.revision
     timings(args, workflow, folder, start, events, marker, row)
-    evidence(args, workflow, directory, name, folder, before, row)
+    evidence(args, workflow, directory, name, folder, row)
     build_metrics(args, workflow, current, marker, builds, row)
     row.update(metrics.fields())
     row["cold_cache_hits"] = (
@@ -160,15 +159,7 @@ def temperatures(args, row, when):
         row["thermal_error"] = str(exc)
 
 
-def evidence(args, workflow, directory, name, folder, before, row):
-    try:
-        if before is not None:
-            after = env.policy_snapshot(args, folder, "after")
-            row.update(traffic.network_delta(before, after))
-    except OBSERVATION_ERRORS as exc:
-        row["network_error"] = str(exc)
-    if before is None and args.driver == "codex" and row["driver_s"] is None:
-        return
+def evidence(args, workflow, directory, name, folder, row):
     temperatures(args, row, "after")
     try:
         env.source_diff(args, directory, name, workflow, folder)

@@ -49,7 +49,7 @@ class ObjectDetectionTests(unittest.TestCase):
             for marker in ("[Camera 1]", "[Camera 2]"):
                 _, cmd = next(
                     object_detection.scripted(
-                        argparse.Namespace(target="pi", scenario="label", sandbox=None),
+                        argparse.Namespace(target="pi", scenario="label"),
                         "trial",
                         "topo",
                         marker,

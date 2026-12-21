@@ -35,11 +35,23 @@ def commands(line):
     return result
 
 
+def url_hosts(text):
+    """Only URL references in the command itself, never output or inferred DNS."""
+    for url in re.findall(r"""(?:https?|ssh|git)://[^\s'"<>]+""", text, re.I):
+        try:
+            host = urlsplit(url).hostname
+        except ValueError:
+            continue
+        if host and "$" not in host:
+            yield host
+
+
 class Metrics:
     def __init__(self):
         self.tools = Counter()
         self.clis = []
         self.sites = set()
+        self.command_hosts = set()
         self.tokens = Counter()
         self.errors = self.failed = self.cached = self.steps = 0
         self.thread = None
@@ -48,6 +60,7 @@ class Metrics:
 
     def command(self, line, output, failed):
         self.commands += 1
+        self.command_hosts.update(url_hosts(line))
         self.clis.extend(commands(line))
         self.failed += int(failed)
         self.cached += len(re.findall(r"^#\d+ CACHED\b", output, re.M))
@@ -80,9 +93,7 @@ class Metrics:
                 self.failed += int(item.get("status") == "failed")
             action = item.get("action") or {}
             if tool == "web_search" and action.get("url"):
-                host = urlsplit(action["url"]).hostname
-                if host:
-                    self.sites.add(host)
+                self.sites.update(url_hosts(action["url"]))
 
     def fields(self):
         return dict(
@@ -95,6 +106,7 @@ class Metrics:
             buildkit_cached=self.cached if self.steps else None,
             buildkit_observed=self.steps or None,
             agent_tools=dict(self.tools),
+            command_url_hosts=sorted(self.command_hosts),
             web_hosts=sorted(self.sites),
             web_host_count=len(self.sites),
             **{

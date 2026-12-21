@@ -48,6 +48,18 @@ class Measurements(unittest.TestCase):
         self.assertEqual(m.failed, 1)
         self.assertEqual(m.tools, {"command_execution": 1})
 
+    def test_command_references_are_separate_from_web_visits(self):
+        m = Metrics()
+        m.command(
+            "git clone https://user@github.com/group/project && curl https://docs.example.org:443/help",
+            "see https://unrelated.example",
+            False,
+        )
+        self.assertEqual(
+            m.fields()["command_url_hosts"], ["docs.example.org", "github.com"]
+        )
+        self.assertEqual(m.fields()["web_hosts"], [])
+
     def test_unique_sites(self):
         m = Metrics()
         for path in ("a", "b"):

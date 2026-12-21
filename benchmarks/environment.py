@@ -1,11 +1,11 @@
 """Check machine prerequisites and manage trial state outside the timed phases."""
 
 import json
+import os
 import re
 import shlex
-import tempfile
 import time
-from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 import capture
@@ -51,19 +51,42 @@ def history(args, workflow):
         entries = [json.loads(line) for line in raw.splitlines()]
     if isinstance(entries, dict):
         entries = [entries]
-    return {item["ID"] for item in entries}
+    return {item.get("ref") or item["ID"]: item for item in entries}
 
 
 def inspect_builds(args, workflow, before):
-    refs = sorted(history(args, workflow) - before)
-    records = [
-        json.loads(
-            docker(
-                args, workflow, "buildx", "history", "inspect", "--format", "json", ref
+    entries = history(args, workflow)
+    refs = sorted(entries.keys() - set(before))
+    records = []
+    for ref in refs:
+        item = entries[ref]
+        if "ref" in item:
+            start, end = (
+                datetime.fromisoformat(item[key].replace("Z", "+00:00"))
+                for key in ("created_at", "completed_at")
             )
-        )
-        for ref in refs
-    ]
+            records.append(
+                dict(
+                    Duration=(end - start).total_seconds() * 1e9,
+                    NumCachedSteps=item["cached_steps"],
+                    NumTotalSteps=item["total_steps"],
+                )
+            )
+        else:
+            records.append(
+                json.loads(
+                    docker(
+                        args,
+                        workflow,
+                        "buildx",
+                        "history",
+                        "inspect",
+                        "--format",
+                        "json",
+                        ref,
+                    )
+                )
+            )
     if not records:
         return {"history_error": "No new build record"}
     return dict(
@@ -87,44 +110,13 @@ def reset_cache(args):
     )
     if registry:
         docker(args, "topo", "rm", "-fv", registry)
-    if docker(args, "topo", "ps", "-aq", "--filter", "name=^/topo-registry$"):
-        raise RuntimeError("unexpected topo-registry container remains after reset")
+    # Even stopped containers pin their images. Preserve other volumes.
     for side in ("topo", "ssh"):
+        containers = docker(args, side, "ps", "-aq").split()
+        if containers:
+            docker(args, side, "rm", "-f", *containers)
         docker(args, side, "buildx", "prune", "--all", "--force")
         docker(args, side, "image", "prune", "--all", "--force")
-
-
-def policy_snapshot(args, folder, when):
-    if getattr(args, "sandbox", None):
-        code, out, err = capture.execute(
-            ["sbx", "policy", "log", args.sandbox, "--type", "network", "--json"],
-            None,
-            30,
-        )
-        if code:
-            raise RuntimeError(err or "sbx policy log failed")
-        snapshot = json.loads(out)
-        (folder / f"network-{when}.json").write_text(json.dumps(snapshot, indent=2))
-        traffic.network_events(snapshot)
-        return snapshot
-
-
-@contextmanager
-def workspace(args, name):
-    if args.sandbox:
-        path = Path("/tmp") / name
-        code, _, err = capture.execute(["mkdir", str(path)], None, 30)
-        if code:
-            raise RuntimeError(err)
-        try:
-            yield path
-        finally:
-            code, _, err = capture.execute(["rm", "-rf", "--", str(path)], None, 30)
-            if code:
-                raise RuntimeError(err)
-    else:
-        with tempfile.TemporaryDirectory(prefix="topobench-") as tmp:
-            yield Path(tmp)
 
 
 def stage_project(args, directory, name, workflow):
@@ -132,7 +124,7 @@ def stage_project(args, directory, name, workflow):
     # outside the agent timer and commit it so git diff does not reveal removed text.
     start = time.monotonic()
     clone = f"git clone {args.url} {name} && cd {name} && git checkout --detach {args.revision}"
-    if getattr(args, "pins", None):
+    if workflow == "topo" and getattr(args, "pins", None):
         clone += " && " + args.pins
     if workflow == "topo":
         code, _, err = capture.execute(["sh", "-c", clone], directory, args.timeout)
@@ -154,6 +146,8 @@ def stage_project(args, directory, name, workflow):
         )
         if not re.fullmatch("[a-f0-9]{40}", args.revision):
             raise RuntimeError("could not verify patched baseline commit")
+    if workflow == "ssh" and getattr(args, "pins", None):
+        capture.remote(args.target, f"cd {name} && {args.pins}")
     return elapsed
 
 
@@ -172,23 +166,22 @@ def project_instructions(directory, name, workflow):
 
 
 def check_baseline(args):
-    # Keep the installed host CLI untouched. Both baseline execution sites must be clean.
-    check = "if command -v topo; then exit 1; fi"
-    with capture.recording(args.output / "baseline-preflight", args.baseline_sandbox):
-        for cmd in (["sh", "-c", check], capture.ssh(args.target, check)):
-            code, out, err = capture.execute(cmd, None, 30)
-            if code:
-                raise RuntimeError(
-                    f"Baseline needs a sandbox and target without Topo on PATH. {out} {err}"
-                )
+    with capture.recording(args.output / "baseline-preflight"):
+        code, out, err = capture.execute(
+            capture.ssh(args.target, "if command -v topo; then exit 1; fi"), None, 30
+        )
+        if code:
+            raise RuntimeError(
+                f"Baseline needs a target without Topo on PATH. {out} {err}"
+            )
 
 
-def check_traffic(args, sandbox):
-    folder = args.output / "preflight" / (sandbox or "host")
+def check_traffic(args):
+    folder = args.output / "preflight" / "host"
     stats = {}
     with (
-        capture.recording(folder, sandbox),
-        traffic.measure(args.target, sandbox, folder, stats),
+        capture.recording(folder),
+        traffic.measure(args.target, folder, stats),
     ):
         start = time.monotonic()
         capture.remote(args.target, "true")
@@ -239,7 +232,7 @@ def inventory(args, side):
         images=docker(
             args, side, "image", "ls", "--no-trunc", "--digests", "--format", "json"
         ),
-        registry=docker(args, side, "ps", "-aq", "--filter", "name=^/topo-registry$"),
+        containers=docker(args, side, "ps", "-aq"),
     )
 
 
@@ -250,14 +243,16 @@ def cold_start(args, folder):
         snapshot = {side: inventory(args, side) for side in ("topo", "ssh")}
         (folder / f"cache-{stage}.json").write_text(json.dumps(snapshot, indent=2))
     for side, data in snapshot.items():
-        if data["cache"].strip() not in ("", "[]", "null") or data["registry"]:
-            raise RuntimeError(
-                f"{side} still has builder cache or a Topo registry after reset"
-            )
-        if data["images"]:
-            print(
-                f"Warning: retained images on {side}. Check {folder}/cache-after.json"
-            )
+        for field, resource in (
+            ("containers", "containers"),
+            ("images", "images"),
+            ("cache", "builder cache"),
+        ):
+            if data[field].strip() not in ("", "[]", "null"):
+                machine = "host" if side == "topo" else "target"
+                raise RuntimeError(
+                    f"Cold reset left {resource} on the {machine}. Check {folder}/cache-after.json"
+                )
 
 
 def probe_machine(args, side):
@@ -297,41 +292,58 @@ def probe_machine(args, side):
     return info
 
 
+def check_registry_port(args):
+    raw = os.environ.get("TOPO_PORT") or "12737"
+    if not raw.isdecimal() or not 1 <= int(raw) <= 65535:
+        raise ValueError(f"Invalid TOPO_PORT {raw}")
+    port = int(raw)
+    busy = checked(
+        [
+            "python3",
+            "-c",
+            """import socket,sys
+with socket.socket() as s:
+    s.settimeout(1)
+    if s.connect_ex(("127.0.0.1",int(sys.argv[1])))==0:
+        print("busy")
+""",
+            raw,
+        ]
+    )
+    if busy:
+        # A registry managed by this Docker context is removed by reset_cache.
+        existing = checked(
+            [
+                "docker",
+                "ps",
+                "--filter",
+                "name=^/topo-registry$",
+                "--filter",
+                "ancestor=registry:2",
+                "--format",
+                "{{.Ports}}",
+            ]
+        )
+        if f"127.0.0.1:{port}->5000/tcp" not in existing:
+            raise RuntimeError(
+                f"Host registry port {port} is occupied. Set TOPO_PORT to a free port."
+            )
+    if checked(capture.ssh(args.target, f"ss -H -ltn 'sport = :{port}'")):
+        raise RuntimeError(
+            f"Target registry port {port} is occupied. Set TOPO_PORT to a free port."
+        )
+    return port
+
+
 def preflight(args, projects):
-    from copy import copy
-
-    profiles = {}
-    for route, sandbox in [
-        ("topo", args.sandbox),
-        ("ssh", args.baseline_sandbox or args.sandbox),
-    ]:
-        profile = copy(args)
-        profile.sandbox = sandbox
-        folder = args.output / "preflight" / route
-        with capture.recording(folder, sandbox):
-            policy_snapshot(profile, folder, "preflight")
-            host = probe_machine(profile, "topo")
-            target = probe_machine(profile, "ssh")
-            profiles[route] = dict(host=host, target=target)
-
-            for project in projects.values():
-                cmd = ["git", "ls-remote", "--exit-code", project.URL, "HEAD"]
-                checked(
-                    cmd
-                    if route == "topo"
-                    else capture.ssh(args.target, shlex.join(cmd))
-                )
-            (folder / "profile.json").write_text(json.dumps(profiles[route], indent=2))
-    for location in ("host", "target"):
-        left, right = (profiles[route][location] for route in ("topo", "ssh"))
-        for key in left:
-            if left[key] != right[key] and not (
-                location == "target" and key == "tools"
-            ):
-                raise RuntimeError(
-                    f"Unequal {location} {key}. Compare preflight profiles"
-                )
-    return profiles
+    host = probe_machine(args, "topo")
+    host["docker_context"] = checked(["docker", "context", "show"])
+    target = probe_machine(args, "ssh")
+    for project in projects.values():
+        cmd = ["git", "ls-remote", "--exit-code", project.URL, "HEAD"]
+        checked(cmd)
+        checked(capture.ssh(args.target, shlex.join(cmd)))
+    return dict(host=host, target=target)
 
 
 def thermal(target):

@@ -6,6 +6,7 @@ import platform
 import random
 import re
 import subprocess
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -26,13 +27,12 @@ def suite(driver, iterations, workload):
 
 def trial(args, pair, workflow):
     args = argparse.Namespace(**vars(args))
-    if workflow == "ssh" and args.baseline_sandbox:
-        args.sandbox = args.baseline_sandbox
     name = "tb" + uuid.uuid4().hex[:12]
     with (
-        capture.recording(args.output / name, args.sandbox),
-        env.workspace(args, name) as tmp,
+        capture.recording(args.output / name),
+        tempfile.TemporaryDirectory(prefix="bench-") as workspace,
     ):
+        tmp = Path(workspace)
         if args.driver == "codex":
             env.project_instructions(tmp, name, workflow)
         env.cold_start(args, args.output / name)
@@ -55,19 +55,13 @@ def run(args):
     args.output.mkdir(parents=True, exist_ok=False, mode=0o700)
     if args.driver == "codex":
         env.check_baseline(args)
-    env.check_traffic(args, args.sandbox)
-    if args.baseline_sandbox:
-        env.check_traffic(args, args.baseline_sandbox)
-    if args.sandbox:
-        with capture.recording(args.output / "preflight" / "physical-host"):
-            (args.output / "preflight" / "physical-host" / "hardware.txt").write_text(
-                env.checked(["sh", "-c", env.HARDWARE])
-            )
-    with capture.recording(args.output / "preflight", args.sandbox):
+    env.check_traffic(args)
+    with capture.recording(args.output / "preflight"):
         return experiment(args)
 
 
 def experiment(args):
+    port = env.check_registry_port(args)
     profiles = env.preflight(args, WORKLOADS)
     workloads = {
         name: dict(
@@ -84,6 +78,7 @@ def experiment(args):
         vars(args),
         host=platform.platform(),
         profiles=profiles,
+        registry_port=port,
         topo_version=env.checked(["topo", "--version"]),
         first_pair=order,
         workloads=workloads,
@@ -112,7 +107,7 @@ def experiment(args):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__
-        + " Each workflow removes the host Topo registry and prunes both builders and unused images."
+        + " Each workflow force-removes ALL containers, including running ones, and prunes images and build caches on the active Docker context and target."
     )
     parser.add_argument(
         "--summary", type=Path, help="recompute summary from a results directory"
@@ -125,21 +120,20 @@ def main():
     parser.add_argument("--target", help="SSH destination or alias")
     parser.add_argument("--driver", choices=["scripted", "codex"], default="scripted")
     parser.add_argument(
-        "--sandbox", help="run host commands in an existing, prepared Docker Sandbox"
-    )
-    parser.add_argument(
-        "--baseline-sandbox", help="existing sandbox without Topo for the SSH workflow"
-    )
-    parser.add_argument(
         "--iterations",
         type=int,
         default=1,
         help="warm camera label edits and C++ rebuilds per workflow (default 1)",
     )
     parser.add_argument(
-        "--model", default="gpt-6.2-sol", help="Codex model (default gpt-6.2-sol)"
+        "--model", default="gpt-6.2-sol", help="Codex model (default %(default)s)"
     )
-    parser.add_argument("--effort", choices=["low", "medium", "high"], default="medium")
+    parser.add_argument(
+        "--effort",
+        choices=["low", "medium", "high"],
+        default="medium",
+        help="reasoning effort (default %(default)s)",
+    )
     parser.add_argument("--timeout", type=int, default=1200, help="seconds per phase")
     parser.add_argument("--repeat", type=int, default=1, help="number of paired runs")
     parser.add_argument("--seed", type=int, default=1)
@@ -152,21 +146,6 @@ def main():
         return 0
     if not re.fullmatch(r"[a-zA-Z0-9_][\w.@:-]*", args.target or ""):
         parser.error("provide --target user@host or an SSH alias")
-    if args.driver == "codex":
-        args.sandbox = args.sandbox or "lab"
-        args.baseline_sandbox = args.baseline_sandbox or "base"
-    for sandbox in (args.sandbox, args.baseline_sandbox):
-        if sandbox and not re.fullmatch(r"[a-zA-Z0-9][\w.-]*", sandbox):
-            parser.error("invalid sandbox name")
-    if args.driver == "codex" or args.baseline_sandbox:
-        if (
-            not args.sandbox
-            or not args.baseline_sandbox
-            or args.sandbox == args.baseline_sandbox
-        ):
-            parser.error(
-                "use distinct --sandbox and --baseline-sandbox environments for an isolated comparison"
-            )
     if args.iterations < 1 or args.repeat < 1 or args.timeout < 1:
         parser.error("iterations, repeat and timeout must be positive")
     return run(args)

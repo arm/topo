@@ -32,6 +32,21 @@ def blur_response(build, *, scalar=False, container=None, radius=1, fmt=False):
 
 
 class SimdTests(unittest.TestCase):
+    def test_compatibility_only_changes_two_cpu_flags(self):
+        patch = simd.compatibility_patch()
+        changes = [line for line in patch.splitlines() if line.startswith(("+ ", "- "))]
+        self.assertEqual(len(changes), 4)
+        self.assertTrue(
+            all("BUILD_MARCH" in line and "+sve" not in line for line in changes)
+        )
+        self.assertIn('"armv8-a+fp16"', patch)
+        self.assertIn('"armv8-a+simd+fp16"', patch)
+
+    def test_probe_retries_dashboard_startup_resets(self):
+        probe = simd.probe("trial")
+        self.assertIn("--retry-all-errors", probe)
+        self.assertIn("--retry 8", probe)
+
     def test_cpu_features(self):
         self.assertEqual(simd.backends("Features : sve asimd"), ["scalar", "sve"])
         with self.assertRaises(ValueError):

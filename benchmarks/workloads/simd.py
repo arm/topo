@@ -5,6 +5,7 @@ import json
 import platform
 import re
 import shlex
+from pathlib import Path
 
 import capture
 
@@ -24,11 +25,17 @@ PINS = """sed -i.bak \
 -e 's/    git$/    git=2.49.1-r0/' processor-runtime/Dockerfile && rm processor-runtime/Dockerfile.bak"""
 
 
+def compatibility_patch():
+    patch = (
+        Path(__file__).resolve().parents[1] / "patches/simd-compat.patch"
+    ).read_text()
+    return f"printf %s {shlex.quote(patch)} | git apply -"
+
+
 def configuration(target):
-    return dict(
-        backends=backends(capture.remote(target, "grep '^Features' /proc/cpuinfo")),
-        pins=PINS,
-    )
+    enabled = backends(capture.remote(target, "grep '^Features' /proc/cpuinfo"))
+    pins = PINS if "sve" in enabled else PINS + " && " + compatibility_patch()
+    return dict(backends=enabled, pins=pins)
 
 
 def steps(iterations):
@@ -61,11 +68,14 @@ def scripted(args, name, workflow, marker):
     if workflow == "ssh":
         yield (
             ".",
-            capture.ssh(args.target, baseline(name, marker, args.scenario)),
+            capture.ssh(
+                args.target,
+                baseline(name, marker, args.scenario, getattr(args, "pins", PINS)),
+            ),
         )
         return
     if args.scenario != "initial":
-        mac = not args.sandbox and platform.system() == "Darwin"
+        mac = platform.system() == "Darwin"
         for cmd in changes(args.scenario, marker, mac):
             yield name, cmd
     else:
@@ -81,7 +91,7 @@ def scripted(args, name, workflow, marker):
                 "--no-prompt",
             ],
         )
-        yield name, ["sh", "-c", PINS]
+        yield name, ["sh", "-c", args.pins]
     yield name, ["topo", "deploy", "--target", args.target]
 
 
@@ -130,7 +140,7 @@ def changes(scenario, marker, mac):
         raise ValueError(f"unexpected scripted SIMD task {scenario}")
 
 
-def baseline(name, marker, scenario):
+def baseline(name, marker, scenario, pins):
     if scenario == "processors":
         cmd = f"cd {name} && printf 'USE_NEON=false\\nUSE_SVE=false\\n' > .env"
     elif scenario != "initial":
@@ -140,7 +150,7 @@ def baseline(name, marker, scenario):
     else:
         cmd = (
             f"git clone {URL} {name} && cd {name} && git checkout --detach {SHA}"
-            f" && echo BENCH_CONFIGURE && {capture.STRIP_METADATA} && {PINS}"
+            f" && echo BENCH_CONFIGURE && {capture.STRIP_METADATA} && {pins}"
             ' && awk \'/^Features/ {for(i=2;i<=NF;i++) f[$i]=1; if(f["asimd"] && f["asimdhp"]) n=1; if(f["sve"]) s=1; delete f}'
             ' END {print "USE_NEON=" (n?"true":"false"); print "USE_SVE=" (s?"true":"false")}\' /proc/cpuinfo > .env'
         )
@@ -206,7 +216,7 @@ def probe(name, radius=1):
     return (
         f"docker ps -q --filter label=com.docker.compose.project={name} "
         "--filter label=com.docker.compose.service=processor-scalar && "
-        "curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 15 "
+        "curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 15 "
         f"-H 'Content-Type: application/json' -d '{payload}' http://127.0.0.1:8095/api/process"
     )
 

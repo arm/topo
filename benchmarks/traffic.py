@@ -64,7 +64,7 @@ def totals(raw, table):
 
 
 @contextmanager
-def measure(target, sandbox, folder, row):
+def measure(target, folder, row):
     table = "bench_" + uuid.uuid4().hex
     command = [
         "ssh",
@@ -76,8 +76,6 @@ def measure(target, sandbox, folder, row):
         target,
         MONITOR.replace("TABLE_NAME", table),
     ]
-    if sandbox:
-        command = ["sbx", "exec", "-i", sandbox, *command]
     errors = folder / "nft.stderr"
     with (
         errors.open("wb") as err,
@@ -110,124 +108,3 @@ def measure(target, sandbox, folder, row):
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait()
-
-
-def network_events(snapshot):
-    if isinstance(snapshot, dict):
-        snapshot = {k.lower(): v for k, v in snapshot.items()}
-        if "allowed" in snapshot or "blocked" in snapshot:
-            return [
-                dict(e, policy=key)
-                for key in ("allowed", "blocked")
-                for e in network_events(snapshot.get(key) or [])
-            ]
-        for key in ("network", "events", "logs", "entries", "records"):
-            if key in snapshot:
-                return network_events(snapshot[key])
-    if not isinstance(snapshot, list) or not all(isinstance(e, dict) for e in snapshot):
-        raise ValueError("Unrecognised sandbox network log")
-    return [{k.lower(): v for k, v in event.items()} for event in snapshot]
-
-
-def destination(event):
-    from urllib.parse import urlsplit
-
-    for key in (
-        "hostname",
-        "host",
-        "domain",
-        "sni",
-        "url",
-        "destination",
-        "dest",
-        "address",
-        "target",
-        "remote_addr",
-        "network",
-        "request",
-    ):
-        value = event.get(key)
-        if isinstance(value, dict):
-            host = destination(value)
-            if host:
-                return host
-        if isinstance(value, str) and value:
-            try:
-                return urlsplit(value if "://" in value else "//" + value).hostname
-            except ValueError:
-                continue
-    return None
-
-
-def category(host):
-    if host in {"api.openai.com", "chatgpt.com", "auth.openai.com"}:
-        return "model_or_auth"
-    if (
-        host.startswith(("docs.", "documentation.", "developer."))
-        or host == "developers.openai.com"
-    ):
-        return "documentation"
-    if any(
-        host == d or host.endswith("." + d)
-        for d in (
-            "pypi.org",
-            "pythonhosted.org",
-            "huggingface.co",
-            "alpinelinux.org",
-            "debian.org",
-            "docker.io",
-            "ghcr.io",
-            "ecr.aws",
-        )
-    ):
-        return "dependencies"
-    if host in {
-        "github.com",
-        "raw.githubusercontent.com",
-        "objects.githubusercontent.com",
-    }:
-        return "source"
-    return "other"
-
-
-def network_delta(before, after):
-    from collections import Counter
-
-    def counts(snapshot):
-        totals = Counter()
-        for event in network_events(snapshot):
-            count = event.pop("count", event.pop("request_count", 1))
-            if type(count) is not int or count < 0:
-                raise ValueError("Invalid request count")
-            totals[json.dumps(event, sort_keys=True)] += count
-        return totals
-
-    prior, current = counts(before), counts(after)
-    added = current - prior
-    hosts = set()
-    blocked = set()
-    unknown = 0
-    for record, count in added.items():
-        event = json.loads(record)
-        host = destination(event)
-        if host and event.get("policy", event.get("action")) in (
-            "blocked",
-            "deny",
-            "denied",
-        ):
-            blocked.add(host)
-            continue
-        if host:
-            hosts.add(host)
-        else:
-            unknown += count
-    groups = {}
-    for host in sorted(hosts):
-        groups.setdefault(category(host), []).append(host)
-    return dict(
-        blocked_hosts=sorted(blocked),
-        network_hosts=sorted(hosts),
-        network_categories=groups,
-        network_unparsed=unknown,
-        network_log_rotated=bool(prior - current),
-    )

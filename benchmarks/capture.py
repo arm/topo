@@ -1,4 +1,4 @@
-"""Serial benchmark subprocess recording, optionally inside a Docker Sandbox."""
+"""Serial benchmark subprocess recording."""
 
 import bisect
 import json
@@ -11,26 +11,21 @@ import time
 from contextlib import contextmanager
 
 _archive = None
-_sandbox = None
 
 
 @contextmanager
-def recording(path, sandbox=None):
-    global _archive, _sandbox
-    previous = _archive, _sandbox
+def recording(path):
+    global _archive
+    previous = _archive
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    _archive, _sandbox = path, sandbox
+    _archive = path
     try:
         yield
     finally:
-        _archive, _sandbox = previous
+        _archive = previous
 
 
 def execute(argv, cwd, timeout):
-    if _sandbox and argv[0] != "sbx":
-        work = ["--workdir", str(cwd)] if cwd else []
-        argv = ["sbx", "exec", *work, _sandbox, *argv]
-        cwd = None
     start = time.monotonic()
     prefix = _archive / str(time.time_ns()) if _archive else None
     meta = dict(argv=argv, cwd=str(cwd), started_ns=time.time_ns())

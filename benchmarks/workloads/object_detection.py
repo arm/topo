@@ -104,12 +104,10 @@ def edits(scenario, marker, mac):
 
 
 def scripted(args, name, workflow, marker):
-    target, scenario, sandbox = args.target, args.scenario, args.sandbox
+    target, scenario = args.target, args.scenario
     local = workflow == "topo"
     setting = "OPK_HF_DETECTION_MODEL=" + ALTERNATE_MODEL
-    changes = list(
-        edits(scenario, marker, local and not sandbox and platform.system() == "Darwin")
-    )
+    changes = list(edits(scenario, marker, local and platform.system() == "Darwin"))
     if local:
         if scenario == "initial":
             yield ".", ["topo", "clone", URL + "#" + SHA, name, SETTING, "--no-prompt"]
