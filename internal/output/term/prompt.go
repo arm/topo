@@ -85,7 +85,8 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 		Prompt: painter.prefix,
 		Stdin:  inputFile,
 		Painter: promptPaintFunc(func(line []rune) []rune {
-			// Readline reports the current editable text through its paint callback.
+			// Readline appends a newline to the buffer for its final paint on submit,
+			// interrupt, or Ctrl+D on an empty buffer. End the prompt instead of restoring the edit cursor.
 			editableText, finishing := strings.CutSuffix(string(line), lineFeed)
 			state.editableText = editableText
 			hint := validationMessage
