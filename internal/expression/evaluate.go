@@ -13,6 +13,7 @@ import (
 var Environment = sync.OnceValues(func() (*cel.Env, error) {
 	return cel.NewEnv(
 		ext.Strings(),
+		cel.OptionalTypes(),
 		ext.NativeTypes(reflect.TypeOf(schema.Target{}), ext.ParseStructTag("json")),
 		cel.Variable("target", cel.ObjectType("schema.Target")),
 	)
