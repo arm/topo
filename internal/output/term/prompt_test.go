@@ -240,7 +240,7 @@ func TestReadPrompt(t *testing.T) {
 		assert.ErrorIs(t, err, readline.ErrInterrupt)
 	})
 
-	t.Run("Enter opens the picker and its result can be edited before submission", func(t *testing.T) {
+	t.Run("picker result remains editable even after Enter during the wait", func(t *testing.T) {
 		started := make(chan struct{})
 		selection := make(chan string)
 		prompt := term.Prompt{
@@ -278,6 +278,7 @@ func TestReadPrompt(t *testing.T) {
 		}
 		session.sendKeys(t, enter)
 		session.expectOutput(t, "Waiting for browser selection…")
+		session.sendKeys(t, enter)
 		select {
 		case selection <- "Springfeld":
 		case <-time.After(promptTimeout):

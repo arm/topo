@@ -83,6 +83,10 @@ func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prom
 		if err := errors.Join(err, restoreErr); err != nil {
 			return "", err
 		}
+		// Enter pressed during the wait must not confirm the result.
+		if err := discardTerminalInput(inputFile.Fd()); err != nil {
+			return "", fmt.Errorf("discard input after browser picker: %w", err)
+		}
 		state.editableText, state.validationError = resolvePickerResult(editableText, result)
 		state.selectEditable()
 	}
