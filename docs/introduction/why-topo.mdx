@@ -12,7 +12,52 @@ import ThemedImage from "@theme/ThemedImage";
 
 ## Iteration speed
 
-{/* Benchmark a larger open source project against an existing workflow on the same host and target. Include the setup and redeployment times only if the results support the highlight. Otherwise, remove it. */}
+Topo builds container images on your host and transfers only the layers your target needs over SSH. When compilation takes most of the time, a faster host can shorten the wait between editing your code and testing it on the device.
+
+In our [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/b6000) benchmark, building on an Apple M4 Pro Mac with Topo saved **more than two minutes per change** on average compared with building on the Raspberry Pi 5 itself.
+
+<svg
+  viewBox="0 0 540 146"
+  width="100%"
+  role="img"
+  aria-labelledby="iteration-time-title iteration-time-description"
+  fill="currentColor"
+  fontSize="16"
+>
+  <title id="iteration-time-title">
+    Average time to rebuild and redeploy llama.cpp after a change
+  </title>
+  <desc id="iteration-time-description">
+    Topo took 80 seconds, SSH with Compose took 213 seconds, and Docker -H took
+    223 seconds.
+  </desc>
+  <text x="0" y="18" fontWeight="600">
+    Average time to rebuild and redeploy
+  </text>
+  <text x="0" y="54">
+    Topo
+  </text>
+  <rect x="142" y="36" width="120" height="24" rx="3" fill="#7233F7" />
+  <text x="272" y="54" fontWeight="600">
+    80 s
+  </text>
+  <text x="0" y="92">
+    SSH + Compose
+  </text>
+  <rect x="142" y="74" width="320" height="24" rx="3" fill="#D1BAFC" />
+  <text x="472" y="92">
+    213 s
+  </text>
+  <text x="0" y="130">
+    Docker -H
+  </text>
+  <rect x="142" y="112" width="334" height="24" rx="3" fill="#D1BAFC" />
+  <text x="486" y="130">
+    223 s
+  </text>
+</svg>
+
+The chart averages three changes that required recompilation. See the [benchmark methodology and results](iteration-benchmark.md).
 
 ## Device intelligence
 
@@ -32,7 +77,7 @@ For example, this [Common Expression Language (CEL)](https://cel.dev/) expressio
 x-topo:
   parameters:
     MEMORY_LIMIT_KIB:
-      source: "{{ target.memory.total_kib / 2 }}"
+      suggested: "{{ target.memory.total_kib / 2 }}"
 ```
 
 ## Topo Project Catalog
