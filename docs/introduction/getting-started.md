@@ -1,5 +1,5 @@
 ---
-sidebar_position: 2
+sidebar_position: 3
 title: Deploy your first project
 description: Check a target, discover a compatible Topo Project, and deploy the Project.
 ---
