@@ -63,7 +63,7 @@ Not sure what these terms mean? The [glossary](docs/introduction/glossary.md) de
 - **Tools, configuration, and coding agents stay on your host** so you can switch targets without setting up your development environment again
 - **Whole-device orchestration** of Linux services and remote processor firmware in a single Compose project
 
-Learn more in [Why Topo?](docs/introduction/why-topo.md)
+Learn more in [Why Topo?](https://developer.arm.com/dev-docs/topo/introduction/why-topo)
 
 ## Installation
 

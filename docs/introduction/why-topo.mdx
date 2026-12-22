@@ -5,6 +5,9 @@ title: Why Topo?
 description: Explore how Topo matches projects to your hardware and deploys them with standard container tools.
 ---
 
+import useBaseUrl from "@docusaurus/useBaseUrl";
+import ThemedImage from "@theme/ThemedImage";
+
 # Why Topo?
 
 ## Iteration speed
@@ -13,9 +16,24 @@ description: Explore how Topo matches projects to your hardware and deploys them
 
 ## Device intelligence
 
-{/* Diagram how hardware probes inform project matching and configuration. Show how a Common Expression Language (CEL) expression in a parameter source can use target memory to set a value. */}
+Topo allows a single project to adapt to different devices by probing the target over SSH and uses project rules to suggest settings based on properties like CPU cores, memory, or Vulkan devices.
 
-{/* Cover hardware-aware browser pickers once supported. Show how a CEL expression in a browser_picker URL could filter model choices by target memory. */}
+<ThemedImage
+  alt="Topo probes the target over SSH, uses hardware details and project rules to suggest settings, and saves your choices in .env.topo on the host."
+  sources={{
+    light: useBaseUrl("/img/device-intelligence.svg"),
+    dark: useBaseUrl("/img/device-intelligence-dark.svg"),
+  }}
+/>
+
+For example, this [Common Expression Language (CEL)](https://cel.dev/) expression suggests a memory limit of half the target's total memory:
+
+```yaml
+x-topo:
+  parameters:
+    MEMORY_LIMIT_KIB:
+      source: "{{ target.memory.total_kib / 2 }}"
+```
 
 ## Topo Project Catalog
 

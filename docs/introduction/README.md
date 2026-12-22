@@ -55,7 +55,7 @@ Later deployments reuse cached image layers where possible. This reduces the wor
 
 ## Next steps
 
-- Explore the features of Topo in [Why Topo?](why-topo.md)
+- Explore the features of Topo in [Why Topo?](why-topo.mdx)
 - [Install Topo](install.mdx) and follow [Getting started](getting-started.md) to deploy a web application to a target.
 - Use the [Topo extension for Visual Studio Code](https://github.com/arm/vscode-topo) for editor integration.
 - Review the [Topo Project Specification](../project-specification/README.md) to learn how Topo Projects are defined.

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 936 496" width="936" height="496" font-family="Aeonik, Arial, sans-serif" color="#fff" fill="currentColor" role="img" aria-labelledby="title desc">
+<title id="title">How Topo uses device information to configure a project</title>
+<desc id="desc">Topo reads rules from compose.yaml and probes the target over SSH for hardware information, such as CPU, memory, and Vulkan device details. The example shows eight Cortex-A720 cores, four Cortex-A520 cores, approximately 62 GiB of memory, and a Mali-G720-Immortalis Vulkan device. Topo uses this information to suggest settings and saves your choices in .env.topo on the host.</desc>
+<g fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="2">
+<rect x="16" y="16" width="368" height="464" rx="28"/>
+<rect x="552" y="118" width="368" height="260.5" rx="28"/>
+</g>
+<g font-size="22" font-weight="600">
+<text x="48" y="58">Host</text><text x="584" y="160">Target</text>
+</g>
+<g font-size="15">
+<text x="48" y="82">Development machine</text><text x="584" y="184">Example Arm device</text>
+</g>
+<g fill="#D1BAFC">
+<rect x="48" y="118" width="304" height="76" rx="12"/>
+<rect x="48" y="366" width="304" height="76" rx="12"/>
+</g>
+<rect x="48" y="242" width="304" height="76" rx="12" fill="#7233F7"/>
+<g text-anchor="middle">
+<g fill="#29243E">
+<g font-size="21" font-weight="600">
+<text x="200" y="149">compose.yaml</text>
+<text x="200" y="273" fill="white">Topo</text>
+<text x="200" y="397">.env.topo</text>
+</g>
+<g font-size="16">
+<text x="200" y="177">Project rules for choosing settings</text>
+<text x="200" y="301" fill="white">Suggests settings</text>
+<text x="200" y="425">Saved project settings</text>
+</g></g>
+<g fill="currentColor">
+<g font-size="16" text-anchor="start">
+<text x="584" y="232">Cortex-A720</text>
+<text x="584" y="268">Cortex-A520</text>
+<text x="584" y="304">Total memory</text>
+<text x="584" y="340">Vulkan device</text>
+</g>
+<g font-size="16" text-anchor="end" font-weight="600">
+<text x="888" y="232">8 cores</text>
+<text x="888" y="268">4 cores</text>
+<text x="888" y="304">≈ 62 GiB</text>
+<text x="888" y="340">Mali-G720</text>
+</g></g>
+<g font-size="15" font-weight="600">
+<text x="468" y="241">Probe over SSH</text>
+<text x="468" y="330">Hardware details</text>
+</g></g>
+<path d="M200 202 V222 M200 326 V346 M360 258 H532 M544 302 H372" fill="none" stroke="currentColor" stroke-width="3"/>
+<path d="M192 218 h16 l-8 16Z M192 342 h16 l-8 16Z M528 250 l16 8 -16 8Z M376 294 l-16 8 16 8Z"/>
+</svg>
