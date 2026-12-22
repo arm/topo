@@ -146,6 +146,7 @@ func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state prom
 	painter := promptPainter{
 		choices:       prompt.Choices,
 		editableLabel: prompt.EditableLabel,
+		formatHint:    prompt.Hint,
 		palette:       NewPaletteFor(outputFile),
 	}
 	painter.prefix = painter.rowLabel(prompt.EditableLabel, false)
@@ -165,15 +166,7 @@ func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state prom
 			// interrupt, or Ctrl+D on an empty buffer. End the prompt instead of restoring the edit cursor.
 			editableText, isFinalPaint := strings.CutSuffix(string(line), lineFeed)
 			state.editableText = editableText
-			terminalWidth := getTerminalWidth()
-			if isFinalPaint && state.pickerRequested {
-				return []rune(painter.cursorToPromptStart(terminalWidth) + clearToEnd)
-			}
-			var hint string
-			if !isFinalPaint {
-				hint = painter.hint(state, prompt.Hint)
-			}
-			return painter.paint(editableText, hint, state.selected, terminalWidth, isFinalPaint)
+			return painter.paint(state, getTerminalWidth(), isFinalPaint)
 		}),
 		FuncFilterInputRune: func(key rune) (rune, bool) {
 			// Readline can deliver EOF when closing the editor, after Readline returns.
@@ -310,25 +303,32 @@ func (paint promptPaintFunc) Paint(line []rune, _ int) []rune {
 type promptPainter struct {
 	choices       []Choice
 	editableLabel string
+	formatHint    func(value, errorMsg string) string
 	palette       Palette
 	prefix        string
 }
 
-func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth int, isFinalPaint bool) []rune {
+func (p *promptPainter) paint(state promptState, terminalWidth int, isFinalPaint bool) []rune {
+	start := p.cursorToPromptStart(terminalWidth)
+	if isFinalPaint && state.pickerRequested {
+		return []rune(start + clearToEnd)
+	}
+
 	var output strings.Builder
-	output.WriteString(p.cursorToPromptStart(terminalWidth))
+	output.WriteString(start)
 	for i, choice := range p.choices {
-		p.writeChoiceRow(&output, choice, i == selected)
+		p.writeChoiceRow(&output, choice, i == state.selected)
 		output.WriteString(lineBreak)
 	}
 
-	editing := selected == len(p.choices)
-	column := p.writeEditableRow(&output, editableText, editing, terminalWidth, p.prefixWidth())
+	editing := state.isEditing()
+	column := p.writeEditableRow(&output, state.editableText, editing, terminalWidth, p.prefixWidth())
 	if isFinalPaint {
 		output.WriteString(showCursor + lineBreak)
 		return []rune(output.String())
 	}
 
+	hint := p.hint(state)
 	// Readline expects the cursor back at the end of its buffer before it moves
 	// left to the editing position.
 	if hint != "" {
@@ -398,7 +398,7 @@ func (p *promptPainter) rowLabel(label string, selected bool) string {
 	return "   ○ " + label + " "
 }
 
-func (p *promptPainter) hint(state promptState, format func(value, errorMsg string) string) string {
+func (p *promptPainter) hint(state promptState) string {
 	if state.selectedPicker() != nil {
 		return "   " + p.palette.Color(Dim, "Enter to open browser · ↑/↓ choose · Ctrl+C cancel")
 	}
@@ -406,8 +406,8 @@ func (p *promptPainter) hint(state promptState, format func(value, errorMsg stri
 	if state.validationError != nil {
 		errorMsg = state.validationError.Error()
 	}
-	if format != nil {
-		return format(state.selectedValue(), errorMsg)
+	if p.formatHint != nil {
+		return p.formatHint(state.selectedValue(), errorMsg)
 	}
 	return errorMsg
 }
