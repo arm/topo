@@ -284,11 +284,12 @@ func TestNewInteractiveResolver(t *testing.T) {
 
 	t.Run("expression feedback", func(t *testing.T) {
 		for _, test := range []struct {
-			name      string
-			suggested *string
-			evaluate  fact.ScalarEvaluator
-			fragments []string
-			want      parameter.Changes
+			name          string
+			suggested     *string
+			browserPicker *string
+			evaluate      fact.ScalarEvaluator
+			fragments     []string
+			want          parameter.Changes
 		}{
 			{
 				name:      "offers a resolved expression as Suggested",
@@ -305,6 +306,20 @@ func TestNewInteractiveResolver(t *testing.T) {
 				want:      parameter.Changes{},
 			},
 			{
+				name:          "browser picker needs a target",
+				browserPicker: new("https://picker.example/{{ target.cpu[0].name }}"),
+				evaluate:      fact.FormatScalar(fact.NoTargetEvaluator),
+				fragments:     []string{"Select a target to use the browser picker.", "   > "},
+				want:          parameter.Changes{},
+			},
+			{
+				name:          "browser picker evaluation fails",
+				browserPicker: new("https://picker.example/{{ target.cpu[0].name }}"),
+				evaluate:      fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{})),
+				fragments:     []string{"Browser picker unavailable:", "   > "},
+				want:          parameter.Changes{},
+			},
+			{
 				name:      "source evaluation fails",
 				suggested: new("{{ target.cpu[0].name }}"),
 				evaluate:  fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{})),
@@ -315,7 +330,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				toResolve := parameter.ProjectParameters{
 					Parameters: []parameter.Parameter{
-						{Name: "MODEL", Suggested: test.suggested},
+						{Name: "MODEL", Suggested: test.suggested, BrowserPicker: test.browserPicker},
 					},
 				}
 				resolverDone := make(chan struct{})

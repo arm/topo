@@ -2,10 +2,12 @@ package term
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,35 +17,128 @@ import (
 	"github.com/chzyer/readline"
 )
 
-// Choice is a prompt row that submits a fixed value.
+// Choice is a prompt row that submits a fixed value or opens a picker.
 type Choice struct {
 	label string
 	value string
+	pick  func(context.Context) (string, error)
 }
 
 func NewFixedChoice(label, value string) Choice {
 	return Choice{label: label, value: value}
 }
 
+// NewPickerChoice adds a row whose result replaces the editable without submitting it.
+func NewPickerChoice(label string, pick func(context.Context) (string, error)) Choice {
+	if pick == nil {
+		panic("internal error: picker choice requires a picker")
+	}
+	return Choice{label: label, pick: pick}
+}
+
 type Prompt struct {
-	Choices       []Choice                 // Optional fixed rows above the editable row, in display order.
-	EditableLabel string                   // Label for the single editable row at the bottom.
+	Choices       []Choice // Rows above the editable row, in display order.
+	EditableLabel string
 	Validate      func(value string) error // A non-nil error blocks submission and is shown in the hint.
 	Content       []string
 	Hint          func(value string, errorMsg string) string
 }
 
-func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err error) {
+func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prompt) (string, error) {
 	if !IsTerminal(inputFile) || !IsTerminal(outputFile) {
 		panic("internal error: ReadPrompt not running in an interactive terminal")
 	}
+	for _, line := range prompt.Content {
+		if _, err := fmt.Fprint(outputFile, line+lineBreak); err != nil {
+			return "", err
+		}
+	}
+	state := choiceState{choices: prompt.Choices, validate: prompt.Validate}
+	for {
+		editableText, err := readPromptSession(inputFile, outputFile, prompt, &state)
+		if err != nil {
+			return "", err
+		}
+		state.editableText = editableText
+		pick := state.isPickerSelected()
+		if pick == nil {
+			return state.selectedValue(), nil
+		}
+		if !state.pickerRequested {
+			// Readline can return the hidden draft if stdin reaches EOF.
+			return "", io.EOF
+		}
+		pending := newPendingPicker(pick)
+		// Readline has exited raw mode, so Ctrl+C arrives as SIGINT.
+		// Keep it registered for as long as the cancel hint is visible.
+		pickerCtx, stopWaiting := signal.NotifyContext(ctx, os.Interrupt)
+		frame := pickerWaitFrame(pending.inProgressMessage, pending.hint, NewPaletteFor(outputFile))
+		var result pickerResult
+		if _, err = fmt.Fprint(outputFile, frame); err == nil {
+			result = pending.waitForValue(pickerCtx)
+			err = ctx.Err()
+		}
+		_, restoreErr := fmt.Fprint(outputFile, carriageReturn+clearToEnd+enableAutowrap+showCursor)
+		stopWaiting()
+		if err := errors.Join(err, restoreErr); err != nil {
+			return "", err
+		}
+		state.editableText, state.validationError = resolvePickerResult(editableText, result)
+		state.selectEditable()
+	}
+}
 
+func newPendingPicker(pick func(context.Context) (string, error)) pendingPicker {
+	return pendingPicker{
+		hint:              "Ctrl+C to cancel",
+		inProgressMessage: "Waiting for browser selection…",
+		pick:              pick,
+	}
+}
+
+type pendingPicker struct {
+	hint              string
+	inProgressMessage string
+	pick              func(context.Context) (string, error)
+}
+
+func (p pendingPicker) waitForValue(ctx context.Context) pickerResult {
+	value, err := p.pick(ctx)
+	return pickerResult{value: value, err: err, canceled: ctx.Err() != nil}
+}
+
+type pickerResult struct {
+	value    string
+	err      error
+	canceled bool
+}
+
+func pickerWaitFrame(message, hint string, palette Palette) string {
+	const hintOffset = 2
+	return hideCursor + disableAutowrap + "   " + message +
+		carriageReturn + fmt.Sprintf(cursorDownRows, hintOffset) + "   " + palette.Color(Dim, hint) +
+		enableAutowrap + carriageReturn + fmt.Sprintf(cursorUpRows, hintOffset)
+}
+
+func resolvePickerResult(editableText string, result pickerResult) (string, error) {
+	if result.canceled {
+		return editableText, nil
+	}
+	if result.err != nil {
+		return editableText, fmt.Errorf("Browser picker failed: %w", result.err)
+	}
+	if strings.ContainsFunc(result.value, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return editableText, errors.New("Browser picker failed: selection contains non-printable characters")
+	}
+	return result.value, nil
+}
+
+func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state *choiceState) (_ string, err error) {
 	inputFd := int(inputFile.Fd())   // #nosec G115 - posix fds and Windows handles fit into an int
 	outputFd := int(outputFile.Fd()) // #nosec G115
 	var inputOriginalState *readline.State
 	output := &promptOutput{writer: outputFile}
 
-	state := choiceState{choices: prompt.Choices, validate: prompt.Validate}
 	painter := promptPainter{
 		choices:       prompt.Choices,
 		editableLabel: prompt.EditableLabel,
@@ -57,7 +152,8 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 		}
 		return terminalWidth
 	}
-	editor, err := readline.NewEx(&readline.Config{
+	var editor *readline.Instance
+	editor, err = readline.NewEx(&readline.Config{
 		Prompt: painter.prefix,
 		Stdin:  inputFile,
 		Painter: promptPaintFunc(func(line []rune) []rune {
@@ -65,17 +161,49 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 			// interrupt, or Ctrl+D on an empty buffer. End the prompt instead of restoring the edit cursor.
 			editableText, isFinalPaint := strings.CutSuffix(string(line), lineFeed)
 			state.editableText = editableText
+			terminalWidth := getTerminalWidth()
+			if isFinalPaint && state.pickerRequested {
+				return []rune(painter.menuStart(terminalWidth) + clearToEnd)
+			}
 			var hint string
 			if !isFinalPaint {
-				if state.validationError != nil {
-					hint = state.validationError.Error()
+				hint = painter.hint(state, prompt.Hint)
+			}
+			return painter.paint(editableText, hint, state.selected, terminalWidth, isFinalPaint)
+		}),
+		FuncFilterInputRune: func(key rune) (rune, bool) {
+			// Readline can deliver EOF when closing the editor, after Readline returns.
+			if key == 0 {
+				return key, true
+			}
+			state.clearValidationError()
+			switch key {
+			case readline.CharCtrlL, readline.CharPrev, readline.CharNext:
+				switch key {
+				case readline.CharPrev:
+					state.selectPrev()
+				case readline.CharNext:
+					state.selectNext()
 				}
-				if prompt.Hint != nil {
-					hint = prompt.Hint(state.selectedValue(), hint)
+				// Refresh without clearing the menu or queueing an extra readline read.
+				editor.Refresh()
+				return readline.CharBell, true
+			case readline.CharEnter, readline.CharCtrlJ:
+				return key, state.confirm()
+			case readline.CharInterrupt:
+				// Let readline handle interruption.
+			case readline.CharDelete:
+				// Ctrl+D must not edit a hidden draft or signal EOF from a choice row.
+				return key, state.isEditing()
+			default:
+				if unicode.IsPrint(key) {
+					state.selectEditable()
+				} else if !state.isEditing() {
+					return readline.CharBell, true
 				}
 			}
-			return painter.paint(editableText, hint, state.selected, getTerminalWidth(), isFinalPaint)
-		}),
+			return key, true
+		},
 		Stdout:              output,
 		Stderr:              output,
 		HistoryLimit:        -1,
@@ -103,57 +231,13 @@ func ReadPrompt(inputFile, outputFile *os.File, prompt Prompt) (_ string, err er
 	defer func() {
 		err = errors.Join(err, output.Close(), editor.Close())
 	}()
-
-	editor.Config.FuncFilterInputRune = func(key rune) (rune, bool) {
-		state.clearValidationError()
-		switch key {
-		case readline.CharCtrlL:
-			// Repaint without clearing the rows reserved above the editor.
-			editor.Refresh()
-			return readline.CharBell, true
-		case readline.CharPrev:
-			state.selectPrev()
-			editor.Refresh()
-			return readline.CharBell, true
-		case readline.CharNext:
-			state.selectNext()
-			editor.Refresh()
-			return readline.CharBell, true
-		case readline.CharEnter, readline.CharCtrlJ:
-			return key, state.canSubmit()
-		case readline.CharInterrupt, 0:
-			// Let readline handle cancellation and EOF.
-		case readline.CharDelete:
-			if !state.isSelectedEditable() {
-				// On a choice, Ctrl+D must not edit the hidden text in the editable row or signal EOF.
-				return key, false
-			}
-		default:
-			if state.isSelectedEditable() {
-				break
-			}
-			if !unicode.IsPrint(key) {
-				// Use CharBell as a no-op so editing keys can't modify the hidden text in the editable row.
-				return readline.CharBell, true
-			}
-			state.selectEditable()
-		}
-		return key, true
-	}
-	for _, line := range prompt.Content {
-		if _, err := fmt.Fprint(outputFile, line+lineBreak); err != nil {
-			return "", err
-		}
-	}
 	if _, err := fmt.Fprint(outputFile, strings.Repeat(lineBreak, len(prompt.Choices))); err != nil {
 		return "", err
 	}
-	editableText, err := editor.Readline()
-	if err != nil {
-		return "", err
+	if state.editableText != "" {
+		editor.Operation.SetBuffer(state.editableText)
 	}
-	state.editableText = editableText
-	return state.selectedValue(), nil
+	return editor.Readline()
 }
 
 const (
@@ -165,6 +249,7 @@ const (
 	lineBreak               = carriageReturn + lineFeed
 	cursorUpOneRow          = "\x1b[A"
 	cursorUpRows            = "\x1b[%dA"
+	cursorDownRows          = "\x1b[%dB"
 	backspace               = "\b"
 	disableAutowrap         = "\x1b[?7l"
 	enableAutowrap          = "\x1b[?7h"
@@ -225,26 +310,15 @@ type promptPainter struct {
 }
 
 func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth int, isFinalPaint bool) []rune {
-	runes := readline.Runes{}
-	prefixWidth := runes.WidthAll(runes.ColorFilter([]rune(p.prefix)))
-	rowsAbove := len(p.choices)
-	if terminalWidth > 0 && prefixWidth > 0 {
-		// Readline emits its prefix before calling Paint; back up if it wrapped.
-		rowsAbove += (prefixWidth - 1) / terminalWidth
-	}
-
 	var output strings.Builder
-	output.WriteString(carriageReturn)
-	if rowsAbove > 0 {
-		fmt.Fprintf(&output, cursorUpRows, rowsAbove)
-	}
+	output.WriteString(p.menuStart(terminalWidth))
 	for i, choice := range p.choices {
 		p.writeChoiceRow(&output, choice, i == selected)
 		output.WriteString(lineBreak)
 	}
 
 	editing := selected == len(p.choices)
-	column := p.writeEditableRow(&output, editableText, editing, terminalWidth, prefixWidth)
+	column := p.writeEditableRow(&output, editableText, editing, terminalWidth, p.prefixWidth())
 	if isFinalPaint {
 		output.WriteString(showCursor + lineBreak)
 		return []rune(output.String())
@@ -270,14 +344,16 @@ func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth
 	return []rune(output.String())
 }
 
-func (p *promptPainter) rowLabel(label string, selected bool) string {
-	if len(p.choices) == 0 {
-		return "   " + p.palette.Color(Magenta, label) + " "
+func (p *promptPainter) menuStart(terminalWidth int) string {
+	rowsAbove := len(p.choices)
+	if prefixWidth := p.prefixWidth(); terminalWidth > 0 && prefixWidth > 0 {
+		// Readline emits its prefix before calling Paint, back up if it wrapped.
+		rowsAbove += (prefixWidth - 1) / terminalWidth
 	}
-	if selected {
-		return "   " + p.palette.Color(Magenta, "● "+label) + " "
+	if rowsAbove == 0 {
+		return carriageReturn
 	}
-	return "   ○ " + label + " "
+	return carriageReturn + fmt.Sprintf(cursorUpRows, rowsAbove)
 }
 
 func (p *promptPainter) writeChoiceRow(output *strings.Builder, choice Choice, selected bool) {
@@ -300,4 +376,33 @@ func (p *promptPainter) writeEditableRow(output *strings.Builder, editableText s
 		return cells % terminalWidth
 	}
 	return cells
+}
+
+func (p *promptPainter) prefixWidth() int {
+	runes := readline.Runes{}
+	return runes.WidthAll(runes.ColorFilter([]rune(p.prefix)))
+}
+
+func (p *promptPainter) rowLabel(label string, selected bool) string {
+	if len(p.choices) == 0 {
+		return "   " + p.palette.Color(Magenta, label) + " "
+	}
+	if selected {
+		return "   " + p.palette.Color(Magenta, "● "+label) + " "
+	}
+	return "   ○ " + label + " "
+}
+
+func (p *promptPainter) hint(state *choiceState, format func(value, errorMsg string) string) string {
+	if state.isPickerSelected() != nil {
+		return "   " + p.palette.Color(Dim, "Enter to open browser · ↑/↓ choose · Ctrl+C cancel")
+	}
+	var errorMsg string
+	if state.validationError != nil {
+		errorMsg = state.validationError.Error()
+	}
+	if format != nil {
+		return format(state.selectedValue(), errorMsg)
+	}
+	return errorMsg
 }
