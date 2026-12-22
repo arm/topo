@@ -33,7 +33,7 @@ func (s *promptState) clearValidationError() {
 }
 
 func (s *promptState) confirm() bool {
-	if s.isPickerSelected() != nil {
+	if s.selectedPicker() != nil {
 		s.pickerRequested = true
 		return true
 	}
@@ -43,7 +43,7 @@ func (s *promptState) confirm() bool {
 	return s.validationError == nil
 }
 
-func (s *promptState) isPickerSelected() func(context.Context) (string, error) {
+func (s *promptState) selectedPicker() func(context.Context) (string, error) {
 	if s.isEditing() {
 		return nil
 	}

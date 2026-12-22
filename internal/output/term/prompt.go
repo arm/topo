@@ -60,7 +60,7 @@ func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prom
 			return "", err
 		}
 		state.editableText = editableText
-		pick := state.isPickerSelected()
+		pick := state.selectedPicker()
 		if pick == nil {
 			return state.selectedValue(), nil
 		}
@@ -398,7 +398,7 @@ func (p *promptPainter) rowLabel(label string, selected bool) string {
 }
 
 func (p *promptPainter) hint(state *promptState, format func(value, errorMsg string) string) string {
-	if state.isPickerSelected() != nil {
+	if state.selectedPicker() != nil {
 		return "   " + p.palette.Color(Dim, "Enter to open browser · ↑/↓ choose · Ctrl+C cancel")
 	}
 	var errorMsg string
