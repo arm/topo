@@ -68,47 +68,37 @@ func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prom
 			// Readline can return the hidden draft if stdin reaches EOF.
 			return "", io.EOF
 		}
-		pending := newPendingPicker(pick)
-		// Readline has exited raw mode, so Ctrl+C arrives as SIGINT.
-		// Keep it registered for as long as the cancel hint is visible.
-		pickerCtx, stopWaiting := signal.NotifyContext(ctx, os.Interrupt)
-		frame := pickerWaitFrame(pending.inProgressMessage, pending.hint, NewPaletteFor(outputFile))
-		var result pickerResult
-		if _, err = fmt.Fprint(outputFile, frame); err == nil {
-			result = pending.waitForValue(pickerCtx)
-			err = ctx.Err()
-		}
-		_, restoreErr := fmt.Fprint(outputFile, carriageReturn+clearToEnd+enableAutowrap+showCursor)
-		stopWaiting()
-		if err := errors.Join(err, restoreErr); err != nil {
+
+		result, err := runPicker(ctx, inputFile, outputFile, pick)
+		if err != nil {
 			return "", err
 		}
-		// Enter pressed during the wait must not confirm the result.
-		if err := discardTerminalInput(inputFile.Fd()); err != nil {
-			return "", fmt.Errorf("discard input after browser picker: %w", err)
-		}
-		state.editableText, state.validationError = resolvePickerResult(state.editableText, result)
-		state.selectEditable()
+		state = state.afterPicker(result)
 	}
 }
 
-func newPendingPicker(pick func(context.Context) (string, error)) pendingPicker {
-	return pendingPicker{
-		hint:              "Ctrl+C to cancel",
-		inProgressMessage: "Waiting for browser selection…",
-		pick:              pick,
+func runPicker(ctx context.Context, inputFile, outputFile *os.File, pick func(context.Context) (string, error)) (pickerResult, error) {
+	// Readline has exited raw mode, so Ctrl+C arrives as SIGINT.
+	// Keep it registered for as long as the cancel hint is visible.
+	pickerCtx, stopWaiting := signal.NotifyContext(ctx, os.Interrupt)
+	frame := pickerWaitFrame(NewPaletteFor(outputFile))
+	var result pickerResult
+	_, err := fmt.Fprint(outputFile, frame)
+	if err == nil {
+		value, pickErr := pick(pickerCtx)
+		result = pickerResult{value: value, err: pickErr, canceled: pickerCtx.Err() != nil}
+		err = ctx.Err()
 	}
-}
-
-type pendingPicker struct {
-	hint              string
-	inProgressMessage string
-	pick              func(context.Context) (string, error)
-}
-
-func (p pendingPicker) waitForValue(ctx context.Context) pickerResult {
-	value, err := p.pick(ctx)
-	return pickerResult{value: value, err: err, canceled: ctx.Err() != nil}
+	_, restoreErr := fmt.Fprint(outputFile, carriageReturn+clearToEnd+enableAutowrap+showCursor)
+	stopWaiting()
+	if err := errors.Join(err, restoreErr); err != nil {
+		return pickerResult{}, err
+	}
+	// Enter pressed during the wait must not confirm the result.
+	if err := discardTerminalInput(inputFile.Fd()); err != nil {
+		return pickerResult{}, fmt.Errorf("discard input after browser picker: %w", err)
+	}
+	return result, nil
 }
 
 type pickerResult struct {
@@ -117,8 +107,12 @@ type pickerResult struct {
 	canceled bool
 }
 
-func pickerWaitFrame(message, hint string, palette Palette) string {
-	const hintOffset = 2
+func pickerWaitFrame(palette Palette) string {
+	const (
+		message    = "Waiting for browser selection…"
+		hint       = "Ctrl+C to cancel"
+		hintOffset = 2
+	)
 	return hideCursor + disableAutowrap + "   " + message +
 		carriageReturn + fmt.Sprintf(cursorDownRows, hintOffset) + "   " + palette.Color(Dim, hint) +
 		enableAutowrap + carriageReturn + fmt.Sprintf(cursorUpRows, hintOffset)

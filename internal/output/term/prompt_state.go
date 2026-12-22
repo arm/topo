@@ -24,6 +24,12 @@ func (s *promptState) selectEditable() {
 	s.pickerRequested = false
 }
 
+func (s promptState) afterPicker(result pickerResult) promptState {
+	s.editableText, s.validationError = resolvePickerResult(s.editableText, result)
+	s.selectEditable()
+	return s
+}
+
 func (s *promptState) isEditing() bool {
 	return s.selected == len(s.choices)
 }
