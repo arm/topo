@@ -56,11 +56,11 @@ Not sure what these terms mean? The [glossary](docs/introduction/glossary.md) de
 
 ## Highlights
 
-- **Fast, incremental deploys** over SSH, with layer caching to keep rebuilds quick
-- **Device intelligence** matches projects to your hardware and automatically set project parameters based on device capabilities
+- **Device intelligence** matches projects to your hardware and automatically sets project parameters based on device capabilities
 - **Topo Project Catalog** provides ready-to-run examples you can clone, configure, and adapt
-- **Standard container tooling** with Compose files, Docker or Podman, container images, and OCI registries
+- **Fast, incremental deploys** over SSH, with layer caching to keep rebuilds quick
 - **Tools, configuration, and coding agents stay on your host** so you can switch targets without setting up your development environment again
+- **Standard container tooling** with Compose files, Docker or Podman, container images, and OCI registries
 - **Whole-device orchestration** of Linux services and remote processor firmware in a single Compose project
 
 Learn more in [Why Topo?](https://developer.arm.com/dev-docs/topo/introduction/why-topo)

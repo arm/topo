@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 406" width="840" height="406"
+  font-family="Aeonik, Arial, sans-serif" color="#fff" fill="currentColor" role="img" aria-labelledby="title desc">
+  <title id="title">One Compose project for two processors</title>
+  <desc id="desc">Topo deploys one Compose project over SSH to both processors on the target. Sensor firmware on the Cortex-M processor sends readings to a Linux dashboard on the main processor.</desc>
+
+  <g fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="2">
+    <rect x="16" y="100" width="300" height="202" rx="28"/>
+    <rect x="490" y="16" width="334" height="374" rx="28"/>
+  </g>
+  <g font-size="22" font-weight="600">
+    <text x="48" y="142">Host</text>
+    <text x="522" y="58">Target</text>
+  </g>
+  <g font-size="16">
+    <text x="48" y="167">Development machine</text>
+    <text x="522" y="83">Arm device</text>
+  </g>
+
+  <g transform="translate(0 26)">
+    <rect x="48" y="166" width="236" height="84" rx="12" fill="#D1BAFC"/>
+    <text x="166" y="215" text-anchor="middle" font-size="21" font-weight="600" fill="#29243E">Compose project</text>
+
+    <path d="M292 208H448 M502 124H464Q448 124 448 140V276Q448 292 464 292H502"
+      stroke="currentColor" stroke-width="3" fill="none"/>
+    <path d="M498 116l16 8-16 8Z M498 284l16 8-16 8Z"/>
+    <g text-anchor="middle" font-size="16" font-weight="600">
+      <text x="382" y="174">Deploy</text>
+      <text x="382" y="194">over SSH</text>
+    </g>
+
+    <g fill="#61D5B0">
+      <rect x="522" y="82" width="270" height="84" rx="12"/>
+      <rect x="522" y="250" width="270" height="84" rx="12"/>
+    </g>
+    <g fill="#183B42" text-anchor="middle">
+      <g font-size="20" font-weight="600">
+        <text x="657" y="118">Cortex-M processor</text>
+        <text x="657" y="286">Main processor</text>
+      </g>
+      <g font-size="17">
+        <text x="657" y="145">Sensor firmware</text>
+        <text x="657" y="313">Linux dashboard</text>
+      </g>
+    </g>
+    <path d="M657 174V230" stroke="currentColor" stroke-width="3"/>
+    <path d="M649 226h16l-8 16Z"/>
+    <text x="673" y="204" font-size="16" font-weight="600">Sensor<tspan x="673" dy="19">readings</tspan></text>
+  </g>
+</svg>

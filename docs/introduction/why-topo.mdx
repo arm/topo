@@ -10,6 +10,35 @@ import ThemedImage from "@theme/ThemedImage";
 
 # Why Topo?
 
+## Device intelligence
+
+Topo allows a single project to adapt to different devices by probing the target over SSH and uses project rules to suggest settings based on properties like CPU cores, memory, or Vulkan devices.
+
+<ThemedImage
+  alt="Topo probes the target over SSH, uses hardware details and project rules to suggest settings, and saves your choices in .env.topo on the host."
+  sources={{
+    light: useBaseUrl("/img/device-intelligence.svg"),
+    dark: useBaseUrl("/img/device-intelligence-dark.svg"),
+  }}
+/>
+
+For example, this [Common Expression Language (CEL)](https://cel.dev/) expression suggests a memory limit of half the target's total memory:
+
+```yaml
+x-topo:
+  parameters:
+    MEMORY_LIMIT_KIB:
+      suggested: "{{ target.memory.total_kib / 2 }}"
+```
+
+## Topo Project Catalog
+
+Explore what your device can do with a curated collection of ready-to-run projects, from local LLM inference to SIMD performance benchmarks.
+
+Topo matches projects to your hardware, so you can spend less time investigating compatibility and more time experimenting. Each project is a working Compose application you can inspect, modify, and build on.
+
+[Explore the Topo Project Catalog →](https://github.com/arm/topo-project-catalog)
+
 ## Iteration speed
 
 Topo builds container images on your host and transfers only the layers your target needs over SSH. When compilation takes most of the time, a faster host can shorten the wait between editing your code and testing it on the device.
@@ -59,41 +88,6 @@ In our [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/b6000) benchmark, 
 
 The chart averages three changes that required recompilation. See the [benchmark methodology and results](iteration-benchmark.md).
 
-## Device intelligence
-
-Topo allows a single project to adapt to different devices by probing the target over SSH and uses project rules to suggest settings based on properties like CPU cores, memory, or Vulkan devices.
-
-<ThemedImage
-  alt="Topo probes the target over SSH, uses hardware details and project rules to suggest settings, and saves your choices in .env.topo on the host."
-  sources={{
-    light: useBaseUrl("/img/device-intelligence.svg"),
-    dark: useBaseUrl("/img/device-intelligence-dark.svg"),
-  }}
-/>
-
-For example, this [Common Expression Language (CEL)](https://cel.dev/) expression suggests a memory limit of half the target's total memory:
-
-```yaml
-x-topo:
-  parameters:
-    MEMORY_LIMIT_KIB:
-      suggested: "{{ target.memory.total_kib / 2 }}"
-```
-
-## Topo Project Catalog
-
-Explore what your device can do with a curated collection of ready-to-run projects, from local LLM inference to SIMD performance benchmarks.
-
-Topo matches projects to your hardware, so you can spend less time investigating compatibility and more time experimenting. Each project is a working Compose application you can inspect, modify, and build on.
-
-[Explore the Topo Project Catalog →](https://github.com/arm/topo-project-catalog)
-
-## Standard container tooling
-
-Topo gives you the same deployment workflow with [Docker or Podman](container-engines.md). Your chosen container engine still builds the images and runs the containers.
-
-You can use existing Compose projects with Topo and run Topo Projects with Compose. You can also [add metadata](../project-specification/README.md) to your [Compose file](https://docs.docker.com/reference/compose-file/) to tell Topo what hardware your project needs and how to configure it.
-
 ## Tools, configuration, and coding agents stay on your host
 
 You can switch boards or reflash a device without setting up your development environment again. Your source code, editor settings, and coding agents stay on your host.
@@ -108,6 +102,24 @@ You can switch boards or reflash a device without setting up your development en
 
 Once the new target has SSH access and a [container engine](container-engines.md), point Topo at its SSH address and deploy from the same project directory. You do not need to install Topo on the target.
 
+## Standard container tooling
+
+Topo gives you the same deployment workflow with [Docker or Podman](container-engines.md). Your chosen container engine still builds the images and runs the containers.
+
+You can use existing Compose projects with Topo and run Topo Projects with Compose. You can also [add metadata](../project-specification/README.md) to your [Compose file](https://docs.docker.com/reference/compose-file/) to tell Topo what hardware your project needs and how to configure it.
+
 ## Whole-device orchestration
 
-{/* Show how a single Compose project combines Linux services and remote processor firmware. */}
+On supported devices, you can deploy Linux services and firmware for a [remote processor](glossary.md#remote-processor) together in one Compose project.
+
+For example, a Cortex-M processor could collect sensor readings while a Linux service displays them on a dashboard.
+
+<ThemedImage
+  alt="From the host, Topo uses one Compose project to deploy sensor firmware to a Cortex-M processor and a Linux dashboard to the main processor on the same device. The firmware sends sensor readings to the dashboard."
+  sources={{
+    light: useBaseUrl("/img/whole-device.svg"),
+    dark: useBaseUrl("/img/whole-device-dark.svg"),
+  }}
+/>
+
+With [Remoteproc Runtime](glossary.md#remoteproc-runtime) on the target, you can update both parts of the application in one deployment without loading the firmware by hand.

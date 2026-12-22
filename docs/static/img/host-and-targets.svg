@@ -11,7 +11,7 @@
   </g>
 
   <text x="48" y="58" font-size="22" font-weight="600">Host</text>
-  <text x="48" y="83" font-size="16">Your development machine</text>
+  <text x="48" y="83" font-size="16">Development machine</text>
   <g fill="#D1BAFC">
     <rect x="48" y="108" width="202" height="50" rx="12"/>
     <rect x="48" y="170" width="202" height="50" rx="12"/>
