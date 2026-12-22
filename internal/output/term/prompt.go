@@ -56,7 +56,7 @@ func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prom
 	state := promptState{choices: prompt.Choices, validate: prompt.Validate}
 	for {
 		var err error
-		state, err = readPromptSession(inputFile, outputFile, prompt, state)
+		state, err = readUntilAction(inputFile, outputFile, prompt, state)
 		if err != nil {
 			return "", err
 		}
@@ -137,7 +137,7 @@ func resolvePickerResult(editableText string, result pickerResult) (string, erro
 	return result.value, nil
 }
 
-func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state promptState) (_ promptState, err error) {
+func readUntilAction(inputFile, outputFile *os.File, prompt Prompt, state promptState) (_ promptState, err error) {
 	inputFd := int(inputFile.Fd())   // #nosec G115 - posix fds and Windows handles fit into an int
 	outputFd := int(outputFile.Fd()) // #nosec G115
 	var inputOriginalState *readline.State
