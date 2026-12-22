@@ -42,17 +42,17 @@ List the available projects and check their compatibility with the target hardwa
 topo projects --target [user@]host
 ```
 
-The output includes a clone command for each project.
+The output includes a clone command for each project. A check mark next to a requirement means the target meets it. See [Target intelligence](target-intelligence.md) for help interpreting the results.
 
 ## Clone and configure a project
 
 Clone the project:
 
 ```sh
-topo clone https://github.com/Arm-Examples/topo-welcome.git
+topo clone --target [user@]host https://github.com/Arm-Examples/topo-welcome.git
 ```
 
-Topo prompts for project parameters during cloning. To change the welcome message later, run the following command from the cloned project directory:
+Topo prompts for project parameters during cloning. Specifying a target allows Topo to suggest values for parameters that use target facts. To change the welcome message later, run the following command from the cloned project directory:
 
 ```sh
 topo configure GREETING_NAME="World"

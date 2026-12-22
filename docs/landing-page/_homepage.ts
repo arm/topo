@@ -46,7 +46,7 @@ export const homepageContent = {
     eyebrow: "Topo workflow",
     title: "Get your project running in seconds",
     subtitle:
-      "Check device features and health, find compatible projects, and deploy over SSH without replacing your existing container workflow.",
+      "Check device health, find compatible projects, and deploy over SSH without replacing your existing container workflow.",
     items: [
       {
         label: "Check",
@@ -66,7 +66,7 @@ export const homepageContent = {
         label: "Configure",
         title: "Prepare the project.",
         description: "Copy and configure a project on the host.",
-        code: `topo clone https://github.com/Arm-Examples/topo-welcome.git`,
+        code: `topo clone --target [user@]host https://github.com/Arm-Examples/topo-welcome.git`,
       },
       {
         label: "Deploy",

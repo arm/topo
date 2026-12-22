@@ -18,6 +18,7 @@ Run these checks in order. If the user asked you to fix issues, make the smalles
 3. Check that `x-topo.name` and `x-topo.description` match `README.md`.
 4. Check that `x-topo.deployment_success_message` exists and is useful.
 5. Check that every `x-topo.parameters` entry is consumed by the corresponding Docker build.
+   Check target expressions against the documented fact names and units. Each requirement condition must return a boolean. Each expression in a suggestion or browser picker URL must return a scalar.
 6. If catalog readiness was requested, assess the Project against the catalog's current Project Acceptance Criteria.
 
 ## Checks

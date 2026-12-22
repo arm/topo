@@ -62,7 +62,7 @@ A JSON value change can still accompany a breaking behavior change. Evaluate the
 A new or stricter requirement is breaking when a previously supported [host](../introduction/glossary.md#host) or [target](../introduction/glossary.md#target) no longer works.
 This rule includes:
 
-- Requiring a new executable, daemon, runtime, kernel capability, hardware [feature](../introduction/glossary.md#feature), or network service
+- Requiring a new executable, daemon, runtime, kernel capability, hardware capability, or network service
 - Increasing a minimum dependency version
 - Supporting fewer implementations, operating systems, or architectures
 - Requiring new permissions, configuration, credentials, or network access

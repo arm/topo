@@ -7,18 +7,19 @@ Discover, configure, and deploy containerised software to Arm hardware over SSH.
 ```console
 $ topo projects --target [user@]host
 ...
-✅ Topo llama.cpp WebUI Chat
-  Clone:
-    topo clone https://github.com/Arm-Examples/topo-llama-web-ui.git
+Topo llama.cpp WebUI Chat
 
-  LLM chat application with Arm CPU inference provided by llama.cpp.
+LLM chat application with Arm CPU inference provided by llama.cpp.
+
+Clone:
+  topo clone https://github.com/Arm-Examples/topo-llama-web-ui.git
 ...
 ```
 
 **Configure** - Topo Projects extend Docker Compose with additional metadata, allowing Topo to configure Projects for your use case.
 
 ```console
-$ topo clone https://github.com/Arm-Examples/topo-llama-web-ui.git
+$ topo clone --target [user@]host https://github.com/Arm-Examples/topo-llama-web-ui.git
 ...
 ── Configure project ───────────────────────────────────────
    1/4 MODEL
@@ -115,19 +116,23 @@ topo health --target [user@]host
 
 ### 2. Find a Topo Project
 
+List the available Topo Projects:
+
 ```sh
 topo projects --target [user@]host
 ```
+
+When you specify a target, Topo [checks each project's requirements](docs/introduction/target-intelligence.md#check-project-requirements) and marks which ones the target meets.
 
 ### 3. Clone your chosen Topo Project
 
 Choose a Topo Project you wish to try, then clone it:
 
 ```sh
-topo clone https://github.com/Arm-Examples/topo-welcome.git
+topo clone --target [user@]host https://github.com/Arm-Examples/topo-welcome.git
 ```
 
-Topo prompts for project parameters during cloning. To change them later, run `topo configure` in the cloned project directory.
+Topo prompts for project parameters during cloning and can [suggest values based on the target hardware](docs/introduction/target-intelligence.md#configure-a-project-for-the-target). To change parameter values later, run `topo configure` in the cloned project directory.
 
 ### 4. Deploy to your target
 
