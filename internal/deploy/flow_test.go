@@ -8,7 +8,11 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/arm/topo/internal/deploy"
 	"github.com/arm/topo/internal/deploy/docker"
@@ -428,11 +432,13 @@ name: transfer
 services:
   built:
     build: .
+  duplicate:
+    image: team/web:latest
   pulled:
     image: team/web:latest
 `)
 		scope := project.Scope{ComposeFiles: []string{composeFile}}
-		var calls [][]string
+		var calls registryCalls
 		source := &registryTransferFake{
 			name: "source", calls: &calls,
 			digests: map[string]string{
@@ -446,24 +452,53 @@ services:
 		err := deploy.TransferImagesViaRegistry(t.Context(), progress, scope, "12345", source, target)
 
 		require.NoError(t, err)
-		want := [][]string{
+		web := [][]string{
 			{"source", "tag", "team/web:latest", "localhost:12345/team/web:latest"},
 			{"source", "push", "localhost:12345/team/web:latest"},
 			{"target", "pull", "localhost:12345/team/web@sha256:abc"},
 			{"target", "tag", "localhost:12345/team/web@sha256:abc", "team/web:latest"},
-
+		}
+		built := [][]string{
 			{"source", "tag", "transfer-built", "localhost:12345/transfer-built"},
 			{"source", "push", "localhost:12345/transfer-built"},
 			{"target", "pull", "localhost:12345/transfer-built@sha256:def"},
 			{"target", "tag", "localhost:12345/transfer-built@sha256:def", "transfer-built"},
 		}
-		assert.Equal(t, want, calls)
+		assert.ElementsMatch(t, slices.Concat(web, web, built), calls.entries)
+	})
+
+	t.Run("cancels in-flight transfers when a push fails", func(t *testing.T) {
+		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `services:
+  app:
+    image: app
+  worker:
+    image: worker
+`)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		var calls registryCalls
+		failure := errors.New("push failed")
+		var pushes atomic.Int32
+		source := &registryTransferFake{calls: &calls, push: func(ctx context.Context) error {
+			if pushes.Add(1) == 2 {
+				return failure
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}}
+		target := &registryTransferFake{calls: &calls}
+		scope := project.Scope{ComposeFiles: []string{composeFile}}
+
+		err := deploy.TransferImagesViaRegistry(ctx, term.NewProgress(io.Discard), scope, "12345", source, target)
+
+		require.ErrorIs(t, err, failure)
+		require.NoError(t, ctx.Err())
 	})
 
 	t.Run("restores a pinned image using its original tag", func(t *testing.T) {
 		image := "busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), "services:\n  app:\n    image: "+image+"\n")
-		var calls [][]string
+		var calls registryCalls
 		source := &registryTransferFake{
 			name:    "source",
 			calls:   &calls,
@@ -480,7 +515,7 @@ services:
 			{"source", "push", "localhost:12345/busybox:1.37"},
 			{"target", "pull", "localhost:12345/" + image},
 			{"target", "tag", "localhost:12345/" + image, "busybox:1.37"},
-		}, calls)
+		}, calls.entries)
 	})
 
 	t.Run("rejects a changed digest before pulling on the target", func(t *testing.T) {
@@ -488,7 +523,7 @@ services:
   app:
     image: busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 `)
-		var calls [][]string
+		var calls registryCalls
 		source := &registryTransferFake{
 			name:    "source",
 			calls:   &calls,
@@ -499,8 +534,8 @@ services:
 		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), project.Scope{ComposeFiles: []string{composeFile}}, "12345", source, target)
 
 		require.ErrorContains(t, err, "pin the linux/arm64 image manifest digest")
-		require.Len(t, calls, 3)
-		assert.Equal(t, []string{"source", "push", "localhost:12345/busybox:1.37"}, calls[2])
+		require.Len(t, calls.entries, 3)
+		assert.Equal(t, []string{"source", "push", "localhost:12345/busybox:1.37"}, calls.entries[2])
 	})
 
 	t.Run("propagates target capability errors before transferring", func(t *testing.T) {
@@ -508,42 +543,57 @@ services:
   app:
     image: busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 `)
-		var calls [][]string
+		var calls registryCalls
 		source := &registryTransferFake{calls: &calls}
 		target := &registryTransferFake{name: "target", calls: &calls, digestPreservationError: errors.New("legacy image store")}
 
 		err := deploy.TransferImagesViaRegistry(t.Context(), term.NewProgress(io.Discard), project.Scope{ComposeFiles: []string{composeFile}}, "12345", source, target)
 
 		require.ErrorIs(t, err, target.digestPreservationError)
-		assert.Equal(t, [][]string{{"target", preservesDigestOnTag}}, calls)
+		assert.Equal(t, [][]string{{"target", preservesDigestOnTag}}, calls.entries)
 	})
 }
 
 const preservesDigestOnTag = "assert preserves digest on tag"
 
+type registryCalls struct {
+	mu      sync.Mutex
+	entries [][]string
+}
+
+func (calls *registryCalls) record(entry []string) {
+	calls.mu.Lock()
+	defer calls.mu.Unlock()
+	calls.entries = append(calls.entries, entry)
+}
+
 type registryTransferFake struct {
 	name                    string
-	calls                   *[][]string
+	calls                   *registryCalls
+	push                    func(context.Context) error
 	digests                 map[string]string
 	digestPreservationError error
 }
 
 func (fake *registryTransferFake) TagImage(_ context.Context, _ io.Writer, image, tag string) error {
-	*fake.calls = append(*fake.calls, []string{fake.name, "tag", image, tag})
+	fake.calls.record([]string{fake.name, "tag", image, tag})
 	return nil
 }
 
-func (fake *registryTransferFake) PushImage(_ context.Context, _ io.Writer, image string) (string, error) {
-	*fake.calls = append(*fake.calls, []string{fake.name, "push", image})
+func (fake *registryTransferFake) PushImage(ctx context.Context, _ io.Writer, image string) (string, error) {
+	fake.calls.record([]string{fake.name, "push", image})
+	if fake.push != nil {
+		return "", fake.push(ctx)
+	}
 	return fake.digests[image], nil
 }
 
 func (fake *registryTransferFake) PullImage(_ context.Context, _ io.Writer, digest string) error {
-	*fake.calls = append(*fake.calls, []string{fake.name, "pull", digest})
+	fake.calls.record([]string{fake.name, "pull", digest})
 	return nil
 }
 
 func (fake *registryTransferFake) AssertPreservesDigestOnTag(context.Context) error {
-	*fake.calls = append(*fake.calls, []string{fake.name, preservesDigestOnTag})
+	fake.calls.record([]string{fake.name, preservesDigestOnTag})
 	return fake.digestPreservationError
 }
