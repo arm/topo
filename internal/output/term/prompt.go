@@ -53,7 +53,7 @@ func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prom
 			return "", err
 		}
 	}
-	state := choiceState{choices: prompt.Choices, validate: prompt.Validate}
+	state := promptState{choices: prompt.Choices, validate: prompt.Validate}
 	for {
 		editableText, err := readPromptSession(inputFile, outputFile, prompt, &state)
 		if err != nil {
@@ -137,7 +137,7 @@ func resolvePickerResult(editableText string, result pickerResult) (string, erro
 	return result.value, nil
 }
 
-func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state *choiceState) (_ string, err error) {
+func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state *promptState) (_ string, err error) {
 	inputFd := int(inputFile.Fd())   // #nosec G115 - posix fds and Windows handles fit into an int
 	outputFd := int(outputFile.Fd()) // #nosec G115
 	var inputOriginalState *readline.State
@@ -397,7 +397,7 @@ func (p *promptPainter) rowLabel(label string, selected bool) string {
 	return "   ○ " + label + " "
 }
 
-func (p *promptPainter) hint(state *choiceState, format func(value, errorMsg string) string) string {
+func (p *promptPainter) hint(state *promptState, format func(value, errorMsg string) string) string {
 	if state.isPickerSelected() != nil {
 		return "   " + p.palette.Color(Dim, "Enter to open browser · ↑/↓ choose · Ctrl+C cancel")
 	}

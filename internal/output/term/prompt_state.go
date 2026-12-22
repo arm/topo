@@ -2,7 +2,7 @@ package term
 
 import "context"
 
-type choiceState struct {
+type promptState struct {
 	choices         []Choice
 	selected        int
 	editableText    string
@@ -11,28 +11,28 @@ type choiceState struct {
 	pickerRequested bool
 }
 
-func (s *choiceState) selectPrev() {
+func (s *promptState) selectPrev() {
 	s.selected = max(0, s.selected-1)
 }
 
-func (s *choiceState) selectNext() {
+func (s *promptState) selectNext() {
 	s.selected = min(len(s.choices), s.selected+1)
 }
 
-func (s *choiceState) selectEditable() {
+func (s *promptState) selectEditable() {
 	s.selected = len(s.choices)
 	s.pickerRequested = false
 }
 
-func (s *choiceState) isEditing() bool {
+func (s *promptState) isEditing() bool {
 	return s.selected == len(s.choices)
 }
 
-func (s *choiceState) clearValidationError() {
+func (s *promptState) clearValidationError() {
 	s.validationError = nil
 }
 
-func (s *choiceState) confirm() bool {
+func (s *promptState) confirm() bool {
 	if s.isPickerSelected() != nil {
 		s.pickerRequested = true
 		return true
@@ -43,14 +43,14 @@ func (s *choiceState) confirm() bool {
 	return s.validationError == nil
 }
 
-func (s *choiceState) isPickerSelected() func(context.Context) (string, error) {
+func (s *promptState) isPickerSelected() func(context.Context) (string, error) {
 	if s.isEditing() {
 		return nil
 	}
 	return s.choices[s.selected].pick
 }
 
-func (s *choiceState) selectedValue() string {
+func (s *promptState) selectedValue() string {
 	if s.isEditing() {
 		return s.editableText
 	}
