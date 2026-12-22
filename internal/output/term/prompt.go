@@ -129,10 +129,10 @@ func resolvePickerResult(editableText string, result pickerResult) (string, erro
 		return editableText, nil
 	}
 	if result.err != nil {
-		return editableText, fmt.Errorf("Browser picker failed: %w", result.err)
+		return editableText, fmt.Errorf("browser picker failed: %w", result.err)
 	}
 	if strings.ContainsFunc(result.value, func(r rune) bool { return !unicode.IsPrint(r) }) {
-		return editableText, errors.New("Browser picker failed: selection contains non-printable characters")
+		return editableText, errors.New("browser picker failed: selection contains non-printable characters")
 	}
 	return result.value, nil
 }

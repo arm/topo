@@ -350,7 +350,7 @@ func TestReadPrompt(t *testing.T) {
 		session.expectOutput(t, "● Choose in browser…")
 		session.sendKeys(t, "manual"+upArrow+enter)
 		session.expectOutput(t, "● Custom: manual")
-		session.expectOutput(t, "Browser picker failed: could not open browser")
+		session.expectOutput(t, "browser picker failed: could not open browser")
 		session.sendKeys(t, enter)
 		<-promptDone
 
