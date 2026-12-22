@@ -5,7 +5,7 @@ Discover, configure, and deploy containerised software to Arm hardware over SSH.
 **Discover** - Point Topo at any Arm-based Linux device to discover [Topo Projects](docs/project-specification/README.md) that showcase its capabilities.
 
 ```console
-$ topo projects --target user@my-linux-device
+$ topo projects --target [user@]host
 ...
 ✅ Topo llama.cpp WebUI Chat
   Clone:
@@ -34,7 +34,7 @@ $ topo clone https://github.com/Arm-Examples/topo-llama-web-ui.git
 **Deploy** - One command to build your project, transfer it over SSH to your Linux target, and launch it.
 
 ```console
-$ topo deploy --target user@my-linux-device
+$ topo deploy --target [user@]host
 ...
 ── Deployment Success ──────────────────────────────────────
 Topo llama.cpp WebUI Chat is starting.

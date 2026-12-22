@@ -10,7 +10,7 @@ After you [install Topo](install.mdx), use this guide to check a [target](glossa
 
 :::note
 
-The commands in this guide use `user@target.example` as an example SSH destination. Replace it with your target's SSH destination, such as an SSH alias, `user@hostname`, or `ssh://user@hostname:2222`.
+Replace `[user@]host` with your target's SSH destination. The username is optional. You can use an SSH alias, `user@hostname`, or `ssh://user@hostname:2222`.
 
 :::
 
@@ -19,7 +19,7 @@ The commands in this guide use `user@target.example` as an example SSH destinati
 Run the health checks:
 
 ```sh
-topo health --target user@target.example
+topo health --target [user@]host
 ```
 
 Topo checks the required [host](glossary.md#host) tools, SSH connection, target container engine, and target hardware. Resolve all errors and review each warning. When available, the report includes commands to correct problems.
@@ -27,19 +27,19 @@ Topo checks the required [host](glossary.md#host) tools, SSH connection, target 
 If the target's SSH host key is unknown, confirm the target identity. Then run the suggested command to accept the key. If public-key authentication is not configured, run the following command after you accept the host key:
 
 ```sh
-topo setup-keys --target user@target.example
+topo setup-keys --target [user@]host
 ```
 
 This command creates a dedicated key, copies the public key to the target, and updates your SSH configuration. The target must permit password authentication for the initial key transfer. If it does not, configure a public key through your existing device management process.
 
-Run `topo health --target user@target.example` again and confirm that no checks report an error. You can ignore a [Remoteproc Runtime](glossary.md#remoteproc-runtime) warning if you do not plan to deploy firmware to a [remote processor](glossary.md#remote-processor).
+Run `topo health --target [user@]host` again and confirm that no checks report an error. You can ignore a [Remoteproc Runtime](glossary.md#remoteproc-runtime) warning if you do not plan to deploy firmware to a [remote processor](glossary.md#remote-processor).
 
 ## Find a compatible Topo Project
 
 List the available projects and check their compatibility with the target hardware:
 
 ```sh
-topo projects --target user@target.example
+topo projects --target [user@]host
 ```
 
 The output includes a clone command for each project.
@@ -66,7 +66,7 @@ Change to the project directory and deploy it:
 
 ```sh
 cd topo-welcome
-topo deploy --target user@target.example
+topo deploy --target [user@]host
 ```
 
 Topo builds or pulls the images on the host, transfers them to the target, and starts the services. Run commands that manage the deployment from the project directory. By default, Topo looks for `compose.yaml` in the current directory, then `compose.yml`.
@@ -76,25 +76,25 @@ Topo builds or pulls the images on the host, transfers them to the target, and s
 List the running containers for the project:
 
 ```sh
-topo ps --target user@target.example
+topo ps --target [user@]host
 ```
 
 Check the `Address` column in the `topo ps` output for accessible service endpoints.
 
-After you change the project, run `topo deploy --target user@target.example` again. Docker and Topo reuse cached layers where possible to reduce deployment time.
+After you change the project, run `topo deploy --target [user@]host` again. Docker and Topo reuse cached layers where possible to reduce deployment time.
 
 ## View service logs
 
 Show the last 100 log lines from each container for all services in the project, including stopped containers:
 
 ```sh
-topo logs --target user@target.example
+topo logs --target [user@]host
 ```
 
 Add `--follow` to continue showing new log output from all services:
 
 ```sh
-topo logs --target user@target.example --follow
+topo logs --target [user@]host --follow
 ```
 
 Press Ctrl+C to stop following logs. The services keep running.
@@ -102,7 +102,7 @@ Press Ctrl+C to stop following logs. The services keep running.
 To select specific services, append one or more names from the Compose file. Service selection works with or without `--follow`:
 
 ```sh
-topo logs --target user@target.example <service>
+topo logs --target [user@]host <service>
 ```
 
 As with `topo ps`, use `-f` for a different Compose file and `--env-file` for its configuration. `-f` selects the file; use the full `--follow` option to follow new log output.
@@ -114,7 +114,7 @@ Log output is text, including when the global `--output json` option is set.
 From the project directory, stop the services:
 
 ```sh
-topo stop --target user@target.example
+topo stop --target [user@]host
 ```
 
 This command stops the services but does not remove their containers.

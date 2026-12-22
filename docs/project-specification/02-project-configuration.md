@@ -27,7 +27,7 @@ services:
     runtime: io.containerd.remoteproc.v1
 ```
 
-To install the runtime and its containerd shim on a Docker target, run `topo install remoteproc-runtime --target user@target.example`.
+To install the runtime and its containerd shim on a Docker target, run `topo install remoteproc-runtime --target [user@]host`.
 
 **compose.yaml**
 

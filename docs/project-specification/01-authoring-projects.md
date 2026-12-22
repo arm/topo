@@ -99,5 +99,5 @@ Use the Topo CLI to verify your Projects locally.
 
 ```sh
 # Verify build success
-topo deploy --target root@some-ssh-target
+topo deploy --target [user@]host
 ```
