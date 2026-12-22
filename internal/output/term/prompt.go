@@ -167,7 +167,7 @@ func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state *pro
 			state.editableText = editableText
 			terminalWidth := getTerminalWidth()
 			if isFinalPaint && state.pickerRequested {
-				return []rune(painter.menuStart(terminalWidth) + clearToEnd)
+				return []rune(painter.cursorToPromptStart(terminalWidth) + clearToEnd)
 			}
 			var hint string
 			if !isFinalPaint {
@@ -315,7 +315,7 @@ type promptPainter struct {
 
 func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth int, isFinalPaint bool) []rune {
 	var output strings.Builder
-	output.WriteString(p.menuStart(terminalWidth))
+	output.WriteString(p.cursorToPromptStart(terminalWidth))
 	for i, choice := range p.choices {
 		p.writeChoiceRow(&output, choice, i == selected)
 		output.WriteString(lineBreak)
@@ -348,7 +348,7 @@ func (p *promptPainter) paint(editableText, hint string, selected, terminalWidth
 	return []rune(output.String())
 }
 
-func (p *promptPainter) menuStart(terminalWidth int) string {
+func (p *promptPainter) cursorToPromptStart(terminalWidth int) string {
 	rowsAbove := len(p.choices)
 	if prefixWidth := p.prefixWidth(); terminalWidth > 0 && prefixWidth > 0 {
 		// Readline emits its prefix before calling Paint, back up if it wrapped.
