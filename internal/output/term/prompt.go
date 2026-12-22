@@ -37,8 +37,8 @@ func NewPickerChoice(label string, pick func(context.Context) (string, error)) C
 }
 
 type Prompt struct {
-	Choices       []Choice // Rows above the editable row, in display order.
-	EditableLabel string
+	Choices       []Choice                 // Rows above the editable row, in display order.
+	EditableLabel string                   // Label for the single editable row at the bottom.
 	Validate      func(value string) error // A non-nil error blocks submission and is shown in the hint.
 	Content       []string
 	Hint          func(value string, errorMsg string) string
