@@ -20,19 +20,6 @@ const projectListTemplate = `{{ range $i, $_ := . }}{{ if $i }}
 
 {{ wrap .Description }}
 {{- end }}
-{{- if .Features }}
-
-{{ label "Features:" }}
-  {{- if .CheckedFeatures }}
-    {{- range .CheckedFeatures }}
-  {{ if .Compatibility }}{{ compatibilityMark .Compatibility }} {{ end }}{{ .Feature }}
-    {{- end }}
-  {{- else }}
-    {{- range .Features }}
-  {{ . }}
-    {{- end }}
-  {{- end }}
-{{- end }}
 {{- if .Requirements }}
 
 {{ label "Requirements:" }}

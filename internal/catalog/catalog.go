@@ -1,6 +1,6 @@
 package catalog
 
-//go:generate go run ../../scripts/generate_catalog_types v2.5.1
+//go:generate go run ../../scripts/generate_catalog_types v3.0.0
 
 import (
 	"context"

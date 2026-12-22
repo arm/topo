@@ -24,7 +24,6 @@ Before acting, read `references/topo-project-context.md` for shared Topo Project
 - Choose `x-topo.name` from the repository or application purpose. Prefer short, stable, lowercase, hyphenated names.
 - Set `x-topo.description` from the actual application behavior, not generic marketing language.
 - Set `x-topo.type` only when useful. Use `application` for runnable examples that compose services and `library` for reusable Projects intended to be extended by other projects.
-- Add `x-topo.features` only when the repository clearly requires or showcases target capabilities. Do not guess hardware requirements from weak evidence.
 - Set `platform: linux/arm64` on services unless the service uses Remoteproc Runtime.
 - Expose configuration through `x-topo.parameters` only for project parameters that users should set. When parameters are passed as Docker build arguments, ensure parameter names match the keys used in `services.<service>.build.args` and Dockerfile `ARG` instructions.
 - Keep default `build.args` values when they help the project run with plain `docker compose`. Use `x-topo.parameters` for prompt metadata and validation intent.

@@ -1,13 +1,13 @@
 # Shared Topo Project Context
 
-Topo (https://github.com/arm/topo) is a CLI app which discovers, configures, builds, and deploys containerized examples to Arm-based Linux targets over SSH. A Topo Project (https://github.com/arm/topo/tree/main/docs/project-specification) is a Compose project that remains runnable with plain `docker compose`, plus root-level `x-topo` metadata that lets Topo validate the Project, match it to target hardware features, and prompt for build-time configuration.
+Topo (https://github.com/arm/topo) is a CLI app which discovers, configures, builds, and deploys containerized examples to Arm-based Linux targets over SSH. A Topo Project (https://github.com/arm/topo/tree/main/docs/project-specification) is a Compose project that remains runnable with plain `docker compose`, plus root-level `x-topo` metadata that lets Topo validate the Project, evaluate its hardware requirements against a target, and prompt for build-time configuration.
 
 Use Topo vocabulary precisely:
 
 - Host: the machine running Topo and building images.
 - Target: the Arm64 Linux system where the deployment runs.
 - Project: a containerized sample project containing `compose.yaml`, supporting files such as Dockerfiles and source, and `x-topo` metadata.
-- X-Topo: the Compose extension key, written `x-topo`, that describes Project identity, type, hardware features, deploy message, and configurable project parameters.
+- X-Topo: the Compose extension key, written `x-topo`, that describes Project identity, type, hardware requirements, deploy message, and configurable project parameters.
 - Feature: a Target hardware capability required or used by the Project, such as `NEON`, `SVE`, `SME`, a GPU, or an NPU.
 - Remote processor: a peer execution environment managed from Linux, usually through Remoteproc Runtime and `runtime: remoteproc` services.
 - Project parameters: Project configuration values, with prompts and validation described in `x-topo.parameters` and actual Docker build values carried through Compose `build.args` when needed.
