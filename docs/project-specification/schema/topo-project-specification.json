@@ -71,9 +71,9 @@
                     "type": "string",
                     "description": "Deprecated. Topo versions >11.0.1 ignore this property. Use defaulted env var interpolation in your Project's compose file instead e.g. `${DEFAULTED_PARAMETER:-default}`."
                   },
-                  "source": {
+                  "suggested": {
                     "type": ["string", "number", "boolean", "null"],
-                    "description": "Experimental. Topo resolves a literal value or substitutes CEL expressions enclosed in {{ ... }}. A null value leaves the source unset.",
+                    "description": "Experimental. Topo resolves a literal value or substitutes CEL expressions enclosed in {{ ... }}. A null value leaves the suggested value unset.",
                     "examples": ["8080", "{{ target.memory.total_kib }}"]
                   },
                   "example": {

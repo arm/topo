@@ -36,7 +36,7 @@ func NewInteractiveResolver(
 func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
 	for i, parameter := range input.Parameters {
-		suggested, sourceErr := r.resolveSuggestedValue(parameter.Source)
+		suggested, suggestedErr := r.resolveSuggestedValue(parameter.Suggested)
 		hasExistingValue := parameter.ExistingValue != nil && *parameter.ExistingValue != ""
 		hasPresets := suggested != "" || hasExistingValue
 
@@ -61,7 +61,7 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			Presets:       presets,
 			EditableLabel: customLabel,
 			Validate:      validate,
-			Content:       formatParameterPromptContent(parameter, i+1, len(input.Parameters), sourceErr, r.palette),
+			Content:       formatParameterPromptContent(parameter, i+1, len(input.Parameters), suggestedErr, r.palette),
 			Hint: func(value string, errorMsg string) string {
 				canSubmit := errorMsg == "" && validate(value) == nil
 				return formatParameterPromptHint(errorMsg, canSubmit, hasPresets, r.palette)
@@ -100,7 +100,7 @@ func contentfulStringOrNil(value string) *string {
 }
 
 func formatParameterPromptContent(
-	parameter Parameter, number, total int, sourceErr error, palette term.Palette,
+	parameter Parameter, number, total int, suggestedErr error, palette term.Palette,
 ) []string {
 	progress := palette.Color(term.Dim, fmt.Sprintf("%d/%d", number, total))
 	lines := []string{fmt.Sprintf("   %s %s", progress, parameter.Name), ""}
@@ -122,17 +122,17 @@ func formatParameterPromptContent(
 	if len(lines) > 2 {
 		lines = append(lines, "")
 	}
-	noSourceTarget := errors.Is(sourceErr, fact.ErrNoTarget)
-	if sourceErr != nil && !noSourceTarget {
+	noSuggestedTarget := errors.Is(suggestedErr, fact.ErrNoTarget)
+	if suggestedErr != nil && !noSuggestedTarget {
 		warning := "   " + palette.Color(term.Yellow, "!")
 		lines = append(lines, warning+" Unable to detect a value from the target:")
-		for line := range strings.SplitSeq(sourceErr.Error(), "\n") {
+		for line := range strings.SplitSeq(suggestedErr.Error(), "\n") {
 			lines = append(lines, "       "+line)
 		}
 		lines = append(lines, "")
 	}
 	info := "   " + palette.Color(term.Blue, "i") + " "
-	if noSourceTarget {
+	if noSuggestedTarget {
 		lines = append(lines, info+"Select a target to detect a value automatically.", "")
 	}
 	if number > 1 {
