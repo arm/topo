@@ -96,7 +96,17 @@ You can use existing Compose projects with Topo and run Topo Projects with Compo
 
 ## Tools, configuration, and coding agents stay on your host
 
-{/* Show how to switch targets and explain what each target needs. */}
+You can switch boards or reflash a device without setting up your development environment again. Your source code, editor settings, and coding agents stay on your host.
+
+<ThemedImage
+  alt="Your editor, source code, configuration, and coding agents stay on the host while Topo deploys over SSH to a single-board computer, an Arm server, or an Arm development board."
+  sources={{
+    light: useBaseUrl("/img/host-and-targets.svg"),
+    dark: useBaseUrl("/img/host-and-targets-dark.svg"),
+  }}
+/>
+
+Once the new target has SSH access and a [container engine](container-engines.md), point Topo at its SSH address and deploy from the same project directory. You do not need to install Topo on the target.
 
 ## Whole-device orchestration
 
