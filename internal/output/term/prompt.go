@@ -171,7 +171,7 @@ func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state prom
 			}
 			var hint string
 			if !isFinalPaint {
-				hint = painter.hint(&state, prompt.Hint)
+				hint = painter.hint(state, prompt.Hint)
 			}
 			return painter.paint(editableText, hint, state.selected, terminalWidth, isFinalPaint)
 		}),
@@ -398,7 +398,7 @@ func (p *promptPainter) rowLabel(label string, selected bool) string {
 	return "   ○ " + label + " "
 }
 
-func (p *promptPainter) hint(state *promptState, format func(value, errorMsg string) string) string {
+func (p *promptPainter) hint(state promptState, format func(value, errorMsg string) string) string {
 	if state.selectedPicker() != nil {
 		return "   " + p.palette.Color(Dim, "Enter to open browser · ↑/↓ choose · Ctrl+C cancel")
 	}
