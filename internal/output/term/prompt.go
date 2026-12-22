@@ -55,11 +55,11 @@ func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prom
 	}
 	state := promptState{choices: prompt.Choices, validate: prompt.Validate}
 	for {
-		editableText, err := readPromptSession(inputFile, outputFile, prompt, &state)
+		var err error
+		state, err = readPromptSession(inputFile, outputFile, prompt, state)
 		if err != nil {
 			return "", err
 		}
-		state.editableText = editableText
 		pick := state.selectedPicker()
 		if pick == nil {
 			return state.selectedValue(), nil
@@ -87,7 +87,7 @@ func ReadPrompt(ctx context.Context, inputFile, outputFile *os.File, prompt Prom
 		if err := discardTerminalInput(inputFile.Fd()); err != nil {
 			return "", fmt.Errorf("discard input after browser picker: %w", err)
 		}
-		state.editableText, state.validationError = resolvePickerResult(editableText, result)
+		state.editableText, state.validationError = resolvePickerResult(state.editableText, result)
 		state.selectEditable()
 	}
 }
@@ -137,7 +137,7 @@ func resolvePickerResult(editableText string, result pickerResult) (string, erro
 	return result.value, nil
 }
 
-func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state *promptState) (_ string, err error) {
+func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state promptState) (_ promptState, err error) {
 	inputFd := int(inputFile.Fd())   // #nosec G115 - posix fds and Windows handles fit into an int
 	outputFd := int(outputFile.Fd()) // #nosec G115
 	var inputOriginalState *readline.State
@@ -171,7 +171,7 @@ func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state *pro
 			}
 			var hint string
 			if !isFinalPaint {
-				hint = painter.hint(state, prompt.Hint)
+				hint = painter.hint(&state, prompt.Hint)
 			}
 			return painter.paint(editableText, hint, state.selected, terminalWidth, isFinalPaint)
 		}),
@@ -230,18 +230,19 @@ func readPromptSession(inputFile, outputFile *os.File, prompt Prompt, state *pro
 		},
 	})
 	if err != nil {
-		return "", err
+		return promptState{}, err
 	}
 	defer func() {
 		err = errors.Join(err, output.Close(), editor.Close())
 	}()
 	if _, err := fmt.Fprint(outputFile, strings.Repeat(lineBreak, len(prompt.Choices))); err != nil {
-		return "", err
+		return promptState{}, err
 	}
 	if state.editableText != "" {
 		editor.Operation.SetBuffer(state.editableText)
 	}
-	return editor.Readline()
+	state.editableText, err = editor.Readline()
+	return state, err
 }
 
 const (
