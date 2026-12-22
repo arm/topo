@@ -110,7 +110,7 @@ type pickerResult struct {
 func pickerWaitFrame(palette Palette) string {
 	const (
 		message    = "Waiting for browser selection…"
-		hint       = "Ctrl+C to cancel"
+		hint       = "Ctrl+C to go back"
 		hintOffset = 2
 	)
 	return hideCursor + disableAutowrap + "   " + message +

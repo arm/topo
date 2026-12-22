@@ -315,7 +315,7 @@ func TestReadPrompt(t *testing.T) {
 
 		session.expectOutput(t, "● Choose in browser…")
 		session.sendKeys(t, "my draf"+upArrow+enter)
-		session.expectOutput(t, "Ctrl+C to cancel")
+		session.expectOutput(t, "Ctrl+C to go back")
 		// This PTY is not our controlling terminal. Deliver the signal that
 		// a real terminal sends for Ctrl+C after readline exits raw mode.
 		process, signalErr := os.FindProcess(os.Getpid())
