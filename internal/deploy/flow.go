@@ -3,11 +3,13 @@ package deploy
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os/exec"
+	"path"
 	"strings"
 	"time"
 
@@ -432,7 +434,7 @@ func TransferImagesViaRegistry(
 
 func transferImageViaRegistry(ctx context.Context, output io.Writer, localRegistryPort string, sourceEx, targetEx RegistryClient, image string) error {
 	bareImage, pin := splitImageIdentifier(image)
-	registryTag := fmt.Sprintf("localhost:%s/%s", localRegistryPort, bareImage)
+	registryTag := RegistryImageName(localRegistryPort, image)
 	if err := sourceEx.TagImage(ctx, output, image, registryTag); err != nil {
 		return err
 	}
@@ -450,6 +452,15 @@ func transferImageViaRegistry(ctx context.Context, output io.Writer, localRegist
 		return err
 	}
 	return targetEx.TagImage(ctx, output, digest, bareImage)
+}
+
+// RegistryImageName returns the temporary image reference used for a local registry transfer.
+func RegistryImageName(port, image string) string {
+	name, _ := splitImageIdentifier(image)
+	base, _, _ := strings.Cut(path.Base(name), ":")
+	// Hash the full reference so images with the same basename can be pushed concurrently.
+	temporaryTag := sha256.Sum256([]byte(image))
+	return fmt.Sprintf("localhost:%s/%s:%x", port, base, temporaryTag)
 }
 
 func assertRegistryTransferSupported(ctx context.Context, images []string, target RegistryClient) error {

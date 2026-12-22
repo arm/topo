@@ -425,6 +425,26 @@ func (fake *registryExecutorFake) RunCommand(_ context.Context, output io.Writer
 	return fake.runError
 }
 
+func TestRegistryImageName(t *testing.T) {
+	images := []string{
+		"app",
+		"app:latest",
+		"app:latest@sha256:aaa",
+		"app:latest@sha256:bbb",
+		"registry.local:5000/team/app:v1",
+		"mirror.example.com/team/app:v1",
+	}
+
+	var names []string
+	for _, image := range images {
+		name := deploy.RegistryImageName("12345", image)
+
+		assert.Regexp(t, "^localhost:12345/app:[a-f0-9]{64}$", name)
+		assert.NotContains(t, names, name, image)
+		names = append(names, name)
+	}
+}
+
 func TestTransferImagesViaRegistry(t *testing.T) {
 	t.Run("transfers every image by digest and restores its original name on the target", func(t *testing.T) {
 		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `
@@ -438,12 +458,15 @@ services:
     image: team/web:latest
 `)
 		scope := project.Scope{ComposeFiles: []string{composeFile}}
+		webTag := deploy.RegistryImageName("12345", "team/web:latest")
+		builtTag := deploy.RegistryImageName("12345", "transfer-built")
 		var calls registryCalls
 		source := &registryTransferFake{
-			name: "source", calls: &calls,
+			name:  "source",
+			calls: &calls,
 			digests: map[string]string{
-				"localhost:12345/team/web:latest": "localhost:12345/team/web@sha256:abc",
-				"localhost:12345/transfer-built":  "localhost:12345/transfer-built@sha256:def",
+				webTag:   "localhost:12345/web@sha256:abc",
+				builtTag: "localhost:12345/transfer-built@sha256:def",
 			},
 		}
 		target := &registryTransferFake{name: "target", calls: &calls}
@@ -453,14 +476,14 @@ services:
 
 		require.NoError(t, err)
 		web := [][]string{
-			{"source", "tag", "team/web:latest", "localhost:12345/team/web:latest"},
-			{"source", "push", "localhost:12345/team/web:latest"},
-			{"target", "pull", "localhost:12345/team/web@sha256:abc"},
-			{"target", "tag", "localhost:12345/team/web@sha256:abc", "team/web:latest"},
+			{"source", "tag", "team/web:latest", webTag},
+			{"source", "push", webTag},
+			{"target", "pull", "localhost:12345/web@sha256:abc"},
+			{"target", "tag", "localhost:12345/web@sha256:abc", "team/web:latest"},
 		}
 		built := [][]string{
-			{"source", "tag", "transfer-built", "localhost:12345/transfer-built"},
-			{"source", "push", "localhost:12345/transfer-built"},
+			{"source", "tag", "transfer-built", builtTag},
+			{"source", "push", builtTag},
 			{"target", "pull", "localhost:12345/transfer-built@sha256:def"},
 			{"target", "tag", "localhost:12345/transfer-built@sha256:def", "transfer-built"},
 		}
@@ -496,13 +519,18 @@ services:
 	})
 
 	t.Run("restores a pinned image using its original tag", func(t *testing.T) {
-		image := "busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), "services:\n  app:\n    image: "+image+"\n")
+		const pin = "@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		const image = "busybox:1.37" + pin
+		const digest = "localhost:12345/busybox" + pin
+		tag := deploy.RegistryImageName("12345", image)
+		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `services:
+  app:
+    image: `+image)
 		var calls registryCalls
 		source := &registryTransferFake{
 			name:    "source",
 			calls:   &calls,
-			digests: map[string]string{"localhost:12345/busybox:1.37": "localhost:12345/" + image},
+			digests: map[string]string{tag: digest},
 		}
 		target := &registryTransferFake{name: "target", calls: &calls}
 
@@ -511,23 +539,24 @@ services:
 		require.NoError(t, err)
 		assert.Equal(t, [][]string{
 			{"target", preservesDigestOnTag},
-			{"source", "tag", image, "localhost:12345/busybox:1.37"},
-			{"source", "push", "localhost:12345/busybox:1.37"},
-			{"target", "pull", "localhost:12345/" + image},
-			{"target", "tag", "localhost:12345/" + image, "busybox:1.37"},
+			{"source", "tag", image, tag},
+			{"source", "push", tag},
+			{"target", "pull", digest},
+			{"target", "tag", digest, "busybox:1.37"},
 		}, calls.entries)
 	})
 
 	t.Run("rejects a changed digest before pulling on the target", func(t *testing.T) {
+		const image = "busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		tag := deploy.RegistryImageName("12345", image)
 		composeFile := testutil.RequireWriteComposeFile(t, t.TempDir(), `services:
   app:
-    image: busybox:1.37@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-`)
+    image: `+image)
 		var calls registryCalls
 		source := &registryTransferFake{
 			name:    "source",
 			calls:   &calls,
-			digests: map[string]string{"localhost:12345/busybox:1.37": "localhost:12345/busybox@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+			digests: map[string]string{tag: "localhost:12345/busybox@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
 		}
 		target := &registryTransferFake{name: "target", calls: &calls}
 
@@ -535,7 +564,7 @@ services:
 
 		require.ErrorContains(t, err, "pin the linux/arm64 image manifest digest")
 		require.Len(t, calls.entries, 3)
-		assert.Equal(t, []string{"source", "push", "localhost:12345/busybox:1.37"}, calls.entries[2])
+		assert.Equal(t, []string{"source", "push", tag}, calls.entries[2])
 	})
 
 	t.Run("propagates target capability errors before transferring", func(t *testing.T) {
