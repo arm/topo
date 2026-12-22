@@ -70,7 +70,6 @@ The `x-topo` block must be placed at the root of your YAML file.
 x-topo:
   name: string # Required
   description: string # Optional
-  features: [string] # Optional
   deployment_success_message: string # Optional
   parameters: # Optional
     <PARAMETER_NAME>:

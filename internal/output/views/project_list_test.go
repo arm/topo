@@ -15,133 +15,11 @@ import (
 )
 
 func TestProjectList(t *testing.T) {
-	t.Run("uses condition when requirement description is absent", func(t *testing.T) {
-		requirement := catalog.Requirement{Condition: "{{ true }}"}
-		for _, checked := range []bool{false, true} {
-			projects := views.ProjectList{{Project: catalog.Project{Requirements: []catalog.Requirement{requirement}}}}
-			want := `Requirements:
-   {{ true }}
-`
-			if checked {
-				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
-					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
-				}}
-				want = `Requirements:
-   ✓ {{ true }}
-`
-			}
-
-			plain, err := projects.AsPlain(term.Palette{})
-
-			require.NoError(t, err)
-			assert.Contains(t, plain, want)
-		}
-	})
-
-	t.Run("reports requirement errors in JSON", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
-		projects := views.ProjectList{{
-			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
-			Compatibility: catalog.CompatibilityError,
-			CheckedRequirements: []catalog.RequirementWithCompatibility{{
-				Requirement: requirement, Compatibility: catalog.CompatibilityError, Error: "invalid expression",
-			}},
-		}}
-
-		encoded, jsonErr := projects.AsJSON()
-
-		require.NoError(t, jsonErr)
-		var decoded []struct {
-			CheckedRequirements []catalog.RequirementWithCompatibility `json:"checked_requirements"`
-		}
-		require.NoError(t, json.Unmarshal([]byte(encoded), &decoded))
-		require.Len(t, decoded, 1)
-		assert.Equal(t, projects[0].CheckedRequirements, decoded[0].CheckedRequirements)
-	})
-
-	t.Run("reports requirement errors in plain text", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
-		projects := views.ProjectList{{
-			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
-			Compatibility: catalog.CompatibilityError,
-			CheckedRequirements: []catalog.RequirementWithCompatibility{{
-				Requirement: requirement, Compatibility: catalog.CompatibilityError, Error: "invalid expression",
-			}},
-		}}
-
-		var outBuf bytes.Buffer
-		err := views.Print(projects, &outBuf, term.Plain)
+	t.Run("prints nothing for an empty catalog", func(t *testing.T) {
+		got, err := views.ProjectList{}.AsPlain(term.Palette{})
 
 		require.NoError(t, err)
-		assert.True(t, strings.HasPrefix(outBuf.String(), `broken
-
-Requirements:`))
-		assert.Contains(t, outBuf.String(), `? CPU support
-       invalid expression`)
-	})
-
-	t.Run("indents multiline requirement errors uniformly", func(t *testing.T) {
-		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
-		projects := views.ProjectList{{
-			Project: catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
-			CheckedRequirements: []catalog.RequirementWithCompatibility{{
-				Requirement: requirement, Compatibility: catalog.CompatibilityError,
-				Error: `invalid expression
- | target.
- | .......^`,
-			}},
-		}}
-
-		plain, err := projects.AsPlain(term.Palette{})
-
-		require.NoError(t, err)
-		assert.Contains(t, plain, `   ? CPU support
-       invalid expression
-        | target.
-        | .......^
-`)
-	})
-
-	t.Run("prints legacy features without a target", func(t *testing.T) {
-		projects := views.ProjectList{{Project: catalog.Project{
-			Name: "legacy", URL: "url.git", Features: []string{"SVE", "NEON"},
-		}}}
-		var outBuf bytes.Buffer
-
-		err := views.Print(projects, &outBuf, term.Plain)
-
-		require.NoError(t, err)
-		assert.Equal(t, `legacy
-
-Features:
-  SVE
-  NEON
-
-Clone:
-  topo clone url.git
-`, outBuf.String())
-	})
-
-	t.Run("prints each requirement result even after a failed requirement", func(t *testing.T) {
-		project := catalog.Project{Name: "mixed", URL: "url.git", Requirements: []catalog.Requirement{
-			{Description: new("Missing capability"), Condition: "{{ false }}"},
-			{Description: new("Available capability"), Condition: "{{ true }}"},
-		}}
-		var outBuf bytes.Buffer
-
-		projects := catalog.AnnotateRequirementsCompatibility(&fact.TargetReport{}, []catalog.Project{project})
-		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
-
-		require.NoError(t, err)
-		assert.Equal(t, `mixed
-
-Requirements:
-   ✗ Missing capability
-   ✓ Available capability
-
-Clone:
-  topo clone url.git
-`, outBuf.String())
+		assert.Empty(t, got)
 	})
 
 	t.Run("separates projects and preserves pinned clone commands", func(t *testing.T) {
@@ -177,6 +55,47 @@ Requirements:
 Clone:
   topo clone benchmark.git
 `, got)
+	})
+
+	t.Run("correctly prints json", func(t *testing.T) {
+		projects := []catalog.ProjectWithCompatibility{
+			{
+				Project: catalog.Project{
+					Name:         "name-of-project",
+					Description:  "blah blah blah\n\nblah blah blah",
+					Requirements: []catalog.Requirement{{Description: new("walnut"), Condition: "{{ true }}"}, {Description: new("almond"), Condition: "{{ true }}"}},
+					URL:          "url.git",
+					Ref:          "main",
+				},
+			},
+		}
+
+		var outBuf bytes.Buffer
+
+		err := views.Print(
+			views.ProjectList(projects),
+			&outBuf,
+			term.JSON,
+		)
+		require.NoError(t, err)
+
+		var got any
+		require.NoError(t, json.Unmarshal(outBuf.Bytes(), &got))
+
+		want := []any{
+			map[string]any{
+				"name":        "name-of-project",
+				"description": "blah blah blah\n\nblah blah blah",
+				"requirements": []any{
+					map[string]any{"description": "walnut", "condition": "{{ true }}"},
+					map[string]any{"description": "almond", "condition": "{{ true }}"},
+				},
+				"url": "url.git",
+				"ref": "main",
+			},
+		}
+
+		assert.Equal(t, want, got)
 	})
 
 	t.Run("wraps descriptions and preserves paragraph breaks", func(t *testing.T) {
@@ -228,53 +147,49 @@ Clone:
 		assert.Contains(t, got, palette.Color(term.Dim, strings.Repeat("─", 68)))
 	})
 
-	t.Run("prints nothing for an empty catalog", func(t *testing.T) {
-		got, err := views.ProjectList{}.AsPlain(term.Palette{})
+	t.Run("uses condition when requirement description is absent", func(t *testing.T) {
+		requirement := catalog.Requirement{Condition: "{{ true }}"}
+		for _, checked := range []bool{false, true} {
+			projects := views.ProjectList{{Project: catalog.Project{Requirements: []catalog.Requirement{requirement}}}}
+			want := `Requirements:
+   {{ true }}
+`
+			if checked {
+				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
+					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
+				}}
+				want = `Requirements:
+   ✓ {{ true }}
+`
+			}
 
-		require.NoError(t, err)
-		assert.Empty(t, got)
+			plain, err := projects.AsPlain(term.Palette{})
+
+			require.NoError(t, err)
+			assert.Contains(t, plain, want)
+		}
 	})
 
-	t.Run("correctly prints json", func(t *testing.T) {
-		projects := []catalog.ProjectWithCompatibility{
-			{
-				Project: catalog.Project{
-					Name:         "name-of-project",
-					Description:  "blah blah blah\n\nblah blah blah",
-					Requirements: []catalog.Requirement{{Description: new("walnut"), Condition: "{{ true }}"}, {Description: new("almond"), Condition: "{{ true }}"}},
-					URL:          "url.git",
-					Ref:          "main",
-				},
-			},
-		}
-
+	t.Run("prints each requirement result even after a failed requirement", func(t *testing.T) {
+		project := catalog.Project{Name: "mixed", URL: "url.git", Requirements: []catalog.Requirement{
+			{Description: new("Missing capability"), Condition: "{{ false }}"},
+			{Description: new("Available capability"), Condition: "{{ true }}"},
+		}}
 		var outBuf bytes.Buffer
 
-		err := views.Print(
-			views.ProjectList(projects),
-			&outBuf,
-			term.JSON,
-		)
+		projects := catalog.AnnotateRequirementsCompatibility(&fact.TargetReport{}, []catalog.Project{project})
+		err := views.Print(views.ProjectList(projects), &outBuf, term.Plain)
+
 		require.NoError(t, err)
+		assert.Equal(t, `mixed
 
-		var got any
-		require.NoError(t, json.Unmarshal(outBuf.Bytes(), &got))
+Requirements:
+   ✗ Missing capability
+   ✓ Available capability
 
-		want := []any{
-			map[string]any{
-				"name":        "name-of-project",
-				"description": "blah blah blah\n\nblah blah blah",
-				"features":    nil,
-				"requirements": []any{
-					map[string]any{"description": "walnut", "condition": "{{ true }}"},
-					map[string]any{"description": "almond", "condition": "{{ true }}"},
-				},
-				"url": "url.git",
-				"ref": "main",
-			},
-		}
-
-		assert.Equal(t, want, got)
+Clone:
+  topo clone url.git
+`, outBuf.String())
 	})
 
 	t.Run("json includes compatibility marker if project is compatible and vice versa", func(t *testing.T) {
@@ -308,7 +223,6 @@ Clone:
 			map[string]any{
 				"name":          "lasagne",
 				"description":   "",
-				"features":      nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "supported",
@@ -316,7 +230,6 @@ Clone:
 			map[string]any{
 				"name":          "spaghetti",
 				"description":   "",
-				"features":      nil,
 				"url":           "url.git",
 				"ref":           "main",
 				"compatibility": "unsupported",
@@ -348,12 +261,75 @@ Clone:
 			map[string]any{
 				"name":        "name-of-project",
 				"description": "",
-				"features":    nil,
 				"url":         "url.git",
 				"ref":         "main",
 			},
 		}
 
 		assert.Equal(t, want, got)
+	})
+
+	t.Run("reports requirement errors in plain text", func(t *testing.T) {
+		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
+		projects := views.ProjectList{{
+			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
+			Compatibility: catalog.CompatibilityError,
+			CheckedRequirements: []catalog.RequirementWithCompatibility{{
+				Requirement: requirement, Compatibility: catalog.CompatibilityError, Error: "invalid expression",
+			}},
+		}}
+
+		var outBuf bytes.Buffer
+		err := views.Print(projects, &outBuf, term.Plain)
+
+		require.NoError(t, err)
+		assert.True(t, strings.HasPrefix(outBuf.String(), `broken
+
+Requirements:`))
+		assert.Contains(t, outBuf.String(), `? CPU support
+       invalid expression`)
+	})
+
+	t.Run("reports requirement errors in JSON", func(t *testing.T) {
+		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
+		projects := views.ProjectList{{
+			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
+			Compatibility: catalog.CompatibilityError,
+			CheckedRequirements: []catalog.RequirementWithCompatibility{{
+				Requirement: requirement, Compatibility: catalog.CompatibilityError, Error: "invalid expression",
+			}},
+		}}
+
+		encoded, jsonErr := projects.AsJSON()
+
+		require.NoError(t, jsonErr)
+		var decoded []struct {
+			CheckedRequirements []catalog.RequirementWithCompatibility `json:"checked_requirements"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(encoded), &decoded))
+		require.Len(t, decoded, 1)
+		assert.Equal(t, projects[0].CheckedRequirements, decoded[0].CheckedRequirements)
+	})
+
+	t.Run("indents multiline requirement errors uniformly", func(t *testing.T) {
+		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
+		projects := views.ProjectList{{
+			Project: catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
+			CheckedRequirements: []catalog.RequirementWithCompatibility{{
+				Requirement: requirement, Compatibility: catalog.CompatibilityError,
+				Error: `invalid expression
+ | target.
+ | .......^`,
+			}},
+		}}
+
+		plain, err := projects.AsPlain(term.Palette{})
+
+		require.NoError(t, err)
+		assert.Contains(t, plain, `   ? CPU support
+       invalid expression
+        | target.
+        | .......^
+`)
 	})
 }

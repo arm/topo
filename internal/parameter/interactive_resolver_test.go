@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/arm/topo/internal/fact"
-	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter"
 	"github.com/chzyer/readline"
 	"github.com/creack/pty"
@@ -24,9 +23,10 @@ import (
 const (
 	terminalWaitTimeout      = 5 * time.Second
 	promptOutputPollInterval = 10 * time.Millisecond
-	readyHint                = "Press Enter to continue · Ctrl+C to cancel"
+	readyHint                = "Enter to confirm"
 	enter                    = "\r"
-	clearInput               = "\x15" // Ctrl+U
+	upArrow                  = "\x1b[A"
+	downArrow                = "\x1b[B"
 )
 
 func TestNewInteractiveResolver(t *testing.T) {
@@ -51,8 +51,8 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "> Bart", readyHint)
-		session.SendKeys(t, clearInput+"Lisa"+enter)
+		requirePromptContainsFragments(t, session, "1/2 CHARACTER", "● Current: Bart", "○ Custom: ", readyHint)
+		session.SendKeys(t, downArrow+"Lisa"+enter)
 		requirePromptContainsFragments(t, session, "2/2 HANGOUT")
 		session.SendKeys(t, "Kwik-E-Mart"+enter)
 		<-resolverDone
@@ -81,7 +81,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "> Marge", readyHint)
+		requirePromptContainsFragments(t, session, "● Current: Marge", "○ Custom: ", readyHint)
 		session.SendKeys(t, enter)
 		<-resolverDone
 
@@ -89,7 +89,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		assert.Empty(t, got)
 	})
 
-	t.Run("accepting an existing empty value leaves it unchanged", func(t *testing.T) {
+	t.Run("submitting blank input unsets an empty existing value", func(t *testing.T) {
 		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
@@ -109,15 +109,15 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, readyHint)
+		requirePromptContainsFragments(t, session, "   > ", readyHint)
 		session.SendKeys(t, enter)
 		<-resolverDone
 
 		require.NoError(t, err)
-		assert.Empty(t, got)
+		assert.Equal(t, parameter.Changes{"CHARACTER": nil}, got)
 	})
 
-	t.Run("clearing an existing nonempty value unsets it", func(t *testing.T) {
+	t.Run("submitting blank Custom instead of Current unsets it", func(t *testing.T) {
 		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
 				{
@@ -137,8 +137,8 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "> Homer", readyHint)
-		session.SendKeys(t, clearInput+enter)
+		requirePromptContainsFragments(t, session, "● Current: Homer", "○ Custom: ", readyHint)
+		session.SendKeys(t, downArrow+enter)
 		<-resolverDone
 
 		require.NoError(t, err)
@@ -172,7 +172,8 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session,
+		requirePromptContainsFragments(
+			t, session,
 			"1/1 CHARACTER",
 			"Who’s coming along?",
 			`Example: "Milhouse"`,
@@ -208,11 +209,11 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session, "Enter a value to continue · Ctrl+C to cancel")
+		requirePromptContainsFragments(t, session, "Enter a value to continue · Ctrl+C cancel")
 		session.SendKeys(t, enter)
 		requirePromptContainsFragments(t, session, "CHARACTER is required, enter a value to continue")
 		session.SendKeys(t, "Ned Flanders")
-		requirePromptContainsFragments(t, session, "> Ned Flanders", readyHint)
+		requirePromptContainsFragments(t, session, "   > Ned Flanders", readyHint)
 		session.SendKeys(t, enter)
 		<-resolverDone
 
@@ -250,15 +251,15 @@ func TestNewInteractiveResolver(t *testing.T) {
 		assert.Empty(t, got)
 	})
 
-	t.Run("prefills the detected value when no value exists", func(t *testing.T) {
+	t.Run("Current is first choice when Suggested is also available", func(t *testing.T) {
 		toResolve := parameter.ProjectParameters{
 			Parameters: []parameter.Parameter{
-				{Name: "TOWN", Source: new("Springfield")},
+				{Name: "TOWN", ExistingValue: new("Shelbyville"), Suggested: new("Springfield")},
 			},
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, fact.FormatScalar(fact.NoTargetEvaluator), true)
 
 		var got parameter.Changes
 		var err error
@@ -267,262 +268,54 @@ func TestNewInteractiveResolver(t *testing.T) {
 			got, err = resolver.Resolve(toResolve)
 		}()
 
-		requirePromptContainsFragments(t, session,
-			"Detected on target: Springfield",
-			"> Springfield",
+		requirePromptContainsFragments(
+			t, session,
+			"● Current: Shelbyville",
+			"○ Suggested: Springfield",
+			"○ Custom: ",
 			readyHint,
 		)
 		session.SendKeys(t, enter)
 		<-resolverDone
 
 		require.NoError(t, err)
-		assert.Equal(t, parameter.Changes{"TOWN": new("Springfield")}, got)
-	})
-
-	t.Run("accepts an empty detected value for a presence-only requirement", func(t *testing.T) {
-		toResolve := parameter.ProjectParameters{
-			Parameters: []parameter.Parameter{
-				{
-					Name:   "CATCHPHRASE",
-					Source: new(""),
-					References: []parameter.Reference{
-						{Expression: "${CATCHPHRASE?required}"},
-					},
-				},
-			},
-		}
-		resolverDone := make(chan struct{})
-		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
-
-		var got parameter.Changes
-		var err error
-		go func() {
-			defer close(resolverDone)
-			got, err = resolver.Resolve(toResolve)
-		}()
-
-		requirePromptContainsFragments(t, session, readyHint)
-		session.SendKeys(t, enter)
-		<-resolverDone
-
-		require.NoError(t, err)
-		assert.Equal(t, parameter.Changes{"CATCHPHRASE": new("")}, got)
-	})
-
-	t.Run("restoring the initial value with Ctrl+R", func(t *testing.T) {
-		const restoreHint = "Ctrl+R to restore initial value · Ctrl+C to cancel"
-
-		t.Run("restores the configured value", func(t *testing.T) {
-			toResolve := parameter.ProjectParameters{
-				Parameters: []parameter.Parameter{
-					{
-						Name:          "TOWN",
-						ExistingValue: new("Shelbyville"),
-					},
-				},
-			}
-			resolverDone := make(chan struct{})
-			session := newTerminalSession(t, resolverDone)
-			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
-
-			var got parameter.Changes
-			var err error
-			go func() {
-				defer close(resolverDone)
-				got, err = resolver.Resolve(toResolve)
-			}()
-
-			requirePromptContainsFragments(t, session, readyHint)
-			session.SendKeys(t, clearInput+"edited")
-			requirePromptContainsFragments(t, session, restoreHint)
-			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
-			<-resolverDone
-
-			require.NoError(t, err)
-			assert.Equal(t, parameter.Changes{"TOWN": new("Shelbyville Heights")}, got)
-		})
-
-		t.Run("restores the detected value when none is configured", func(t *testing.T) {
-			toResolve := parameter.ProjectParameters{
-				Parameters: []parameter.Parameter{
-					{Name: "TOWN", Source: new("Springfield")},
-				},
-			}
-			resolverDone := make(chan struct{})
-			session := newTerminalSession(t, resolverDone)
-			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
-
-			var got parameter.Changes
-			var err error
-			go func() {
-				defer close(resolverDone)
-				got, err = resolver.Resolve(toResolve)
-			}()
-
-			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
-			session.SendKeys(t, clearInput+"edited")
-			requirePromptContainsFragments(t, session, restoreHint)
-			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
-			<-resolverDone
-
-			require.NoError(t, err)
-			assert.Equal(t, parameter.Changes{"TOWN": new("Springfield Heights")}, got)
-		})
-
-		t.Run("restores the configured value over the detected alternative", func(t *testing.T) {
-			toResolve := parameter.ProjectParameters{
-				Parameters: []parameter.Parameter{
-					{
-						Name:          "TOWN",
-						ExistingValue: new("Shelbyville"),
-						Source:        new("Springfield"),
-					},
-				},
-			}
-			resolverDone := make(chan struct{})
-			session := newTerminalSession(t, resolverDone)
-			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
-
-			var got parameter.Changes
-			var err error
-			go func() {
-				defer close(resolverDone)
-				got, err = resolver.Resolve(toResolve)
-			}()
-
-			requirePromptContainsFragments(t, session, "Detected on target: Springfield", readyHint)
-			session.SendKeys(t, clearInput+"edited")
-			requirePromptContainsFragments(t, session, restoreHint)
-			session.SendKeys(t, string(term.CtrlR)+" Heights"+enter)
-			<-resolverDone
-
-			require.NoError(t, err)
-			assert.Equal(t, parameter.Changes{"TOWN": new("Shelbyville Heights")}, got)
-		})
-
-		t.Run("restores a configured empty value", func(t *testing.T) {
-			toResolve := parameter.ProjectParameters{
-				Parameters: []parameter.Parameter{
-					{
-						Name:          "TOWN",
-						ExistingValue: new(""),
-					},
-				},
-			}
-			resolverDone := make(chan struct{})
-			session := newTerminalSession(t, resolverDone)
-			resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
-
-			var got parameter.Changes
-			var err error
-			go func() {
-				defer close(resolverDone)
-				got, err = resolver.Resolve(toResolve)
-			}()
-
-			requirePromptContainsFragments(t, session, readyHint)
-			session.SendKeys(t, "edited")
-			requirePromptContainsFragments(t, session, restoreHint)
-			session.SendKeys(t, string(term.CtrlR)+"Heights"+enter)
-			<-resolverDone
-
-			require.NoError(t, err)
-			assert.Equal(t, parameter.Changes{"TOWN": new("Heights")}, got)
-		})
-	})
-
-	t.Run("browser picker", func(t *testing.T) {
-		for _, test := range []struct {
-			name string
-			url  string
-			hint string
-		}{
-			{
-				name: "offers Ctrl+O for a browser picker",
-				url:  "https://picker.example/snacks",
-				hint: "Press Enter to continue · Ctrl+O to choose in browser · Ctrl+C to cancel",
-			},
-			{
-				name: "omits Ctrl+O when the URL can't be evaluated without a target",
-				url:  "https://picker.example/snacks?memory={{ target.memory.total_kib }}",
-				hint: readyHint,
-			},
-		} {
-			t.Run(test.name, func(t *testing.T) {
-				toResolve := parameter.ProjectParameters{
-					Parameters: []parameter.Parameter{
-						{
-							Name:          "SNACK",
-							BrowserPicker: &test.url,
-						},
-					},
-				}
-				resolverDone := make(chan struct{})
-				session := newTerminalSession(t, resolverDone)
-				resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, fact.FormatScalar(fact.NoTargetEvaluator), true)
-
-				var got parameter.Changes
-				var err error
-				go func() {
-					defer close(resolverDone)
-					got, err = resolver.Resolve(toResolve)
-				}()
-
-				requirePromptContainsFragments(t, session, test.hint)
-				session.SendKeys(t, "Pink frosted donut"+enter)
-				<-resolverDone
-
-				require.NoError(t, err)
-				assert.Equal(t, parameter.Changes{"SNACK": new("Pink frosted donut")}, got)
-			})
-		}
+		assert.Empty(t, got)
 	})
 
 	t.Run("expression feedback", func(t *testing.T) {
 		for _, test := range []struct {
-			name     string
-			source   *string
-			picker   *string
-			evaluate fact.ScalarEvaluator
-			message  string
+			name      string
+			suggested *string
+			evaluate  fact.ScalarEvaluator
+			fragments []string
+			want      parameter.Changes
 		}{
 			{
-				name:     "source needs a target",
-				source:   new("{{ target.cpu[0].name }}"),
-				evaluate: fact.FormatScalar(fact.NoTargetEvaluator),
-				message:  "Select a target to detect a value automatically.",
+				name:      "offers a resolved expression as Suggested",
+				suggested: new("{{ target.cpu[0].name }}"),
+				evaluate:  fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{CPU: []fact.CPU{{Name: "Cortex-A76"}}})),
+				fragments: []string{"● Suggested: Cortex-A76", "○ Custom: "},
+				want:      parameter.Changes{"MODEL": new("Cortex-A76")},
 			},
 			{
-				name:     "browser picker needs a target",
-				picker:   new("https://picker.example/?ram={{ target.memory.total_kib }}"),
-				evaluate: fact.FormatScalar(fact.NoTargetEvaluator),
-				message:  "Select a target to use the browser picker.",
+				name:      "source needs a target",
+				suggested: new("{{ target.cpu[0].name }}"),
+				evaluate:  fact.FormatScalar(fact.NoTargetEvaluator),
+				fragments: []string{"Select a target to detect a value automatically."},
+				want:      parameter.Changes{},
 			},
 			{
-				name:     "source and browser picker both need a target",
-				source:   new("{{ target.cpu[0].name }}"),
-				picker:   new("https://picker.example/?ram={{ target.memory.total_kib }}"),
-				evaluate: fact.FormatScalar(fact.NoTargetEvaluator),
-				message:  "Select a target to detect a value automatically or use the browser picker.",
-			},
-			{
-				name:     "source evaluation fails",
-				source:   new("{{ target.cpu[0].name }}"),
-				evaluate: fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{})),
-				message:  "Unable to detect a value from the target:",
-			},
-			{
-				name:     "browser picker evaluation fails",
-				picker:   new("https://picker.example/?ram={{ target.memory.typo }}"),
-				evaluate: fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{})),
-				message:  "Browser picker unavailable:",
+				name:      "source evaluation fails",
+				suggested: new("{{ target.cpu[0].name }}"),
+				evaluate:  fact.FormatScalar(fact.NewReportEvaluator(&fact.TargetReport{})),
+				fragments: []string{"Unable to detect a value from the target:"},
+				want:      parameter.Changes{},
 			},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				toResolve := parameter.ProjectParameters{
 					Parameters: []parameter.Parameter{
-						{Name: "MODEL", Source: test.source, BrowserPicker: test.picker},
+						{Name: "MODEL", Suggested: test.suggested},
 					},
 				}
 				resolverDone := make(chan struct{})
@@ -536,12 +329,12 @@ func TestNewInteractiveResolver(t *testing.T) {
 					got, err = resolver.Resolve(toResolve)
 				}()
 
-				requirePromptContainsFragments(t, session, test.message, readyHint)
+				requirePromptContainsFragments(t, session, append(test.fragments, readyHint)...)
 				session.SendKeys(t, enter)
 				<-resolverDone
 
 				require.NoError(t, err)
-				assert.Empty(t, got)
+				assert.Equal(t, test.want, got)
 			})
 		}
 	})
