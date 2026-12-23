@@ -12,7 +12,7 @@ import ThemedImage from "@theme/ThemedImage";
 
 ## Target intelligence
 
-Topo allows a single project to adapt to different devices by probing the target over SSH and uses project rules to suggest settings based on properties like CPU cores, memory, and devices detected through Vulkan, such as GPUs.
+Topo [inspects the target hardware](target-intelligence.md#inspect-the-target-hardware) over SSH. A single project can use [target expressions](../project-specification/target-expressions.md) to suggest settings based on CPU cores, memory, and devices detected through Vulkan, such as GPUs.
 
 <ThemedImage
   alt="Topo probes the target over SSH, uses hardware details and project rules to suggest settings, and saves your choices in .env.topo on the host."
