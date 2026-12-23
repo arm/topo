@@ -1,5 +1,5 @@
 ---
-sidebar_position: 6
+sidebar_position: 3
 title: Target expressions
 description: Reference target facts in project requirements and suggestions.
 ---

@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 4
 title: Schema compliance
 description: Check a Topo Project against the Compose specification and metadata requirements.
 ---
