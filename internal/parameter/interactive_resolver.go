@@ -14,23 +14,21 @@ import (
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
 type InteractiveResolver struct {
-	ctx                  context.Context
-	in, out              *os.File
-	palette              term.Palette
-	evaluate             fact.ScalarEvaluator
-	experimentalFeatures bool
+	ctx      context.Context
+	in, out  *os.File
+	palette  term.Palette
+	evaluate fact.ScalarEvaluator
 }
 
 func NewInteractiveResolver(
-	ctx context.Context, in, out *os.File, evaluate fact.ScalarEvaluator, experimentalFeatures bool,
+	ctx context.Context, in, out *os.File, evaluate fact.ScalarEvaluator,
 ) *InteractiveResolver {
 	return &InteractiveResolver{
-		ctx:                  ctx,
-		in:                   in,
-		out:                  out,
-		palette:              term.NewPaletteFor(out),
-		evaluate:             evaluate,
-		experimentalFeatures: experimentalFeatures,
+		ctx:      ctx,
+		in:       in,
+		out:      out,
+		palette:  term.NewPaletteFor(out),
+		evaluate: evaluate,
 	}
 }
 
@@ -90,7 +88,7 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 }
 
 func (r *InteractiveResolver) resolveTemplate(template *string) (string, error) {
-	if !r.experimentalFeatures || template == nil {
+	if template == nil {
 		return "", nil
 	}
 	return Substitute(r.ctx, *template, r.evaluate)
