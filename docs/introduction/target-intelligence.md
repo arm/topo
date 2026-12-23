@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 5
 title: Target intelligence
 description: Inspect target hardware, check project requirements, and configure a project for your target.
 ---

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 392" width="960" height="392"
+  font-family="Aeonik, Arial, sans-serif" color="#080225" fill="currentColor" role="img" aria-labelledby="title desc">
+  <title id="title">One development environment, multiple targets</title>
+  <desc id="desc">Your editor, source code, configuration, and coding agents stay on the host. Choose a single-board computer, an Arm server, or an Arm development board to deploy to over SSH.</desc>
+
+  <g fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="2">
+    <rect x="16" y="16" width="428" height="360" rx="28"/>
+    <rect x="636" y="16" width="308" height="104" rx="28"/>
+    <rect x="636" y="144" width="308" height="104" rx="28"/>
+    <rect x="636" y="272" width="308" height="104" rx="28"/>
+  </g>
+
+  <text x="48" y="58" font-size="22" font-weight="600">Host</text>
+  <text x="48" y="83" font-size="16">Development machine</text>
+  <g fill="#D1BAFC">
+    <rect x="48" y="108" width="202" height="50" rx="12"/>
+    <rect x="48" y="170" width="202" height="50" rx="12"/>
+    <rect x="48" y="232" width="202" height="50" rx="12"/>
+    <rect x="48" y="294" width="202" height="50" rx="12"/>
+  </g>
+  <g fill="#29243E" font-size="18" font-weight="600" text-anchor="middle">
+    <text x="149" y="139">Editor</text>
+    <text x="149" y="201">Source code</text>
+    <text x="149" y="263">Configuration</text>
+    <text x="149" y="325">Coding agents</text>
+  </g>
+  <rect x="278" y="154" width="134" height="84" rx="12" fill="#7233F7"/>
+  <text x="345" y="204" text-anchor="middle" font-size="24" font-weight="600" fill="white">Topo</text>
+
+  <path d="M420 196H616 M566 196V84q0-16 16-16h34 M566 196v112q0 16 16 16h34"
+    stroke="currentColor" stroke-width="3" fill="none"/>
+  <path d="M612 60l16 8-16 8Z M612 188l16 8-16 8Z M612 316l16 8-16 8Z"/>
+  <g text-anchor="middle" font-size="16" font-weight="600">
+    <text x="505" y="162">Deploy</text>
+    <text x="505" y="182">over SSH</text>
+  </g>
+
+  <g font-size="20" font-weight="600" text-anchor="middle">
+    <text x="790" y="75">Single-board computer</text>
+    <text x="790" y="203">Arm server</text>
+    <text x="790" y="331">Arm development board</text>
+  </g>
+</svg>

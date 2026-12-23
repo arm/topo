@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 6
 title: Glossary
 description: Find definitions for the core terms used throughout Topo documentation and command output.
 ---

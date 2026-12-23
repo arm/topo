@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 4
 title: Install a container engine for Topo
 description: Set up Docker or Podman to build images on the host and run containers on the target.
 ---
