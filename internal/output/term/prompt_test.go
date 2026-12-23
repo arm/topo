@@ -3,6 +3,7 @@
 package term_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -34,9 +35,9 @@ func TestReadPrompt(t *testing.T) {
 
 	t.Run("first choice is selected for submission by default", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
-				{Label: "Blue pill:", Value: "Wake up at home"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
+				term.NewFixedChoice("Blue pill:", "Wake up at home"),
 			},
 			EditableLabel: "Custom:",
 		}
@@ -47,7 +48,7 @@ func TestReadPrompt(t *testing.T) {
 		var err error
 		go func() {
 			defer close(promptDone)
-			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+			got, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
 		}()
 
 		session.expectOutput(t, "● Red pill: See the truth")
@@ -60,11 +61,11 @@ func TestReadPrompt(t *testing.T) {
 		assert.Equal(t, "See the truth", got)
 	})
 
-	t.Run("typing on a preset selects Custom and keeps the first character", func(t *testing.T) {
+	t.Run("typing on a choice selects Custom and keeps the first character", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
-				{Label: "Blue pill:", Value: "Wake up at home"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
+				term.NewFixedChoice("Blue pill:", "Wake up at home"),
 			},
 			EditableLabel: "Custom:",
 		}
@@ -75,7 +76,7 @@ func TestReadPrompt(t *testing.T) {
 		var err error
 		go func() {
 			defer close(promptDone)
-			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+			got, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
 		}()
 
 		session.expectOutput(t, "● Red pill: See the truth")
@@ -92,9 +93,9 @@ func TestReadPrompt(t *testing.T) {
 
 	t.Run("moves the filled circle to the focused row", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
-				{Label: "Blue pill:", Value: "Wake up at home"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
+				term.NewFixedChoice("Blue pill:", "Wake up at home"),
 			},
 			EditableLabel: "Custom:",
 		}
@@ -102,7 +103,7 @@ func TestReadPrompt(t *testing.T) {
 		session := newPromptSession(t, promptDone)
 		go func() {
 			defer close(promptDone)
-			_, _ = term.ReadPrompt(session.terminal, session.terminal, prompt)
+			_, _ = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
 		}()
 
 		session.expectOutput(t, "● Red pill: See the truth")
@@ -123,10 +124,10 @@ func TestReadPrompt(t *testing.T) {
 		session.expectOutput(t, "○ Custom: ")
 	})
 
-	t.Run("preserves a draft while navigating to presets and back", func(t *testing.T) {
+	t.Run("preserves a draft while navigating to choices and back", func(t *testing.T) {
 		prompt := term.Prompt{
-			Presets: []term.Preset{
-				{Label: "Red pill:", Value: "See the truth"},
+			Choices: []term.Choice{
+				term.NewFixedChoice("Red pill:", "See the truth"),
 			},
 			EditableLabel: "Custom:",
 		}
@@ -137,7 +138,7 @@ func TestReadPrompt(t *testing.T) {
 		var err error
 		go func() {
 			defer close(promptDone)
-			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+			got, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
 		}()
 
 		session.expectOutput(t, "● Red pill: See the truth")
@@ -169,7 +170,7 @@ func TestReadPrompt(t *testing.T) {
 		var err error
 		go func() {
 			defer close(promptDone)
-			got, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+			got, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
 		}()
 
 		session.expectOutput(t, "   Value? ")
@@ -202,7 +203,7 @@ func TestReadPrompt(t *testing.T) {
 		var err error
 		go func() {
 			defer close(promptDone)
-			_, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+			_, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
 		}()
 
 		session.expectOutput(t, readyHint)
@@ -229,7 +230,7 @@ func TestReadPrompt(t *testing.T) {
 		var err error
 		go func() {
 			defer close(promptDone)
-			_, err = term.ReadPrompt(session.terminal, session.terminal, prompt)
+			_, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
 		}()
 
 		session.expectOutput(t, "   > ")
@@ -237,6 +238,124 @@ func TestReadPrompt(t *testing.T) {
 		<-promptDone
 
 		assert.ErrorIs(t, err, readline.ErrInterrupt)
+	})
+
+	t.Run("picker result remains editable even after Enter during the wait", func(t *testing.T) {
+		started := make(chan struct{})
+		selection := make(chan string)
+		prompt := term.Prompt{
+			EditableLabel: "Custom:",
+			Validate:      requireValue,
+			Choices: []term.Choice{
+				term.NewPickerChoice("Choose in browser…", func(ctx context.Context) (string, error) {
+					close(started)
+					select {
+					case value := <-selection:
+						return value, nil
+					case <-ctx.Done():
+						return "", ctx.Err()
+					}
+				}),
+				term.NewFixedChoice("Current:", "Shelbyville"),
+			},
+		}
+		promptDone := make(chan struct{})
+		session := newPromptSession(t, promptDone)
+		var got string
+		var err error
+		go func() {
+			defer close(promptDone)
+			got, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
+		}()
+
+		session.expectOutput(t, "● Choose in browser…")
+		session.expectOutput(t, "○ Current: Shelbyville")
+		session.expectOutput(t, "○ Custom: ")
+		select {
+		case <-started:
+			t.Fatal("picker launched without Enter")
+		default:
+		}
+		session.sendKeys(t, enter)
+		session.expectOutput(t, "Waiting for browser selection…")
+		session.sendKeys(t, enter)
+		select {
+		case selection <- "Springfeld":
+		case <-time.After(promptTimeout):
+			t.Fatal("picker did not launch")
+		}
+		session.expectOutput(t, "● Custom: Springfeld")
+		session.sendKeys(t, leftArrow+leftArrow+leftArrow+"i")
+		session.expectOutput(t, "● Custom: Springfield")
+		session.sendKeys(t, enter)
+		<-promptDone
+
+		require.NoError(t, err)
+		assert.Equal(t, "Springfield", got)
+	})
+
+	t.Run("interrupting the browser wait returns to the previous Custom draft", func(t *testing.T) {
+		prompt := term.Prompt{
+			EditableLabel: "Custom:",
+			Choices: []term.Choice{
+				term.NewPickerChoice("Choose in browser…", func(ctx context.Context) (string, error) {
+					<-ctx.Done()
+					return "Late selection", nil
+				}),
+			},
+		}
+		promptDone := make(chan struct{})
+		session := newPromptSession(t, promptDone)
+		var got string
+		var err error
+		go func() {
+			defer close(promptDone)
+			got, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
+		}()
+
+		session.expectOutput(t, "● Choose in browser…")
+		session.sendKeys(t, "my draf"+upArrow+enter)
+		session.expectOutput(t, "Ctrl+C to go back")
+		// This PTY is not our controlling terminal. Deliver the signal that
+		// a real terminal sends for Ctrl+C after readline exits raw mode.
+		process, signalErr := os.FindProcess(os.Getpid())
+		require.NoError(t, signalErr)
+		require.NoError(t, process.Signal(os.Interrupt))
+		session.expectOutput(t, "● Custom: my draf")
+		session.sendKeys(t, "t"+enter)
+		<-promptDone
+
+		require.NoError(t, err)
+		assert.Equal(t, "my draft", got)
+	})
+
+	t.Run("picker failure shows an error and keeps the previous Custom draft", func(t *testing.T) {
+		prompt := term.Prompt{
+			EditableLabel: "Custom:",
+			Choices: []term.Choice{
+				term.NewPickerChoice("Choose in browser…", func(context.Context) (string, error) {
+					return "", errors.New("could not open browser")
+				}),
+			},
+		}
+		promptDone := make(chan struct{})
+		session := newPromptSession(t, promptDone)
+		var got string
+		var err error
+		go func() {
+			defer close(promptDone)
+			got, err = term.ReadPrompt(t.Context(), session.terminal, session.terminal, prompt)
+		}()
+
+		session.expectOutput(t, "● Choose in browser…")
+		session.sendKeys(t, "manual"+upArrow+enter)
+		session.expectOutput(t, "● Custom: manual")
+		session.expectOutput(t, "browser picker failed: could not open browser")
+		session.sendKeys(t, enter)
+		<-promptDone
+
+		require.NoError(t, err)
+		assert.Equal(t, "manual", got)
 	})
 }
 

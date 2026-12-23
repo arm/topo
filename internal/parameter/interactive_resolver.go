@@ -9,6 +9,7 @@ import (
 
 	"github.com/arm/topo/internal/fact"
 	"github.com/arm/topo/internal/output/term"
+	"github.com/arm/topo/internal/parameter/browser_picker"
 )
 
 // InteractiveResolver resolves parameter definitions to changes by prompting for values.
@@ -36,9 +37,8 @@ func NewInteractiveResolver(
 func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) {
 	changes := Changes{}
 	for i, parameter := range input.Parameters {
-		suggested, suggestedErr := r.resolveSuggestedValue(parameter.Suggested)
-		hasExistingValue := parameter.ExistingValue != nil && *parameter.ExistingValue != ""
-		hasPresets := suggested != "" || hasExistingValue
+		suggested, suggestedErr := r.resolveTemplate(parameter.Suggested)
+		destination, pickerErr := r.resolveTemplate(parameter.BrowserPicker)
 
 		validate := func(value string) error {
 			if err := parameter.AssertSatisfiedBy(contentfulStringOrNil(value)); err != nil {
@@ -46,29 +46,35 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			}
 			return nil
 		}
-		var presets []term.Preset
-		if hasExistingValue {
-			presets = append(presets, term.Preset{Label: "Current:", Value: *parameter.ExistingValue})
+		var choices []term.Choice
+		if parameter.ExistingValue != nil && *parameter.ExistingValue != "" {
+			choices = append(choices, term.NewFixedChoice("Current:", *parameter.ExistingValue))
 		}
 		if suggested != "" {
-			presets = append(presets, term.Preset{Label: "Suggested:", Value: suggested})
+			choices = append(choices, term.NewFixedChoice("Suggested:", suggested))
 		}
+		if destination != "" {
+			choices = append(choices, term.NewPickerChoice("Choose in browser…", func(ctx context.Context) (string, error) {
+				return browser_picker.Pick(ctx, destination, input.ProjectName)
+			}))
+		}
+		hasChoices := len(choices) > 0
 		customLabel := ">"
-		if hasPresets {
+		if hasChoices {
 			customLabel = "Custom:"
 		}
 		prompt := term.Prompt{
-			Presets:       presets,
+			Choices:       choices,
 			EditableLabel: customLabel,
 			Validate:      validate,
-			Content:       formatParameterPromptContent(parameter, i+1, len(input.Parameters), suggestedErr, r.palette),
+			Content:       formatParameterPromptContent(parameter, i+1, len(input.Parameters), suggestedErr, pickerErr, r.palette),
 			Hint: func(value string, errorMsg string) string {
 				canSubmit := errorMsg == "" && validate(value) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, hasPresets, r.palette)
+				return formatParameterPromptHint(errorMsg, canSubmit, hasChoices, r.palette)
 			},
 		}
 
-		submitted, err := term.ReadPrompt(r.in, r.out, prompt)
+		submitted, err := term.ReadPrompt(r.ctx, r.in, r.out, prompt)
 		if err != nil {
 			return nil, err
 		}
@@ -83,13 +89,11 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 	return changes, nil
 }
 
-func (r *InteractiveResolver) resolveSuggestedValue(source *string) (string, error) {
-	if !r.experimentalFeatures || source == nil {
+func (r *InteractiveResolver) resolveTemplate(template *string) (string, error) {
+	if !r.experimentalFeatures || template == nil {
 		return "", nil
 	}
-	return Substitute(r.ctx, *source, func(ctx context.Context, expression string) (string, error) {
-		return r.evaluate(ctx, expression)
-	})
+	return Substitute(r.ctx, *template, r.evaluate)
 }
 
 func contentfulStringOrNil(value string) *string {
@@ -100,7 +104,7 @@ func contentfulStringOrNil(value string) *string {
 }
 
 func formatParameterPromptContent(
-	parameter Parameter, number, total int, suggestedErr error, palette term.Palette,
+	parameter Parameter, number, total int, suggestedErr, pickerErr error, palette term.Palette,
 ) []string {
 	progress := palette.Color(term.Dim, fmt.Sprintf("%d/%d", number, total))
 	lines := []string{fmt.Sprintf("   %s %s", progress, parameter.Name), ""}
@@ -123,17 +127,31 @@ func formatParameterPromptContent(
 		lines = append(lines, "")
 	}
 	noSuggestedTarget := errors.Is(suggestedErr, fact.ErrNoTarget)
-	if suggestedErr != nil && !noSuggestedTarget {
-		warning := "   " + palette.Color(term.Yellow, "!")
-		lines = append(lines, warning+" Unable to detect a value from the target:")
-		for line := range strings.SplitSeq(suggestedErr.Error(), "\n") {
+	noPickerTarget := errors.Is(pickerErr, fact.ErrNoTarget)
+	for _, feedback := range []struct {
+		err     error
+		message string
+	}{
+		{suggestedErr, "Unable to detect a value from the target:"},
+		{pickerErr, "Browser picker unavailable:"},
+	} {
+		if feedback.err == nil || errors.Is(feedback.err, fact.ErrNoTarget) {
+			continue
+		}
+		lines = append(lines, "   "+palette.Color(term.Yellow, "!")+" "+feedback.message)
+		for line := range strings.SplitSeq(feedback.err.Error(), "\n") {
 			lines = append(lines, "       "+line)
 		}
 		lines = append(lines, "")
 	}
 	info := "   " + palette.Color(term.Blue, "i") + " "
-	if noSuggestedTarget {
+	switch {
+	case noSuggestedTarget && noPickerTarget:
+		lines = append(lines, info+"Select a target to detect a value automatically or use the browser picker.", "")
+	case noSuggestedTarget:
 		lines = append(lines, info+"Select a target to detect a value automatically.", "")
+	case noPickerTarget:
+		lines = append(lines, info+"Select a target to use the browser picker.", "")
 	}
 	if number > 1 {
 		lines = append([]string{""}, lines...)
