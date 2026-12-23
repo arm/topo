@@ -54,7 +54,7 @@ Because this is valid Compose, any Project can be run with plain `docker compose
 A curated project catalog can be found either via:
 
 - the [topo projects](https://github.com/arm/topo#2-find-a-topo-project) command or
-- the [published Topo Project Catalog](https://artifacts.tools.arm.com/devx-topo-project-catalog/v2/catalog/catalog.json).
+- the [published Topo Project Catalog](https://artifacts.tools.arm.com/devx-topo-project-catalog/v3/catalog/catalog.json).
 
 We welcome any contributors who wish to add their own Project to the project catalog to submit a Pull Request as indicated below.
 
