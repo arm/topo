@@ -10,9 +10,9 @@ import ThemedImage from "@theme/ThemedImage";
 
 # Why Topo?
 
-## Device intelligence
+## Target intelligence
 
-Topo allows a single project to adapt to different devices by probing the target over SSH and uses project rules to suggest settings based on properties like CPU cores, memory, or Vulkan devices.
+Topo allows a single project to adapt to different devices by probing the target over SSH and uses project rules to suggest settings based on properties like CPU cores, memory, and devices detected through Vulkan, such as GPUs.
 
 <ThemedImage
   alt="Topo probes the target over SSH, uses hardware details and project rules to suggest settings, and saves your choices in .env.topo on the host."
@@ -25,7 +25,14 @@ Topo allows a single project to adapt to different devices by probing the target
 For example, this [Common Expression Language (CEL)](https://cel.dev/) expression suggests a memory limit of half the target's total memory:
 
 ```yaml
+services:
+  web:
+    image: nginx:alpine
+    platform: linux/arm64
+    mem_limit: "${MEMORY_LIMIT_KIB:-65536}k"
+
 x-topo:
+  name: web-server
   parameters:
     MEMORY_LIMIT_KIB:
       suggested: "{{ target.memory.total_kib / 2 }}"
@@ -53,18 +60,38 @@ In our [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/b6000) benchmark, 
   fill="currentColor"
   fontSize="16"
 >
-  <title id="iteration-time-title">{"Average time to rebuild and redeploy llama.cpp after a change"}</title>
-  <desc id="iteration-time-description">{"Topo took 80 seconds, SSH with Compose took 213 seconds, and Docker -H took 223 seconds."}</desc>
-  <text x="0" y="18" fontWeight="600">{"Average time to rebuild and redeploy"}</text>
-  <text x="0" y="54">{"Topo"}</text>
+  <title id="iteration-time-title">
+    {"Average time to rebuild and redeploy llama.cpp after a change"}
+  </title>
+  <desc id="iteration-time-description">
+    {
+      "Topo took 80 seconds, SSH with Compose took 213 seconds, and Docker -H took 223 seconds."
+    }
+  </desc>
+  <text x="0" y="18" fontWeight="600">
+    {"Average time to rebuild and redeploy"}
+  </text>
+  <text x="0" y="54">
+    {"Topo"}
+  </text>
   <rect x="142" y="36" width="120" height="24" rx="3" fill="#7233F7" />
-  <text x="272" y="54" fontWeight="600">{"80 s"}</text>
-  <text x="0" y="92">{"SSH + Compose"}</text>
+  <text x="272" y="54" fontWeight="600">
+    {"80 s"}
+  </text>
+  <text x="0" y="92">
+    {"SSH + Compose"}
+  </text>
   <rect x="142" y="74" width="320" height="24" rx="3" fill="#D1BAFC" />
-  <text x="472" y="92">{"213 s"}</text>
-  <text x="0" y="130">{"Docker -H"}</text>
+  <text x="472" y="92">
+    {"213 s"}
+  </text>
+  <text x="0" y="130">
+    {"Docker -H"}
+  </text>
   <rect x="142" y="112" width="334" height="24" rx="3" fill="#D1BAFC" />
-  <text x="486" y="130">{"223 s"}</text>
+  <text x="486" y="130">
+    {"223 s"}
+  </text>
 </svg>
 
 The chart averages three changes that required recompilation. See the [benchmark methodology and results](../benchmarks/llama-cpp-iteration-speed.md).

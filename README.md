@@ -56,7 +56,7 @@ Not sure what these terms mean? The [glossary](docs/introduction/glossary.md) de
 
 ## Highlights
 
-- **Device intelligence** matches projects to your hardware and automatically sets project parameters based on device capabilities
+- **Target intelligence** matches projects to your hardware and automatically suggests project parameters based on device capabilities
 - **Topo Project Catalog** provides ready-to-run examples you can clone, configure, and adapt
 - **Fast, incremental deploys** over SSH, with layer caching to keep rebuilds quick
 - **Tools, configuration, and coding agents stay on your host** so you can switch targets without setting up your development environment again
