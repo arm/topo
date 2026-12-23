@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 6
 title: Project authoring best practices
 description: Follow recommendations for delivering a consistent user experience with Topo Projects.
 ---
