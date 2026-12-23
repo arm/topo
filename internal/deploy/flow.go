@@ -3,11 +3,13 @@ package deploy
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os/exec"
+	"path"
 	"strings"
 	"time"
 
@@ -416,31 +418,49 @@ func TransferImagesViaRegistry(
 		return err
 	}
 
+	group, ctx := errgroup.WithContext(ctx)
+	const maxParallelTransfers = 4
+	group.SetLimit(maxParallelTransfers)
 	for _, image := range images {
-		bareImage, pin := splitImageIdentifier(image)
-		registryTag := fmt.Sprintf("localhost:%s/%s", localRegistryPort, bareImage)
-		if err := sourceEx.TagImage(ctx, progress.Output(), image, registryTag); err != nil {
-			return err
-		}
-		digest, err := sourceEx.PushImage(ctx, progress.Output(), registryTag)
-		if err != nil {
-			return err
-		}
-		if pin != "" {
-			_, pushedDigest := splitImageIdentifier(digest)
-			if pushedDigest != pin {
-				return fmt.Errorf("cannot transfer pinned image %s: registry push changed its digest to %s; this can happen when Docker or Podman pushes only one platform of a multi-platform index, or changes image compression; for an index pin, pin the linux/arm64 image manifest digest instead; otherwise use a tag without @sha256:... in Compose", image, pushedDigest)
+		group.Go(func() error {
+			if err := ctx.Err(); err != nil {
+				return err
 			}
-		}
-		if err := targetEx.PullImage(ctx, progress.Output(), digest); err != nil {
-			return err
-		}
-		if err := targetEx.TagImage(ctx, progress.Output(), digest, bareImage); err != nil {
-			return err
+			return transferImageViaRegistry(ctx, progress.Output(), localRegistryPort, sourceEx, targetEx, image)
+		})
+	}
+	return group.Wait()
+}
+
+func transferImageViaRegistry(ctx context.Context, output io.Writer, localRegistryPort string, sourceEx, targetEx RegistryClient, image string) error {
+	bareImage, pin := splitImageIdentifier(image)
+	registryTag := RegistryImageName(localRegistryPort, image)
+	if err := sourceEx.TagImage(ctx, output, image, registryTag); err != nil {
+		return err
+	}
+	digest, err := sourceEx.PushImage(ctx, output, registryTag)
+	if err != nil {
+		return err
+	}
+	if pin != "" {
+		_, pushedDigest := splitImageIdentifier(digest)
+		if pushedDigest != pin {
+			return fmt.Errorf("cannot transfer pinned image %s: registry push changed its digest to %s; this can happen when Docker or Podman pushes only one platform of a multi-platform index, or changes image compression; for an index pin, pin the linux/arm64 image manifest digest instead; otherwise use a tag without @sha256:... in Compose", image, pushedDigest)
 		}
 	}
+	if err := targetEx.PullImage(ctx, output, digest); err != nil {
+		return err
+	}
+	return targetEx.TagImage(ctx, output, digest, bareImage)
+}
 
-	return nil
+// RegistryImageName returns the temporary image reference used for a local registry transfer.
+func RegistryImageName(port, image string) string {
+	name, _ := splitImageIdentifier(image)
+	base, _, _ := strings.Cut(path.Base(name), ":")
+	// Hash the full reference so images with the same basename can be pushed concurrently.
+	temporaryTag := sha256.Sum256([]byte(image))
+	return fmt.Sprintf("localhost:%s/%s:%x", port, base, temporaryTag)
 }
 
 func assertRegistryTransferSupported(ctx context.Context, images []string, target RegistryClient) error {
