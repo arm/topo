@@ -42,7 +42,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil)
 
 		var got parameter.Changes
 		var err error
@@ -72,7 +72,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil)
 
 		var got parameter.Changes
 		var err error
@@ -100,7 +100,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil)
 
 		var got parameter.Changes
 		var err error
@@ -128,7 +128,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil)
 
 		var got parameter.Changes
 		var err error
@@ -163,7 +163,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil)
 
 		var got parameter.Changes
 		var err error
@@ -200,7 +200,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil)
 
 		var got parameter.Changes
 		var err error
@@ -234,7 +234,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil, true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, nil)
 
 		var got parameter.Changes
 		var err error
@@ -259,7 +259,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 		}
 		resolverDone := make(chan struct{})
 		session := newTerminalSession(t, resolverDone)
-		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, fact.FormatScalar(fact.NoTargetEvaluator), true)
+		resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, fact.FormatScalar(fact.NoTargetEvaluator))
 
 		var got parameter.Changes
 		var err error
@@ -335,7 +335,7 @@ func TestNewInteractiveResolver(t *testing.T) {
 				}
 				resolverDone := make(chan struct{})
 				session := newTerminalSession(t, resolverDone)
-				resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, test.evaluate, true)
+				resolver := parameter.NewInteractiveResolver(t.Context(), session.terminal, session.terminal, test.evaluate)
 
 				var got parameter.Changes
 				var err error

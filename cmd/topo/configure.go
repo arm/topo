@@ -82,9 +82,7 @@ interactive prompts.`,
 }
 
 func init() {
-	if experimentalFeaturesEnabled() {
-		addTargetFlag(configureCmd)
-	}
+	addTargetFlag(configureCmd)
 	configureCmd.Flags().StringArray("unset", nil, "remove a parameter from the output env file; repeat for multiple parameters")
 	addNoPromptFlag(configureCmd)
 	configureCmd.Flags().StringP("output", "o", env.DefaultFilename, fmt.Sprintf("env file to update, preserving existing entries (default: %s beside the last Compose file). Use - to print resolved values to stdout", env.DefaultFilename))

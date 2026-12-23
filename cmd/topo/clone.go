@@ -71,9 +71,7 @@ interactive prompts.`,
 }
 
 func init() {
-	if experimentalFeaturesEnabled() {
-		addTargetFlag(topoCloneCmd)
-	}
+	addTargetFlag(topoCloneCmd)
 	addNoPromptFlag(topoCloneCmd)
 	rootCmd.AddCommand(topoCloneCmd)
 }

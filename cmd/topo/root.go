@@ -264,6 +264,7 @@ func promptsEnabled(cmd *cobra.Command) bool {
 	return !disablePrompts
 }
 
+//nolint:unused // Keep the opt-in switch available between experiments.
 func experimentalFeaturesEnabled() bool {
 	const experimentalFeaturesEnvVar = "TOPO_EXPERIMENTAL_FEATURES"
 	return env.IsVarTruthy(experimentalFeaturesEnvVar)
@@ -276,22 +277,13 @@ func newConfigurationResolver(
 	if err != nil {
 		return nil, err
 	}
-	resolvers := []parameter.Resolver{cli}
-	interactive := promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin)
-	experimentalFeatures := experimentalFeaturesEnabled()
 	evaluate := fact.FormatScalar(fact.NoTargetEvaluator)
-	if experimentalFeatures {
-		target, _ := lookupTarget(cmd)
-		if target.value != "" {
-			evaluate = fact.FormatScalar(fact.NewTargetEvaluator(runner.For(ssh.NewDestination(target.value))))
-		}
+	if target, ok := lookupTarget(cmd); ok {
+		evaluate = fact.FormatScalar(fact.NewTargetEvaluator(runner.For(ssh.NewDestination(target.value))))
 	}
-	if interactive {
-		resolvers = append(resolvers, parameter.NewInteractiveResolver(
-			cmd.Context(), os.Stdin, output, evaluate, experimentalFeatures,
-		))
-	} else if experimentalFeatures {
-		resolvers = append(resolvers, parameter.NewFactsResolver(cmd.Context(), evaluate))
+	if promptsEnabled(cmd) && term.IsTerminal(output) && term.IsTerminal(os.Stdin) {
+		prompt := parameter.NewInteractiveResolver(cmd.Context(), os.Stdin, output, evaluate)
+		return parameter.NewStrictResolverChain(cli, prompt), nil
 	}
-	return parameter.NewStrictResolverChain(resolvers...), nil
+	return parameter.NewStrictResolverChain(cli, parameter.NewFactsResolver(cmd.Context(), evaluate)), nil
 }
