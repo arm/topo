@@ -10,7 +10,7 @@ description: Define project parameters and reference them through environment va
 
 [Topo Projects](../introduction/glossary.md#topo-project) support configuration through project parameters:
 
-- [`x-topo.parameters`](../introduction/glossary.md#x-topo) defines parameter metadata (descriptions, examples, and advisory hints)
+- [`x-topo.parameters`](../introduction/glossary.md#x-topo) defines parameter metadata (descriptions, examples, suggestions, browser pickers, and advisory hints)
 - Compose environment variable references connect parameter names to their uses in the project
 - `topo configure` saves parameter values in `.env.topo` without rewriting the Compose file
 - When a project parameter is used during an image build, its value is passed through standard Compose `build.args` and consumed by the Dockerfile as an `ARG`
@@ -27,7 +27,7 @@ services:
     runtime: io.containerd.remoteproc.v1
 ```
 
-To install the runtime and its containerd shim on a Docker target, run `topo install remoteproc-runtime --target user@target.example`.
+To install the runtime and its containerd shim on a Docker target, run `topo install remoteproc-runtime --target [user@]host`.
 
 **compose.yaml**
 
@@ -95,6 +95,83 @@ Topo derives which parameters are required or have defaults from [environment va
 - `${GREETING:?Set GREETING}` requires a non-empty value.
 
 If a parameter has a required reference and no current value, Topo requires a value during configuration.
+
+## Suggestions
+
+Use `suggested` to suggest a value for a parameter. For example, to suggest a cache size based on the target's total memory, add the following parameter to `x-topo.parameters`:
+
+```yaml
+CACHE_MIB:
+  description: "Cache size in MiB"
+  suggested: "{{ target.memory.total_kib / 1024 / 4 }}"
+```
+
+Reference the parameter in your service, for example as a build argument:
+
+```yaml
+build:
+  context: .
+  args:
+    CACHE_MIB: "${CACHE_MIB:-512}"
+```
+
+The [target expression](target-expressions.md) suggests a quarter of the target's memory in MiB. If the user leaves the parameter unset, Compose uses `512`. Unlike `suggested`, an `example` only shows the user what to enter.
+
+Topo treats suggested values as strings. You can specify a literal string, number, or boolean. For example, `suggested: 512` is equivalent to `suggested: "512"`.
+
+You can combine expressions with text. For example, `suggested: "{{ target.memory.total_kib / 1024 / 4 }}MiB"` appends `MiB` to the calculated value.
+
+### Review suggested values
+
+Specify the target when you run `topo clone` or `topo configure`, or set `TOPO_TARGET`. From the project directory, run:
+
+```sh
+topo configure --target [user@]host
+```
+
+Topo prompts for parameters in the order you declare them. Where available, select **Current** to keep the saved value or **Suggested** to accept the suggestion. Select **Custom** to enter a different value. If Topo cannot evaluate the expression, you can still enter a value manually.
+
+### Configure without prompts
+
+Use `--no-prompt` to apply suggestions without reviewing them:
+
+```sh
+topo configure --target [user@]host --no-prompt
+```
+
+A suggestion can replace a previously saved value. Values supplied on the command line take precedence. For example, to set the cache size explicitly and use suggestions for the remaining parameters, run:
+
+```sh
+topo configure --target [user@]host --no-prompt CACHE_MIB=1024
+```
+
+Literal suggestions work without a target. If an expression needs a target and none is selected, or if evaluation fails, Topo warns you and skips that suggestion. Configuration fails if a required parameter still has no suitable value.
+
+## Browser pickers
+
+Use `browser_picker` to specify a web page where users can choose a parameter value. For example, a model picker can use the amount of memory on the target to suggest models that fit:
+
+```yaml
+x-topo:
+  name: "Model server"
+  parameters:
+    MODEL:
+      description: "Model to run on the target"
+      browser_picker: "https://example.com/models?memory_kib={{ target.memory.total_kib }}"
+```
+
+Use an absolute HTTP or HTTPS URL. A static URL does not require a target. Any facts included in the URL are shared with the website. Only include information the picker needs and do not include credentials.
+
+### Return a value from a picker
+
+The picker receives two additional query parameters:
+
+- `topoProjectName` identifies the Project.
+- `topoCallback` is a temporary callback URL on the host running Topo.
+
+Check that `topoCallback` is an HTTP URL on `127.0.0.1`. When the user selects a value, send a `GET` request from the browser to that URL. Preserve the port and path supplied by Topo and append the URL-encoded selection as the `value` query parameter.
+
+For example, if the user selects `example/model`, append `?value=example%2Fmodel` to the callback URL. The callback is only available on the host, so the website's server cannot submit the selection on the user's behalf.
 
 ## Parameter Hints
 

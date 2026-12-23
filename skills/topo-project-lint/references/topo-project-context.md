@@ -1,6 +1,6 @@
 # Shared Topo Project Context
 
-Topo (https://github.com/arm/topo) is a CLI app which discovers, configures, builds, and deploys containerized examples to Arm-based Linux targets over SSH. A Topo Project (https://github.com/arm/topo/tree/main/docs/project-specification) is a Compose project that remains runnable with plain `docker compose`, plus root-level `x-topo` metadata that lets Topo validate the Project, evaluate its hardware requirements against a target, and prompt for build-time configuration.
+Topo (https://github.com/arm/topo) is a CLI app which discovers, configures, builds, and deploys containerized examples to Arm-based Linux targets over SSH. A Topo Project (https://github.com/arm/topo/tree/main/docs/project-specification) is a Compose project that remains runnable with plain `docker compose`, plus root-level `x-topo` metadata that lets Topo validate the Project, check target requirements, and suggest configuration values.
 
 Use Topo vocabulary precisely:
 
@@ -8,8 +8,10 @@ Use Topo vocabulary precisely:
 - Target: the Arm64 Linux system where the deployment runs.
 - Project: a containerized sample project containing `compose.yaml`, supporting files such as Dockerfiles and source, and `x-topo` metadata.
 - X-Topo: the Compose extension key, written `x-topo`, that describes Project identity, type, hardware requirements, deploy message, and configurable project parameters.
-- Feature: a Target hardware capability required or used by the Project, such as `NEON`, `SVE`, `SME`, a GPU, or an NPU.
 - Remote processor: a peer execution environment managed from Linux, usually through Remoteproc Runtime and `runtime: remoteproc` services.
+- Facts: hardware information reported by `topo describe --all --target [user@]host`. See [Target expressions](https://github.com/arm/topo/blob/main/docs/project-specification/target-expressions.md) for field names, types, and units.
+- Requirements: each `x-topo.requirements` entry has a boolean CEL `condition` enclosed in `{{ ... }}` and an optional `description`. All conditions must hold.
+- Suggestions: `suggested` supplies a literal or a value derived from facts. Keep Compose defaults and required references in the service definition.
 - Project parameters: Project configuration values, with prompts and validation described in `x-topo.parameters` and actual Docker build values carried through Compose `build.args` when needed.
 
 Refresh spec-sensitive context at runtime before making or validating Project changes. Authoritative references, in order:

@@ -46,34 +46,34 @@ export const homepageContent = {
     eyebrow: "Topo workflow",
     title: "Get your project running in seconds",
     subtitle:
-      "Check device features and health, find compatible projects, and deploy over SSH without replacing your existing container workflow.",
+      "Check device health, find compatible projects, and deploy over SSH without replacing your existing container workflow.",
     items: [
       {
         label: "Check",
         title: "Know the target is ready.",
         description:
           "Verify the host, SSH connection, target, and hardware before deploying.",
-        code: `topo health --target user@target.example`,
+        code: `topo health --target [user@]host`,
       },
       {
         label: "Discover",
         title: "Find projects that fit.",
         description:
           "Match projects to the capabilities available on the target device.",
-        code: `topo projects --target user@target.example`,
+        code: `topo projects --target [user@]host`,
       },
       {
         label: "Configure",
         title: "Prepare the project.",
         description: "Copy and configure a project on the host.",
-        code: `topo clone https://github.com/Arm-Examples/topo-welcome.git`,
+        code: `topo clone --target [user@]host https://github.com/Arm-Examples/topo-welcome.git`,
       },
       {
         label: "Deploy",
         title: "Ship over SSH.",
         description:
           "Configure, build, transfer, and start the Compose project on the target.",
-        code: `topo deploy --target user@target.example`,
+        code: `topo deploy --target [user@]host`,
       },
     ] as CodeExample[],
   },

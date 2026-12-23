@@ -15,7 +15,7 @@ Before acting, read `references/topo-project-context.md` for shared Topo Project
 1. Read `./project-benchmarking.md` in the Project root if it exists. Create it when recording the first benchmark entry.
 1. Ask whether the user wants to prioritize initial deployment time or iteration time.
 1. If the user prioritizes iteration time, inspect the project and identify the most likely frequent edit path, such as Python source, C/C++ source, model files, dependency manifests, or configuration. Ask the user to confirm the change type to optimize for before editing.
-1. Check whether `topo` is installed. If it is, ask the user for an SSH Target and benchmark with `topo deploy --target <ssh-target>`. If `topo` is unavailable or the user cannot provide a Target, benchmark with `docker compose build`.
+1. Check whether `topo` is installed. If it is, ask the user for an SSH Target and benchmark with `topo deploy --target [user@]host`. If `topo` is unavailable or the user cannot provide a Target, benchmark with `docker compose build`.
 1. Inspect `compose.yaml`, Dockerfiles, `.dockerignore`, dependency manifests, and source layout to find cache invalidation boundaries and expensive build steps.
 1. Before editing, identify and write down the current bottleneck hypothesis from benchmark output. If using `topo deploy`, treat it as the authoritative end-to-end benchmark. If the build phase is suspected but the Topo output does not clearly show the cause, run `docker compose build --progress=plain` as a diagnostic and extract three facts: the slowest non-cached build step, the first unexpected cache miss, and the build context transfer size. Choose the optimization that directly addresses one of those facts. Do not make generic Dockerfile cleanup changes unless they are tied to the recorded bottleneck.
 1. Treat `x-topo.parameters` defaults and Compose `build.args` defaults as product behavior, not ordinary benchmark tuning knobs. Do not change a default value, such as a model, dataset, precision mode, feature flag, or runtime option, as the first optimization attempt just because it makes the benchmark faster.
@@ -27,7 +27,7 @@ Before acting, read `references/topo-project-context.md` for shared Topo Project
 ## Benchmarking
 
 - Use the same command, Project root, build arguments, and Target for baseline and after-change measurements.
-- Prefer `topo deploy --target <ssh-target>` because it includes Project build, transfer through the peer-to-peer registry, and deployment to the Target.
+- Prefer `topo deploy --target [user@]host` because it includes Project build, transfer through the peer-to-peer registry, and deployment to the Target.
 - Use `docker compose build` as the fallback when there is no Topo Target or `topo` is unavailable.
 - Capture enough output to identify slow steps and cache misses, not just total wall-clock time.
 - If optimizing iteration time, run or request a representative edit before the after-change benchmark when practical.

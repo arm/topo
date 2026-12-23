@@ -47,7 +47,7 @@ The configured project remains a standard Compose project that you can inspect, 
 A typical Topo workflow has 4 steps:
 
 1. Check the host, SSH connection, target software, and target hardware.
-2. Discover projects and check their compatibility with the target.
+2. [Inspect the target hardware](target-intelligence.md) and check which projects are compatible with it.
 3. Copy and configure a project on the host.
 4. Build or pull images, transfer them to the target, and start the services.
 
