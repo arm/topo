@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 5
 title: Speeding up image builds
 description: Reduce project build and deployment times with effective container caching strategies.
 ---
