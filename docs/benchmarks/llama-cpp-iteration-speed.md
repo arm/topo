@@ -1,15 +1,13 @@
 ---
 title: llama.cpp benchmark methodology and results
-slug: /introduction/iteration-benchmark
 description: How we compared rebuild and deployment times for llama.cpp on a Raspberry Pi 5 using Topo, SSH with Compose, and Docker -H.
 unlisted: true
-sidebar: docsSidebar
 displayed_sidebar: null
 ---
 
 # llama.cpp benchmark methodology and results
 
-We measured how long it took to rebuild and redeploy the same llama.cpp server to a Raspberry Pi 5 after a change. The [iteration speed chart](why-topo.mdx#iteration-speed) shows the mean deployment time, including the build, across three changes. Each workflow ran once per scenario.
+We measured how long it took to rebuild and redeploy the same llama.cpp server to a Raspberry Pi 5 after a change. The [iteration speed chart](../introduction/why-topo.mdx#iteration-speed) shows the mean deployment time, including the build, across three changes. Each workflow ran once per scenario.
 
 ## Workflows
 
