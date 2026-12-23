@@ -117,9 +117,9 @@ build:
 
 The [target expression](target-expressions.md) suggests a quarter of the target's memory in MiB. If the user leaves the parameter unset, Compose uses `512`. Unlike `suggested`, an `example` only shows the user what to enter.
 
-Topo treats suggested values as strings. You can specify a literal string, number, or boolean. For example, `suggested: 512` is equivalent to `suggested: "512"`. Use `null` to leave the suggestion unset.
+Topo treats suggested values as strings. You can specify a literal string, number, or boolean. For example, `suggested: 512` is equivalent to `suggested: "512"`.
 
-To include units in a value, combine text with an expression, for example `suggested: "{{ target.memory.total_kib / 1024 / 4 }}MiB"`.
+You can combine expressions with text. For example, `suggested: "{{ target.memory.total_kib / 1024 / 4 }}MiB"` appends `MiB` to the calculated value.
 
 ### Review suggested values
 

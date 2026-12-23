@@ -53,7 +53,7 @@ The target has enough memory but does not support SVE. The project is still list
 
 A target must meet all the requirements for a project to be marked as supported. A project with no requirements is marked as supported when you specify a target.
 
-For scripts, use `topo projects --target [user@]host --output json`. The `compatibility` field gives the overall result (`supported`, `unsupported`, or `error`). The `checked_requirements` list gives the result for each requirement. Without a target, Topo omits the check results.
+To use the compatibility results in a script, run `topo projects --target [user@]host --output json`.
 
 ## Configure a project for the target
 

@@ -31,38 +31,8 @@ Topo evaluates `{{ ... }}` in the metadata during discovery or configuration. Co
 
 ## Available facts
 
-Run `topo describe --target [user@]host --all` to see the [facts for your target](../introduction/target-intelligence.md). In JSON output, `cpu`, `memory`, `remoteproc`, and `vulkan_device` are top-level fields. In expressions, prefix each field with `target.`.
+Run `topo describe --target [user@]host --all` to see the [facts for your target](../introduction/target-intelligence.md). The output shows each value alongside the fact name you can use in an expression.
 
-| Fact | Type | Description |
-| --- | --- | --- |
-| `target.cpu[0].name` | String | Name of the first CPU model |
-| `target.cpu[0].cores` | Integer | Number of cores for this CPU model |
-| `target.cpu[0].features` | List of strings | CPU feature names, such as `asimd` and `sve` |
-| `target.memory.total_kib` | Integer | Total memory in KiB, not free memory |
-| `target.remoteproc[0].name` | String | Name of the first remote processor |
-| `target.vulkan_device[0].name` | String | Name of the first Vulkan device |
-| `target.vulkan_device[0].type` | String | Device type, such as `integrated_gpu` or `cpu` |
-| `target.vulkan_device[0].vendor_id` | Integer | Vulkan vendor ID |
-| `target.vulkan_device[0].device_id` | Integer | Vulkan device ID |
+## CEL support
 
-If Topo cannot collect Vulkan information, `vulkan_device` is omitted from the JSON output. An empty list means that the query returned no devices.
-
-## Work with lists
-
-The index `[0]` selects the first item in a list. A target can have more than one CPU model. To check whether any CPU supports SVE, use `exists` instead of checking only the first CPU:
-
-```yaml
-condition: "{{ target.cpu.exists(cpu, 'sve' in cpu.features) }}"
-```
-
-Accessing an item that does not exist causes an evaluation error. To check that a target has at least one remote processor, use the size of the list:
-
-```yaml
-condition: "{{ target.remoteproc.size() > 0 }}"
-```
-
-To use the name of the remote processor when there is exactly one, or `auto` otherwise, use a conditional expression:
-
-```yaml
-suggested: "{{ target.remoteproc.size() == 1 ? target.remoteproc[0].name : 'auto' }}"
-```
+Topo uses the [Common Expression Language (CEL)](https://github.com/google/cel-spec/blob/master/doc/langdef.md) with the [string extensions](https://pkg.go.dev/cel.dev/cel-go/ext#Strings). Target facts are available through the `target` variable.
