@@ -58,8 +58,13 @@
                   },
                   "suggested": {
                     "type": ["string", "number", "boolean", "null"],
-                    "description": "Experimental. Topo resolves a literal value or substitutes CEL expressions enclosed in {{ ... }}. A null value leaves the suggested value unset.",
+                    "description": "A suggestion for the parameter, given as a literal value or a string containing CEL expressions enclosed in {{ ... }}. A null value leaves the suggestion unset.",
                     "examples": ["8080", "{{ target.memory.total_kib }}"]
+                  },
+                  "browser_picker": {
+                    "type": "string",
+                    "description": "HTTP or HTTPS URL of a parameter picker. The URL can include target expressions enclosed in {{ ... }}.",
+                    "examples": ["https://example.com/models?memory_kib={{ target.memory.total_kib }}"]
                   },
                   "example": {
                     "type": "string",

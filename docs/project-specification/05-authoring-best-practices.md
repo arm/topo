@@ -14,6 +14,12 @@ Recommendations for delivering the best and most consistent user experience with
 
 The [Project-authoring skills](https://github.com/arm/topo#project-authoring-skills) can help you lint and improve your Project.
 
+## Distinguish required and optional hardware
+
+Only declare a [requirement](01-authoring-projects.md#project-requirements) if the Project cannot run without it. For example, if the application uses SVE when available but also runs without it, do not require SVE.
+
+Check the names and units of [target facts](target-expressions.md#available-facts) with `topo describe --all --target [user@]host`. If you use a fact to [suggest a parameter value](02-project-configuration.md#suggestions), test configuration with and without a target. Provide a Compose fallback when there is a suitable default.
+
 ## Only require `topo deploy` to build and run
 
 Running `topo deploy` should be sufficient to build and start the application. Define every required build, dependency-fetching, and setup step in `compose.yaml` or its Dockerfiles, or provide the result in a referenced container image. Do not require users to run additional commands manually.

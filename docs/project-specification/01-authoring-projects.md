@@ -70,12 +70,41 @@ The `x-topo` block must be placed at the root of your YAML file.
 x-topo:
   name: string # Required
   description: string # Optional
+  requirements: # Optional
+    - description: string # Optional
+      condition: string # Required for each requirement
   deployment_success_message: string # Optional
   parameters: # Optional
     <PARAMETER_NAME>:
       description: string # Optional
       example: string # Optional
+      suggested: string # Optional, also accepts numbers and booleans
+      browser_picker: string # Optional
 ```
+
+### Project requirements
+
+Use `requirements` to specify which capabilities the target must have to run your Project. Topo checks the requirements when you run `topo projects` with a target.
+
+Run `topo describe --target [user@]host` to see which facts you can use in a condition. The output shows the fact name next to each value, for example `target.memory.total_kib`.
+
+This Project requires SVE and at least 4 GiB of memory:
+
+```yaml
+x-topo:
+  name: "SVE benchmark"
+  requirements:
+    - description: "SVE support"
+      condition: "{{ target.cpu.exists(cpu, 'sve' in cpu.features) }}"
+    - description: "At least 4 GiB of memory"
+      condition: "{{ target.memory.total_kib >= 4194304 }}"
+```
+
+Each `condition` is a [target expression](target-expressions.md) that must evaluate to `true` or `false`. All conditions must be true for the target to meet the Project's requirements. If the Project can use either of two capabilities, combine the alternatives in one condition with `||`.
+
+Use `description` to explain the requirement to users. If you omit it, `topo projects` displays the condition instead. See [Check project requirements](../introduction/target-intelligence.md#check-project-requirements) for example output.
+
+For details of `suggested` and `browser_picker`, see [Project configuration](02-project-configuration.md).
 
 ### Deployment success message
 
@@ -99,5 +128,5 @@ Use the Topo CLI to verify your Projects locally.
 
 ```sh
 # Verify build success
-topo deploy --target root@some-ssh-target
+topo deploy --target [user@]host
 ```

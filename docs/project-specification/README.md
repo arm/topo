@@ -7,7 +7,7 @@ description: Learn how Topo Projects use Compose and metadata for discovery, con
 
 # Specification overview
 
-A [Topo Project](../introduction/glossary.md#topo-project) is a containerized sample project for Arm-based Linux systems. Its Compose file (`compose.yaml` or `compose.yml`) contains an [`x-topo`](../introduction/glossary.md#x-topo) metadata block that describes what the Project does, what hardware requirements it has, and what parameters a user can configure. Services can use published images or include Dockerfiles and source code to build images locally.
+A [Topo Project](../introduction/glossary.md#topo-project) is a containerized sample project for Arm-based Linux systems. Its Compose file (`compose.yaml` or `compose.yml`) contains an [`x-topo`](../introduction/glossary.md#x-topo) metadata block that describes what the Project does, which [requirements](01-authoring-projects.md#project-requirements) the target must meet, and what parameters a user can configure. Services can use published images or include Dockerfiles and source code to build images locally.
 
 This specification defines the `x-topo` extension. It was developed for use with [Topo CLI](https://github.com/arm/topo/), but this is an open spec and any tool can read and act on `x-topo` metadata to discover, validate, and deploy Projects.
 
@@ -35,13 +35,14 @@ x-topo:
       example: "Hello from Arm"
 ```
 
-Because this is valid Compose, any Project can be run with plain `docker compose`. The `x-topo` block is what allows tools like Topo to add interactive configuration, parameter validation, and target compatibility checks on top.
+Because this is valid Compose, any Project can be run with plain `docker compose`. The `x-topo` block is what allows tools like Topo to add interactive configuration, parameter validation, and [target compatibility checks](../introduction/target-intelligence.md#check-project-requirements) on top.
 
 ## Specification
 
 - Human-readable spec:
   - [Authoring Topo Projects](01-authoring-projects.md)
   - [Project Configuration](02-project-configuration.md)
+  - [Target expressions](target-expressions.md)
   - [Schema Compliance](03-schema.md)
   - [Build Optimization](04-build-optimization.md)
   - [Authoring Best Practices](05-authoring-best-practices.md)

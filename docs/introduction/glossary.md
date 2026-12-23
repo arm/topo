@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 5
 title: Glossary
 description: Find definitions for the core terms used throughout Topo documentation and command output.
 ---
@@ -15,6 +15,10 @@ A general-purpose system used to configure, **deploy** to, or communicate with o
 ## Target
 
 Where **deployments** run. A **target** may be a **heterogeneous device** containing one or more **processing domains**, such as a **primary processor**, **remote processors**, and **accelerators**. A **target** may be distinct from the **host** or may reside on the same system. Currently, this must be, at minimum, a computer running Linux on AArch64 (linux/arm64) on the **primary processor**.
+
+## Fact
+
+A value that Topo collects from a **target**, such as its total memory or the name of a remote processor. Run `topo describe` to [inspect target facts](target-intelligence.md).
 
 ## Processing Domain
 
@@ -46,15 +50,23 @@ A required component (library, service, or another app) that must be available f
 
 ## Topo Project
 
-A containerised sample project that provides a starting point for development. It includes application code, build configuration, and an **x-topo** metadata block describing hardware requirements and configurable parameters. **Projects** are configured when cloned. Topo allows the discovery and **deployment** of **Topo Projects** for validation.
+A containerised sample project that provides a starting point for development. It includes application code, build configuration, and an **x-topo** metadata block describing hardware **requirements** and configurable parameters. **Projects** are configured when cloned. Topo allows the discovery and **deployment** of **Topo Projects** for validation.
 
 ## X-Topo
 
-A metadata extension defined within a Compose file that describes a **Project**'s purpose, hardware requirements and configurable parameters. Enables tooling (such as Topo) to provide validation, filtering, and interactive setup.
+A metadata extension defined within a Compose file that describes a **Project**'s purpose, hardware **requirements**, and configurable parameters. Enables tooling (such as Topo) to provide validation, filtering, and interactive setup.
 
-## Feature
+## Requirement
 
-A declared hardware capability required or utilised by a **Project** (e.g., NEON support, GPU compute capability, specific **accelerator** support). Used for matching **Topo Projects** to compatible **targets**.
+A condition that a **target** must meet to support a **Project**. Topo checks each requirement against the target's **facts**.
+
+## Common Expression Language (CEL)
+
+The language used to write [target expressions](../project-specification/target-expressions.md) in **x-topo** metadata.
+
+## Suggestion
+
+A value that Topo proposes for a **Project** parameter. Use the [`suggested`](../project-specification/02-project-configuration.md#suggestions) field to provide a literal value or calculate one from target **facts**.
 
 ## Deploy
 
