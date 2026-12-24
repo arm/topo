@@ -23,22 +23,25 @@ func TestLoginShellWrapper(t *testing.T) {
 		wrapper := command.NewLoginShellWrapperWithMarker("*FOO*")
 
 		t.Run("strips output emitted before the marker", func(t *testing.T) {
-			got := wrapper.Unwrap("login shell output\n*FOO*\nhello, some output")
+			got, started := wrapper.Unwrap("login shell output\n*FOO*\nhello, some output")
 
+			assert.True(t, started)
 			assert.Equal(t, "hello, some output", got)
 		})
 
 		t.Run("returns output without a marker unchanged", func(t *testing.T) {
 			output := "ssh failed before starting the command"
 
-			got := wrapper.Unwrap(output)
+			got, started := wrapper.Unwrap(output)
 
+			assert.False(t, started)
 			assert.Equal(t, output, got)
 		})
 
 		t.Run("preserves subsequent markers in command output", func(t *testing.T) {
-			got := wrapper.Unwrap("login shell output\n*FOO*\nfirst line\n*FOO*\nlast line")
+			got, started := wrapper.Unwrap("login shell output\n*FOO*\nfirst line\n*FOO*\nlast line")
 
+			assert.True(t, started)
 			assert.Equal(t, "first line\n*FOO*\nlast line", got)
 		})
 	})
