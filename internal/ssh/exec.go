@@ -11,7 +11,7 @@ import (
 
 // RunCommand executes a command in the destination's login shell and returns
 // stdout and stderr separately, excluding output emitted before the command starts.
-// Stderr is classified into a typed error when a known failure pattern is detected.
+// Only failures before the command starts are classified from SSH stderr.
 func RunCommand(ctx context.Context, dest Destination, cmdStr string, stdin []byte, sshArgs ...string) (string, string, error) {
 	wrapper := command.NewLoginShellWrapper()
 	args := slices.Concat(sshArgs, []string{"--", dest.String(), wrapper.Wrap(cmdStr)})
@@ -29,13 +29,13 @@ func RunCommand(ctx context.Context, dest Destination, cmdStr string, stdin []by
 		return "", "", ctx.Err()
 	}
 
-	stdout := wrapper.Unwrap(stdoutBuf.String())
-	stderr := wrapper.Unwrap(stderrBuf.String())
-	if err != nil {
-		if classified := ClassifyStderr(stderr); classified != nil {
-			err = classified
-		}
+	stdout, stdoutMarked := wrapper.Unwrap(stdoutBuf.String())
+	stderr, stderrMarked := wrapper.Unwrap(stderrBuf.String())
+	if err == nil || stdoutMarked || stderrMarked {
 		return stdout, stderr, err
 	}
-	return stdout, stderr, nil
+	if classified := ClassifyStderr(stderr); classified != nil {
+		err = classified
+	}
+	return stdout, stderr, err
 }

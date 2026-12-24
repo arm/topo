@@ -31,13 +31,13 @@ func (w *LoginShellWrapper) Wrap(cmd string) string {
 	return fmt.Sprintf(`/bin/sh -c "exec \${SHELL:-/bin/sh} -l -c \"%s\""`, escaped)
 }
 
-// Unwrap removes output emitted before the wrapped command starts.
-func (w *LoginShellWrapper) Unwrap(output string) string {
+// Unwrap strips login output and reports whether the command start marker was found.
+func (w *LoginShellWrapper) Unwrap(output string) (string, bool) {
 	_, commandOutput, found := strings.Cut(output, w.marker+"\n")
 	if !found {
-		return output
+		return output, false
 	}
-	return commandOutput
+	return commandOutput, true
 }
 
 func shellEscapeForDoubleQuotes(s string) string {
