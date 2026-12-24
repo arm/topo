@@ -213,21 +213,15 @@ jobs:
         run: |
           go build -v ./cmd/topo
 
-      - name: Run fast tests with coverage
-        env:
-          DOCKER_HOST: ${{ matrix.docker_host }}
-          SETUP_TEST_SSH: '1'
-        run: go test -v -covermode=atomic -coverprofile coverage.out ./cmd/... ./internal/... ./scripts/...
-
       - name: Enable e2e coverage
         if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
         run: echo "E2E_COVER_DIR=$RUNNER_TEMP/e2e-coverage" >> "$GITHUB_ENV"
 
-      - name: Run e2e tests
+      - name: Run tests with coverage
         env:
           DOCKER_HOST: ${{ matrix.docker_host }}
           SETUP_TEST_SSH: '1'
-        run: go test -v -count=1 ./e2e/...
+        run: go test -v -count=1 -covermode=atomic -coverprofile coverage.out ./...
 
       - name: Convert Go coverage to Cobertura XML
         if: env.E2E_COVER_DIR != ''
@@ -237,7 +231,7 @@ jobs:
 
           for report in coverage coverage-e2e; do
             go run github.com/boumenot/gocover-cobertura@46ce4c5a981fd18d04de80b307b7f363d255ee3c \
-              -by-files < "$report.out" > "$report.xml"
+              -by-files -ignore-dirs '/e2e$' < "$report.out" > "$report.xml"
           done
 
       - name: Save coverage reports
