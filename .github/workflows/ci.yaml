@@ -213,23 +213,35 @@ jobs:
         run: |
           go build -v ./cmd/topo
 
+      - name: Enable e2e coverage
+        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
+        run: echo "E2E_COVER_DIR=$RUNNER_TEMP/e2e-coverage" >> "$GITHUB_ENV"
+
       - name: Run tests with coverage
         env:
           DOCKER_HOST: ${{ matrix.docker_host }}
           SETUP_TEST_SSH: '1'
-        run: |
-          go test ./... -v -covermode=atomic -coverprofile=coverage.out
+        run: go test -v -count=1 -covermode=atomic -coverprofile coverage.out ./...
 
       - name: Convert Go coverage to Cobertura XML
-        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
-        run: go run github.com/boumenot/gocover-cobertura@4afa1205ab3b54ae098dd4724c1657aad10f7484 -by-files < coverage.out > coverage.xml # v1.5.0
+        if: env.E2E_COVER_DIR != ''
+        shell: bash
+        run: |
+          go tool covdata textfmt -i="$E2E_COVER_DIR" -o coverage-e2e.out
 
-      - name: Save coverage report
-        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
+          for report in coverage coverage-e2e; do
+            go run github.com/boumenot/gocover-cobertura@46ce4c5a981fd18d04de80b307b7f363d255ee3c \
+              -by-files -ignore-dirs '/e2e$' < "$report.out" > "$report.xml"
+          done
+
+      - name: Save coverage reports
+        if: env.E2E_COVER_DIR != ''
         uses: actions/upload-artifact@v7
         with:
           name: go-coverage
-          path: coverage.xml
+          path: |
+            coverage.xml
+            coverage-e2e.xml
           if-no-files-found: error
 
   upload-coverage:
@@ -251,3 +263,10 @@ jobs:
           file: coverage.xml
           language: Go
           label: code-coverage/go
+
+      - name: Upload e2e coverage to GitHub Code Quality
+        uses: actions/upload-code-coverage@v1
+        with:
+          file: coverage-e2e.xml
+          language: Go
+          label: code-coverage/go-e2e
