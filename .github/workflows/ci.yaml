@@ -217,7 +217,7 @@ jobs:
         env:
           DOCKER_HOST: ${{ matrix.docker_host }}
           SETUP_TEST_SSH: '1'
-        run: go test -v -covermode=atomic -coverprofile=coverage.out ./cmd/... ./internal/... ./scripts/...
+        run: go test -v -covermode=atomic -coverprofile coverage.out ./cmd/... ./internal/... ./scripts/...
 
       - name: Enable e2e coverage
         if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
