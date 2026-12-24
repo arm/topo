@@ -42,9 +42,13 @@ jobs:
           - os: windows-latest
             docker_host: ssh://test@localhost:2222
     runs-on: ${{ matrix.os }}
+    outputs:
+      coverage-artifact-id: ${{ steps.save-coverage.outputs.artifact-id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install WSL (Windows)
         if: runner.os == 'Windows'
@@ -214,7 +218,12 @@ jobs:
           go build -v ./cmd/topo
 
       - name: Enable e2e coverage
-        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest'
+        id: enable-coverage
+        if: >-
+          matrix.os == 'ubuntu-latest' && (
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          )
         run: echo "E2E_COVER_DIR=$RUNNER_TEMP/e2e-coverage" >> "$GITHUB_ENV"
 
       - name: Run tests with coverage
@@ -224,7 +233,7 @@ jobs:
         run: go test -v -count=1 -covermode=atomic -coverprofile coverage.out ./...
 
       - name: Convert Go coverage to Cobertura XML
-        if: env.E2E_COVER_DIR != ''
+        if: steps.enable-coverage.outcome == 'success'
         shell: bash
         run: |
           go tool covdata textfmt -i="$E2E_COVER_DIR" -o coverage-e2e.out
@@ -235,7 +244,8 @@ jobs:
           done
 
       - name: Save coverage reports
-        if: env.E2E_COVER_DIR != ''
+        id: save-coverage
+        if: steps.enable-coverage.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: go-coverage
@@ -245,8 +255,8 @@ jobs:
           if-no-files-found: error
 
   upload-coverage:
-    if: github.event_name == 'push'
     needs: build-and-test
+    if: needs.build-and-test.outputs.coverage-artifact-id != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -255,7 +265,7 @@ jobs:
       - name: Download coverage report
         uses: actions/download-artifact@v8
         with:
-          name: go-coverage
+          artifact-ids: ${{ needs.build-and-test.outputs.coverage-artifact-id }}
 
       - name: Upload coverage to GitHub Code Quality
         uses: actions/upload-code-coverage@v1
