@@ -156,7 +156,7 @@ Clone:
 `
 			if checked {
 				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
-					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
+					Requirement: requirement, Compatibility: catalog.Compatible,
 				}}
 				want = `Requirements:
    ✓ {{ true }}
@@ -200,7 +200,7 @@ Clone:
 					URL:  "url.git",
 					Ref:  "main",
 				},
-				Compatibility: catalog.CompatibilitySupported,
+				Compatibility: catalog.Compatible,
 			},
 			{
 				Project: catalog.Project{
@@ -208,7 +208,7 @@ Clone:
 					URL:  "url.git",
 					Ref:  "main",
 				},
-				Compatibility: catalog.CompatibilityUnsupported,
+				Compatibility: catalog.Incompatible,
 			},
 		}
 
@@ -225,14 +225,14 @@ Clone:
 				"description":   "",
 				"url":           "url.git",
 				"ref":           "main",
-				"compatibility": "supported",
+				"compatibility": "compatible",
 			},
 			map[string]any{
 				"name":          "spaghetti",
 				"description":   "",
 				"url":           "url.git",
 				"ref":           "main",
-				"compatibility": "unsupported",
+				"compatibility": "incompatible",
 			},
 		}
 

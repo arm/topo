@@ -32,10 +32,10 @@ func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) stri
 	if c == catalog.CompatibilityError {
 		return palette.Color(term.Gray, "?")
 	}
-	if c == catalog.CompatibilitySupported {
+	if c == catalog.Compatible {
 		return palette.Color(term.Green, "✓")
 	}
-	if c == catalog.CompatibilityUnsupported {
+	if c == catalog.Incompatible {
 		return palette.Color(term.Red, "✗")
 	}
 	return ""
