@@ -17,10 +17,11 @@ var configureCmd = &cobra.Command{
 	Short: "Configure project parameters",
 	Long: `Configure project parameters for the Topo project in the current directory.
 
-By default, Topo uses compose.yaml in the current working directory, then compose.yml. Repeat -f to merge multiple Compose files in order.
+Topo looks for compose.yaml first, then compose.yml. Repeat -f to merge multiple Compose files in order.
 
-Some projects require parameters. Supply them on the command line or answer
-interactive prompts.`,
+Supply parameters as PARAMETER=VALUE arguments or answer interactive prompts. With --no-prompt or without an interactive terminal, Topo tries to resolve unspecified values automatically. If any required value is still missing, the command fails without writing changes.
+
+By default, Topo saves changes to .env.topo beside the last Compose file, leaving unrelated entries and the Compose files unchanged.`,
 	Example: `  # Will prompt for required parameters
   topo configure
 

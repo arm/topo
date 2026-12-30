@@ -9,15 +9,13 @@ import (
 )
 
 var topoCloneCmd = &cobra.Command{
-	Use:   "clone <project-source> [<path>]",
+	Use:   "clone <project-source> [<path>] [PARAMETER=VALUE ...]",
 	Short: "Clone a Project",
 	Long: `Clone a Project to the specified path.
 
-The project-source argument uses scheme prefixes to specify the source type.
-The git: prefix is optional for git@host and https:// URLs.
+The project-source argument uses scheme prefixes to specify the source type. The git: prefix is optional for git@host and https:// URLs.
 
-Some projects require parameters. Supply them on the command line or answer
-interactive prompts.`,
+Supply parameters as PARAMETER=VALUE arguments or answer interactive prompts. When you specify a target, Topo can use its hardware characteristics to resolve parameters you omit.`,
 	Example: `  # Git repository
   topo clone git@github.com:user/repo.git
   topo clone https://github.com/user/repo.git#develop

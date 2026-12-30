@@ -17,7 +17,10 @@ var (
 var setupKeysCmd = &cobra.Command{
 	Use:   "setup-keys",
 	Short: "Generate SSH keys for the target and install the public key on the target",
-	Args:  cobra.ExactArgs(0),
+	Long: `Generate an SSH key pair locally and append the public key to ~/.ssh/authorized_keys on the target.
+
+Topo updates the local SSH configuration to use the new key when connecting to the target.`,
+	Args: cobra.ExactArgs(0),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
 
