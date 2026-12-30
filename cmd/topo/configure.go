@@ -10,6 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const outputFileFlag = "output-file"
+
 var configureCmd = &cobra.Command{
 	Use:   "configure [PARAMETER=VALUE ...]",
 	Short: "Configure project parameters",
@@ -40,11 +42,11 @@ interactive prompts.`,
 			return err
 		}
 
-		outputPath, err := cmd.Flags().GetString("output")
+		outputPath, err := cmd.Flags().GetString(outputFileFlag)
 		if err != nil {
 			return err
 		}
-		if !cmd.Flags().Changed("output") {
+		if !cmd.Flags().Changed(outputFileFlag) {
 			outputPath = filepath.Join(filepath.Dir(composeFiles[len(composeFiles)-1]), env.DefaultFilename)
 		}
 
@@ -85,7 +87,7 @@ func init() {
 	addTargetFlag(configureCmd)
 	configureCmd.Flags().StringArray("unset", nil, "remove a parameter from the output env file; repeat for multiple parameters")
 	addNoPromptFlag(configureCmd)
-	configureCmd.Flags().StringP("output", "o", env.DefaultFilename, fmt.Sprintf("env file to update, preserving existing entries (default: %s beside the last Compose file). Use - to print resolved values to stdout", env.DefaultFilename))
+	configureCmd.Flags().String(outputFileFlag, env.DefaultFilename, fmt.Sprintf("env file to update, preserving existing entries (default: %s beside the last Compose file). Use - to print resolved values to stdout", env.DefaultFilename))
 	addComposeFileFlag(configureCmd)
 	addEnvFileFlag(configureCmd)
 	rootCmd.AddCommand(configureCmd)

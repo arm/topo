@@ -65,7 +65,7 @@ func TestConfigure(t *testing.T) {
 		override := testutil.RequireWriteComposeFile(t, t.TempDir(), configurableCompose("SECOND"))
 		workingDirectory := t.TempDir()
 
-		cmd := exec.Command(topo, "configure", "--no-prompt", "--output", "-", "-f", base, "-f", override, "FIRST=one", "SECOND=two")
+		cmd := exec.Command(topo, "configure", "--no-prompt", "--output-file", "-", "-f", base, "-f", override, "FIRST=one", "SECOND=two")
 		cmd.Dir = workingDirectory
 		out, err := cmd.CombinedOutput()
 
