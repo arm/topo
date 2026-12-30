@@ -74,7 +74,7 @@ func UpdateFile(path string, changes map[string]*string) error {
 	if fileMissing && updated == "" {
 		return nil
 	}
-	// #nosec G703 -- The caller selects the env file to update; paths outside the project are allowed via configure --output.
+	// #nosec G703 -- The caller selects the env file to update; paths outside the project are allowed via configure --output-file.
 	if err := os.WriteFile(path, []byte(updated), 0o600); err != nil {
 		return fmt.Errorf("failed to write env file: %w", err)
 	}
