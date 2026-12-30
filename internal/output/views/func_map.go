@@ -29,13 +29,13 @@ func formatProjectDescription(description string) string {
 }
 
 func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) string {
-	if c == catalog.CompatibilityError {
+	if c == catalog.CompatibilityStatusError {
 		return palette.Color(term.Gray, "?")
 	}
-	if c == catalog.CompatibilitySupported {
+	if c == catalog.CompatibilityStatusCompatible {
 		return palette.Color(term.Green, "✓")
 	}
-	if c == catalog.CompatibilityUnsupported {
+	if c == catalog.CompatibilityStatusIncompatible {
 		return palette.Color(term.Red, "✗")
 	}
 	return ""

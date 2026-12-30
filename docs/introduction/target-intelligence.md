@@ -51,7 +51,7 @@ Requirements:
 
 The target has enough memory but does not support SVE. The project is still listed so you can see which requirement the target does not meet. A `?` indicates that Topo could not evaluate the requirement. The error appears below it.
 
-A target must meet all the requirements for a project to be marked as supported. A project with no requirements is marked as supported when you specify a target.
+A target must meet all the requirements for a project to be marked as compatible. A project with no requirements is marked as compatible when you specify a target.
 
 To use the compatibility results in a script, run `topo projects --target [user@]host --output json`.
 

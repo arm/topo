@@ -38,11 +38,11 @@ func EvaluateBoolean(expression string, values *schema.Target) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	supported, ok := value.(bool)
+	result, ok := value.(bool)
 	if !ok {
 		return false, fmt.Errorf("CEL expression %q must return a boolean", expression)
 	}
-	return supported, nil
+	return result, nil
 }
 
 func compileExpression(expression string) (*cel.Ast, error) {

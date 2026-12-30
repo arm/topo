@@ -156,7 +156,7 @@ Clone:
 `
 			if checked {
 				projects[0].CheckedRequirements = []catalog.RequirementWithCompatibility{{
-					Requirement: requirement, Compatibility: catalog.CompatibilitySupported,
+					Requirement: requirement, Compatibility: catalog.CompatibilityStatusCompatible,
 				}}
 				want = `Requirements:
    ✓ {{ true }}
@@ -200,7 +200,7 @@ Clone:
 					URL:  "url.git",
 					Ref:  "main",
 				},
-				Compatibility: catalog.CompatibilitySupported,
+				Compatibility: catalog.CompatibilityStatusCompatible,
 			},
 			{
 				Project: catalog.Project{
@@ -208,7 +208,7 @@ Clone:
 					URL:  "url.git",
 					Ref:  "main",
 				},
-				Compatibility: catalog.CompatibilityUnsupported,
+				Compatibility: catalog.CompatibilityStatusIncompatible,
 			},
 		}
 
@@ -225,14 +225,14 @@ Clone:
 				"description":   "",
 				"url":           "url.git",
 				"ref":           "main",
-				"compatibility": "supported",
+				"compatibility": "compatible",
 			},
 			map[string]any{
 				"name":          "spaghetti",
 				"description":   "",
 				"url":           "url.git",
 				"ref":           "main",
-				"compatibility": "unsupported",
+				"compatibility": "incompatible",
 			},
 		}
 
@@ -273,9 +273,9 @@ Clone:
 		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
 		projects := views.ProjectList{{
 			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
-			Compatibility: catalog.CompatibilityError,
+			Compatibility: catalog.CompatibilityStatusError,
 			CheckedRequirements: []catalog.RequirementWithCompatibility{{
-				Requirement: requirement, Compatibility: catalog.CompatibilityError, Error: "invalid expression",
+				Requirement: requirement, Compatibility: catalog.CompatibilityStatusError, Error: "invalid expression",
 			}},
 		}}
 
@@ -294,9 +294,9 @@ Requirements:`))
 		requirement := catalog.Requirement{Description: new("CPU support"), Condition: "{{ target. }}"}
 		projects := views.ProjectList{{
 			Project:       catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
-			Compatibility: catalog.CompatibilityError,
+			Compatibility: catalog.CompatibilityStatusError,
 			CheckedRequirements: []catalog.RequirementWithCompatibility{{
-				Requirement: requirement, Compatibility: catalog.CompatibilityError, Error: "invalid expression",
+				Requirement: requirement, Compatibility: catalog.CompatibilityStatusError, Error: "invalid expression",
 			}},
 		}}
 
@@ -316,7 +316,7 @@ Requirements:`))
 		projects := views.ProjectList{{
 			Project: catalog.Project{Name: "broken", Requirements: []catalog.Requirement{requirement}},
 			CheckedRequirements: []catalog.RequirementWithCompatibility{{
-				Requirement: requirement, Compatibility: catalog.CompatibilityError,
+				Requirement: requirement, Compatibility: catalog.CompatibilityStatusError,
 				Error: `invalid expression
  | target.
  | .......^`,
