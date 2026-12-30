@@ -10,10 +10,10 @@ import (
 type CompatibilityStatus string
 
 const (
-	StatusUnknown      CompatibilityStatus = ""
-	StatusCompatible   CompatibilityStatus = "compatible"
-	StatusIncompatible CompatibilityStatus = "incompatible"
-	StatusError        CompatibilityStatus = "error"
+	CompatibilityStatusUnknown      CompatibilityStatus = ""
+	CompatibilityStatusCompatible   CompatibilityStatus = "compatible"
+	CompatibilityStatusIncompatible CompatibilityStatus = "incompatible"
+	CompatibilityStatusError        CompatibilityStatus = "error"
 )
 
 type ProjectWithCompatibility struct {
@@ -29,22 +29,22 @@ type RequirementWithCompatibility struct {
 }
 
 func annotateRequirements(evaluate func(string) (bool, error), requirements []Requirement) ([]RequirementWithCompatibility, CompatibilityStatus) {
-	compatibility := StatusCompatible
+	compatibility := CompatibilityStatusCompatible
 	checked := make([]RequirementWithCompatibility, len(requirements))
 	for i, requirement := range requirements {
 		checked[i].Requirement = requirement
 		met, err := evaluateRequirement(requirement.Condition, evaluate)
 		if err != nil {
-			compatibility = StatusError
-			checked[i].Compatibility = StatusError
+			compatibility = CompatibilityStatusError
+			checked[i].Compatibility = CompatibilityStatusError
 			checked[i].Error = err.Error()
 			continue
 		}
-		checked[i].Compatibility = StatusIncompatible
+		checked[i].Compatibility = CompatibilityStatusIncompatible
 		if met {
-			checked[i].Compatibility = StatusCompatible
-		} else if compatibility != StatusError {
-			compatibility = StatusIncompatible
+			checked[i].Compatibility = CompatibilityStatusCompatible
+		} else if compatibility != CompatibilityStatusError {
+			compatibility = CompatibilityStatusIncompatible
 		}
 	}
 	return checked, compatibility
@@ -67,7 +67,7 @@ func AnnotateRequirementsCompatibility(targetFacts *fact.TargetReport, projects 
 	checked := make([]ProjectWithCompatibility, len(projects))
 	for i, project := range projects {
 		checked[i].Project = project
-		checked[i].Compatibility = StatusCompatible
+		checked[i].Compatibility = CompatibilityStatusCompatible
 		if len(project.Requirements) > 0 {
 			checked[i].CheckedRequirements, checked[i].Compatibility = annotateRequirements(evaluate, project.Requirements)
 		}

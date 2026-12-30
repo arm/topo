@@ -14,10 +14,10 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 		condition string
 		want      catalog.CompatibilityStatus
 	}{
-		{"accepts wrapped CEL", "{{ target.memory.total_kib >= 4096 }}", catalog.StatusCompatible},
-		{"accepts whitespace around a wrapper", " \n{{\n target.memory.total_kib >= 4096 \n}}\t", catalog.StatusCompatible},
-		{"preserves false results with a wrapper", "{{target.memory.total_kib > 4096}}", catalog.StatusIncompatible},
-		{"preserves braces inside CEL strings", `{{ "}}" == "}}" }}`, catalog.StatusCompatible},
+		{"accepts wrapped CEL", "{{ target.memory.total_kib >= 4096 }}", catalog.CompatibilityStatusCompatible},
+		{"accepts whitespace around a wrapper", " \n{{\n target.memory.total_kib >= 4096 \n}}\t", catalog.CompatibilityStatusCompatible},
+		{"preserves false results with a wrapper", "{{target.memory.total_kib > 4096}}", catalog.CompatibilityStatusIncompatible},
+		{"preserves braces inside CEL strings", `{{ "}}" == "}}" }}`, catalog.CompatibilityStatusCompatible},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			requirement := catalog.Requirement{Condition: test.condition}
@@ -42,14 +42,14 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 			{Condition: "{{ false }}"}, {Condition: "{{ target. }}"}, {Condition: "{{ false }}"}, {Condition: "{{ true }}"},
 		}}
 		want := []catalog.RequirementWithCompatibility{
-			{Requirement: project.Requirements[0], Compatibility: catalog.StatusIncompatible},
-			{Requirement: project.Requirements[2], Compatibility: catalog.StatusIncompatible},
-			{Requirement: project.Requirements[3], Compatibility: catalog.StatusCompatible},
+			{Requirement: project.Requirements[0], Compatibility: catalog.CompatibilityStatusIncompatible},
+			{Requirement: project.Requirements[2], Compatibility: catalog.CompatibilityStatusIncompatible},
+			{Requirement: project.Requirements[3], Compatibility: catalog.CompatibilityStatusCompatible},
 		}
 
 		got := catalog.AnnotateRequirementsCompatibility(&fact.TargetReport{}, []catalog.Project{project})
 
-		assert.Equal(t, catalog.StatusError, got[0].Compatibility)
+		assert.Equal(t, catalog.CompatibilityStatusError, got[0].Compatibility)
 		assert.Equal(t, want, []catalog.RequirementWithCompatibility{got[0].CheckedRequirements[0], got[0].CheckedRequirements[2], got[0].CheckedRequirements[3]})
 	})
 
@@ -78,11 +78,11 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 			other := catalog.Project{Requirements: []catalog.Requirement{{Condition: "{{ false }}"}, {Condition: "{{ true }}"}}}
 			got := catalog.AnnotateRequirementsCompatibility(targetFacts, []catalog.Project{project, other})
 
-			assert.Equal(t, catalog.StatusError, got[0].Compatibility)
-			assert.Equal(t, catalog.StatusError, got[0].CheckedRequirements[0].Compatibility)
+			assert.Equal(t, catalog.CompatibilityStatusError, got[0].Compatibility)
+			assert.Equal(t, catalog.CompatibilityStatusError, got[0].CheckedRequirements[0].Compatibility)
 			assert.Contains(t, got[0].CheckedRequirements[0].Error, test.message)
-			assert.Equal(t, catalog.StatusIncompatible, got[1].Compatibility)
-			assert.Equal(t, catalog.StatusCompatible, got[1].CheckedRequirements[1].Compatibility)
+			assert.Equal(t, catalog.CompatibilityStatusIncompatible, got[1].Compatibility)
+			assert.Equal(t, catalog.CompatibilityStatusCompatible, got[1].CheckedRequirements[1].Compatibility)
 		})
 	}
 
@@ -107,73 +107,73 @@ func TestAnnotateRequirementsCompatibility(t *testing.T) {
 			name:                "marks project compatible when required SVE is present",
 			requirements:        []catalog.Requirement{sve},
 			targetFacts:         &fact.TargetReport{CPU: sveProcessors},
-			compatibility:       catalog.StatusCompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusCompatible},
+			compatibility:       catalog.CompatibilityStatusCompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusCompatible},
 		},
 		{
 			name:                "marks project incompatible when SVE is missing",
 			requirements:        []catalog.Requirement{sve},
 			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
-			compatibility:       catalog.StatusIncompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusIncompatible},
+			compatibility:       catalog.CompatibilityStatusIncompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusIncompatible},
 		},
 		{
 			name:                "marks project compatible when required NEON is present",
 			requirements:        []catalog.Requirement{neon},
 			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
-			compatibility:       catalog.StatusCompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusCompatible},
+			compatibility:       catalog.CompatibilityStatusCompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusCompatible},
 		},
 		{
 			name:                "marks project incompatible when NEON is missing",
 			requirements:        []catalog.Requirement{neon},
 			targetFacts:         &fact.TargetReport{CPU: sveProcessors},
-			compatibility:       catalog.StatusIncompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusIncompatible},
+			compatibility:       catalog.CompatibilityStatusIncompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusIncompatible},
 		},
 		{
 			name:                "marks project incompatible when remoteproc is required but absent",
 			requirements:        []catalog.Requirement{remoteproc},
 			targetFacts:         &fact.TargetReport{},
-			compatibility:       catalog.StatusIncompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusIncompatible},
+			compatibility:       catalog.CompatibilityStatusIncompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusIncompatible},
 		},
 		{
 			name:                "marks project compatible when remoteproc is required and present",
 			requirements:        []catalog.Requirement{remoteproc},
 			targetFacts:         &fact.TargetReport{Remoteproc: remoteProcessors},
-			compatibility:       catalog.StatusCompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusCompatible},
+			compatibility:       catalog.CompatibilityStatusCompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusCompatible},
 		},
 		{
 			name:                "marks project compatible when every requirement is fulfilled",
 			requirements:        []catalog.Requirement{sve, remoteproc},
 			targetFacts:         &fact.TargetReport{CPU: sveProcessors, Remoteproc: remoteProcessors},
-			compatibility:       catalog.StatusCompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusCompatible, catalog.StatusCompatible},
+			compatibility:       catalog.CompatibilityStatusCompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusCompatible, catalog.CompatibilityStatusCompatible},
 		},
 		{
 			name:                "marks project incompatible when only some requirements are fulfilled",
 			requirements:        []catalog.Requirement{sve, remoteproc},
 			targetFacts:         &fact.TargetReport{CPU: sveProcessors},
-			compatibility:       catalog.StatusIncompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusCompatible, catalog.StatusIncompatible},
+			compatibility:       catalog.CompatibilityStatusIncompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusCompatible, catalog.CompatibilityStatusIncompatible},
 		},
 		{
 			name:                "marks project incompatible when none of required features are present",
 			requirements:        []catalog.Requirement{sve, remoteproc},
 			targetFacts:         &fact.TargetReport{CPU: neonProcessors},
-			compatibility:       catalog.StatusIncompatible,
-			requirementStatuses: []catalog.CompatibilityStatus{catalog.StatusIncompatible, catalog.StatusIncompatible},
+			compatibility:       catalog.CompatibilityStatusIncompatible,
+			requirementStatuses: []catalog.CompatibilityStatus{catalog.CompatibilityStatusIncompatible, catalog.CompatibilityStatusIncompatible},
 		},
 		{
 			name:          "marks project with no requirements compatible and does not mutate input",
 			targetFacts:   &fact.TargetReport{},
-			compatibility: catalog.StatusCompatible,
+			compatibility: catalog.CompatibilityStatusCompatible,
 		},
 		{
 			name:          "leaves compatibility unknown when target facts are nil",
-			compatibility: catalog.StatusUnknown,
+			compatibility: catalog.CompatibilityStatusUnknown,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
