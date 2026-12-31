@@ -21,7 +21,7 @@ var healthCmd = &cobra.Command{
 	Short: "Check host and target readiness",
 	Long: `Report host and target readiness for deployment and project management. The report includes dependency checks and suggested fixes.
 
-Exit status 0 means Topo produced the report, even if checks failed.`,
+The command exits with status 0 even if checks fail.`,
 	Args: cobra.ExactArgs(0),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
