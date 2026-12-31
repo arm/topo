@@ -57,7 +57,13 @@ The command exits with status 0 even if checks fail.`,
 			spinner.Stop()
 		}
 
-		return views.Print(views.HealthReport(report), os.Stdout, outputFormat)
+		if err := views.Print(views.HealthReport(report), os.Stdout, outputFormat); err != nil {
+			return err
+		}
+		if report.HasErrors() {
+			return errAlreadyReported
+		}
+		return nil
 	},
 }
 
