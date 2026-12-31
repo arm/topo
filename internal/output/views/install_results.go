@@ -29,8 +29,8 @@ No binaries installed
 {{- end -}}
 `
 
-func (r InstallResults) AsPlain(palette term.Palette) (string, error) {
-	funcMap := getFuncMap(palette)
+func (r InstallResults) AsPlain(renderer term.Renderer) (string, error) {
+	funcMap := getFuncMap(renderer)
 	funcMap["pathWarnings"] = pathWarnings
 	tmpl, err := template.
 		New("InstallResults").

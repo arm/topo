@@ -28,7 +28,7 @@ const containerListTemplate = `Container ID	Service	Names	Image	Status	Processin
 {{.ID}}	{{.Service}}	{{.Names}}	{{.Image}}	{{.Status}}	{{.ProcessingDomain}}	{{.Address}}
 {{- end }}`
 
-func (r ContainerList) AsPlain(_ term.Palette) (string, error) {
+func (r ContainerList) AsPlain(_ term.Renderer) (string, error) {
 	tmpl, err := template.
 		New("ps").
 		Parse(containerListTemplate)

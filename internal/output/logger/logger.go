@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 )
 
@@ -29,21 +30,21 @@ func (l Level) String() string {
 	}
 }
 
-func (l Level) Color() string {
+func (l Level) Style() string {
 	switch l {
 	case LevelInfo:
-		return term.Blue
+		return style.Info
 	case LevelWarn:
-		return term.Yellow
+		return style.Warning
 	default:
-		return term.Red
+		return style.Failure
 	}
 }
 
 type Logger struct {
-	output  io.Writer
-	format  term.Format
-	palette term.Palette
+	output   io.Writer
+	format   term.Format
+	renderer term.Renderer
 }
 
 type Options struct {
@@ -63,18 +64,18 @@ func New(opts Options) *Logger {
 	}
 
 	return &Logger{
-		output:  opts.Output,
-		format:  opts.Format,
-		palette: term.NewPaletteFor(opts.Output),
+		output:   opts.Output,
+		format:   opts.Format,
+		renderer: term.NewRendererFor(opts.Output),
 	}
 }
 
 func (l *Logger) Log(level Level, msg string) {
-	formattedMsg := formatMessage(l.format, l.palette, level, msg)
+	formattedMsg := formatMessage(l.format, l.renderer, level, msg)
 	_, _ = fmt.Fprintln(l.output, formattedMsg)
 }
 
-func formatMessage(format term.Format, palette term.Palette, level Level, msg string) string {
+func formatMessage(format term.Format, renderer term.Renderer, level Level, msg string) string {
 	timestamp := time.Now().Format(time.TimeOnly)
 	if format == term.JSON {
 		entry := jsonEntry{
@@ -86,7 +87,7 @@ func formatMessage(format term.Format, palette term.Palette, level Level, msg st
 		return string(formattedMsg)
 	}
 
-	timestampStr := palette.Color(term.Dim, timestamp)
-	levelStr := palette.Color(level.Color(), level.String())
+	timestampStr := renderer.Style(style.Subtle, timestamp)
+	levelStr := renderer.Style(level.Style(), level.String())
 	return fmt.Sprintf("%s %s %s", timestampStr, levelStr, msg)
 }

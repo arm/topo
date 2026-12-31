@@ -5,6 +5,7 @@ import (
 	"text/template"
 
 	"github.com/arm/topo/internal/catalog"
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 )
 
@@ -15,7 +16,7 @@ const projectWidth = 68
 const projectListTemplate = `{{ range $i, $_ := . }}{{ if $i }}
 {{ divider }}
 
-{{ end }}{{ bold .Name }}
+{{ end }}{{ projectTitle .Name }}
 {{- if .Description }}
 
 {{ wrap .Description }}
@@ -45,12 +46,12 @@ func (r ProjectList) AsJSON() (string, error) {
 	return asJSON(r)
 }
 
-func (r ProjectList) AsPlain(palette term.Palette) (string, error) {
-	funcMap := getFuncMap(palette)
+func (r ProjectList) AsPlain(renderer term.Renderer) (string, error) {
+	funcMap := getFuncMap(renderer)
 	funcMap["wrap"] = formatProjectDescription
-	funcMap["divider"] = func() string { return palette.Color(term.Dim, strings.Repeat("─", projectWidth)) }
+	funcMap["divider"] = func() string { return renderer.Style(style.Subtle, strings.Repeat("─", projectWidth)) }
 	funcMap["indentError"] = func(s string) string { return "       " + strings.ReplaceAll(s, "\n", "\n       ") }
-	funcMap["compatibilityMark"] = func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, palette) }
+	funcMap["compatibilityMark"] = func(c catalog.CompatibilityStatus) string { return compatibilityMark(c, renderer) }
 	funcMap["cloneSource"] = cloneSource
 	tmpl, err := template.
 		New("projectsList").
