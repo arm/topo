@@ -18,7 +18,8 @@ func TestSetupKeysJourney(t *testing.T) {
 	topo := buildBinary(t)
 
 	Step(t, "health reports unknown host key and suggests trusting it through SSH")
-	out := runTopo(t, topo, "health", "--target", container.SSHDestination)
+	out, err := runCheckHealth(topo, container)
+	require.Error(t, err)
 	assert.Contains(t, out, "✗ Connectivity")
 	assert.Contains(t, out, "host key is unknown")
 	assert.Contains(t, out, "Verify and trust the target's SSH host key")
@@ -32,7 +33,8 @@ func TestSetupKeysJourney(t *testing.T) {
 	require.NoError(t, err, "ssh failed: %s", trustOut)
 
 	Step(t, "health reports authentication failure and suggests setup-keys")
-	out = runTopo(t, topo, "health", "--target", container.SSHDestination)
+	out, err = runCheckHealth(topo, container)
+	require.Error(t, err)
 	assert.Contains(t, out, "✗ Connectivity")
 	assert.Contains(t, out, "authentication failed")
 	assert.Contains(t, out, "Configure SSH keys on remote target")
@@ -49,17 +51,9 @@ func TestSetupKeysJourney(t *testing.T) {
 	assert.Contains(t, string(setupOut), "Generate SSH key pair")
 	assert.Contains(t, string(setupOut), "Transfer public key")
 
-	Step(t, "healthcheck is successful")
-	out = runTopo(t, topo, "health", "--target", container.SSHDestination)
+	Step(t, "SSH connectivity succeeds")
+	out, _ = runCheckHealth(topo, container)
 	assert.Contains(t, out, "✓ Connectivity")
-}
-
-func runTopo(t *testing.T, topo string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command(topo, args...)
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "topo failed: %s", out)
-	return string(out)
 }
 
 const sshRootPassword = "topo-test"

@@ -67,7 +67,7 @@ func TestHealthCheck(t *testing.T) {
 			Name:           "fake-tgt-container",
 		}
 		out, err := runCheckHealth(topo, &fakeContainer)
-		assert.NoError(t, err)
+		require.Error(t, err)
 		assert.Contains(t, out, " ✗ Connectivity")
 	})
 
