@@ -15,14 +15,14 @@ const outputFileFlag = "output-file"
 var configureCmd = &cobra.Command{
 	Use:   "configure [PARAMETER=VALUE ...]",
 	Short: "Configure project parameters",
-	Long: `Configure parameters for the Topo Project in the current directory.
+	Long: fmt.Sprintf(`Configure parameters for the Topo Project in the current directory.
 
 Supply parameters as PARAMETER=VALUE arguments or answer interactive prompts.
 In non-interactive mode, Topo tries to resolve unspecified values automatically.
 If any required value is still missing, the command fails without writing changes.
 
 Topo merges Compose files in the order supplied.
-By default, it saves changes to .env.topo beside the last Compose file.`,
+By default, it saves changes to %s beside the last Compose file.`, env.DefaultFilename),
 	Example: `  # Will prompt for required parameters
   topo configure
 
