@@ -15,7 +15,7 @@ const describeAllFlag = "all"
 var describeCmd = &cobra.Command{
 	Use:   "describe",
 	Short: "Describe the hardware characteristics of the target",
-	Long:  "Show the target's CPUs, CPU features, total memory, remote processors, and Vulkan devices. JSON output always includes every CPU feature.",
+	Long:  "Show the target's CPUs, CPU features, total memory, remote processors, and Vulkan devices. Plain output includes fact paths that can be used in project requirements and parameter suggestions. JSON output always includes every CPU feature.",
 	Args:  cobra.ExactArgs(0),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
