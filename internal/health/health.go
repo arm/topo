@@ -48,6 +48,20 @@ type HealthReport struct {
 	ProjectDiscovery ReadinessReport
 }
 
+func (r HealthReport) HasErrors() bool {
+	for _, readiness := range []ReadinessReport{r.Deployment, r.ProjectDiscovery} {
+		if readiness.TargetStatus != nil && readiness.TargetStatus.Status == CheckStatusError {
+			return true
+		}
+		for _, check := range readiness.Checks {
+			if check.Status == CheckStatusError {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func Check(ctx context.Context, options HealthCheckOptions) HealthReport {
 	healthCheck := NewHealthCheck(options)
 	evaluatedHealthCheck := healthCheck.Evaluate(ctx)

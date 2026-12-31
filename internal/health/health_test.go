@@ -38,6 +38,37 @@ func TestEvaluatedHealthCheck(t *testing.T) {
 	})
 }
 
+func TestHealthReport(t *testing.T) {
+	t.Run("HasErrors", func(t *testing.T) {
+		t.Run("includes a missing deployment target", func(t *testing.T) {
+			report := health.EvaluatedHealthCheck{}.Report(nil, "Choose a target")
+
+			assert.True(t, report.HasErrors())
+		})
+
+		t.Run("includes project discovery failures", func(t *testing.T) {
+			report := health.HealthReport{ProjectDiscovery: health.ReadinessReport{
+				Checks: []health.DependencyReport{{Status: health.CheckStatusError}},
+			}}
+
+			assert.True(t, report.HasErrors())
+		})
+
+		t.Run("ignores non-error statuses", func(t *testing.T) {
+			report := health.HealthReport{Deployment: health.ReadinessReport{
+				Checks: []health.DependencyReport{
+					{Status: health.CheckStatusOK},
+					{Status: health.CheckStatusWarning},
+					{Status: health.CheckStatusInfo},
+					{Status: health.CheckStatusUndetermined},
+				},
+			}}
+
+			assert.False(t, report.HasErrors())
+		})
+	})
+}
+
 func TestToDependencyReport(t *testing.T) {
 	t.Run("returns successful dependency result", func(t *testing.T) {
 		dependency := health.EvaluatedDependency{
