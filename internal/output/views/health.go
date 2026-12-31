@@ -7,6 +7,7 @@ import (
 	"text/template"
 
 	"github.com/arm/topo/internal/health"
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 )
 
@@ -88,11 +89,11 @@ func buildFunctionalityTemplateData(name string, report health.ReadinessReport) 
 	return data
 }
 
-func (r HealthReport) AsPlain(palette term.Palette) (string, error) {
-	funcMap := getFuncMap(palette)
-	funcMap["status"] = healthStatusFormatter(palette)
+func (r HealthReport) AsPlain(renderer term.Renderer) (string, error) {
+	funcMap := getFuncMap(renderer)
+	funcMap["status"] = healthStatusFormatter(renderer)
 	funcMap["functionalityHeading"] = func(name string, statusCounts statusCounts) string {
-		return functionalityHeading(name, statusCounts, palette)
+		return functionalityHeading(name, statusCounts, renderer)
 	}
 	funcMap["dependencyGroupStatus"] = dependencyGroupStatus
 	funcMap["targetStatus"] = targetStatus
@@ -129,9 +130,9 @@ func (r HealthReport) AsJSON() (string, error) {
 	return asJSON(report)
 }
 
-func functionalityHeading(name string, statusCount statusCounts, palette term.Palette) string {
+func functionalityHeading(name string, statusCount statusCounts, renderer term.Renderer) string {
 	if statusCount.errors == 0 && statusCount.undetermined == 0 && statusCount.warnings == 0 {
-		return sectionHeading(name+": ready", palette)
+		return sectionHeading(name+": ready", renderer)
 	}
 
 	readiness := "ready"
@@ -143,21 +144,21 @@ func functionalityHeading(name string, statusCount statusCounts, palette term.Pa
 
 	indicators := make([]string, 0, 3)
 	if statusCount.errors > 0 {
-		indicators = append(indicators, statusIndicator("✗", term.Red, statusCount.errors, palette))
+		indicators = append(indicators, statusIndicator("✗", style.Failure, statusCount.errors, renderer))
 	}
 	if statusCount.warnings > 0 {
-		indicators = append(indicators, statusIndicator("!", term.Yellow, statusCount.warnings, palette))
+		indicators = append(indicators, statusIndicator("!", style.Warning, statusCount.warnings, renderer))
 	}
 	if statusCount.undetermined > 0 {
-		indicators = append(indicators, statusIndicator("?", term.Gray, statusCount.undetermined, palette))
+		indicators = append(indicators, statusIndicator("?", style.Secondary, statusCount.undetermined, renderer))
 	}
 
 	heading := fmt.Sprintf("%s: %s (%s)", name, readiness, strings.Join(indicators, " "))
-	return sectionHeading(heading, palette)
+	return sectionHeading(heading, renderer)
 }
 
-func statusIndicator(symbol, color string, count uint, palette term.Palette) string {
-	return fmt.Sprintf("%s %d", palette.Color(color, symbol), count)
+func statusIndicator(symbol, markStyle string, count uint, renderer term.Renderer) string {
+	return fmt.Sprintf("%s %d", renderer.Style(markStyle, symbol), count)
 }
 
 func countStatuses(checks []health.DependencyReport, targetStatus *health.TargetStatus) statusCounts {
@@ -242,24 +243,24 @@ func dependencyGroupStatus(dependencies []health.DependencyReport) health.CheckS
 	return status
 }
 
-func sectionHeading(heading string, palette term.Palette) string {
-	return term.Header(heading, palette)
+func sectionHeading(heading string, renderer term.Renderer) string {
+	return term.Header(heading, renderer)
 }
 
-func healthStatusFormatter(palette term.Palette) func(health.CheckStatus) string {
+func healthStatusFormatter(renderer term.Renderer) func(health.CheckStatus) string {
 	return func(status health.CheckStatus) string {
-		label, color := " ✗ ", term.Red
+		label, markStyle := " ✗ ", style.Failure
 		switch status {
 		case health.CheckStatusOK:
-			label, color = " ✓ ", term.Green
+			label, markStyle = " ✓ ", style.Success
 		case health.CheckStatusWarning:
-			label, color = " ! ", term.Yellow
+			label, markStyle = " ! ", style.Warning
 		case health.CheckStatusInfo:
-			label, color = " i ", term.Blue
+			label, markStyle = " i ", style.Info
 		case health.CheckStatusUndetermined:
-			label, color = " ? ", term.Gray
+			label, markStyle = " ? ", style.Secondary
 		}
-		return palette.Color(color, label)
+		return renderer.Style(markStyle, label)
 	}
 }
 

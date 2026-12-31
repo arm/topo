@@ -5,14 +5,15 @@ import (
 	"text/template"
 
 	"github.com/arm/topo/internal/catalog"
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 )
 
-func getFuncMap(palette term.Palette) template.FuncMap {
+func getFuncMap(renderer term.Renderer) template.FuncMap {
 	f := template.FuncMap{
-		"join":  strings.Join,
-		"bold":  func(s string) string { return palette.Color(term.Bold, s) },
-		"label": func(s string) string { return palette.Color(term.Gray, s) },
+		"join":         strings.Join,
+		"projectTitle": func(s string) string { return renderer.Style(style.Emphasis, s) },
+		"label":        func(s string) string { return renderer.Style(style.Secondary, s) },
 	}
 
 	return f
@@ -28,15 +29,15 @@ func formatProjectDescription(description string) string {
 	return term.WrapText(strings.Join(paragraphs, "\n\n"), projectWidth, 0)
 }
 
-func compatibilityMark(c catalog.CompatibilityStatus, palette term.Palette) string {
+func compatibilityMark(c catalog.CompatibilityStatus, renderer term.Renderer) string {
 	if c == catalog.CompatibilityStatusError {
-		return palette.Color(term.Gray, "?")
+		return renderer.Style(style.Secondary, "?")
 	}
 	if c == catalog.CompatibilityStatusCompatible {
-		return palette.Color(term.Green, "✓")
+		return renderer.Style(style.Success, "✓")
 	}
 	if c == catalog.CompatibilityStatusIncompatible {
-		return palette.Color(term.Red, "✗")
+		return renderer.Style(style.Failure, "✗")
 	}
 	return ""
 }

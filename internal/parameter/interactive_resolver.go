@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/parameter/browser_picker"
 )
@@ -16,7 +17,7 @@ import (
 type InteractiveResolver struct {
 	ctx      context.Context
 	in, out  *os.File
-	palette  term.Palette
+	renderer term.Renderer
 	evaluate fact.ScalarEvaluator
 }
 
@@ -27,7 +28,7 @@ func NewInteractiveResolver(
 		ctx:      ctx,
 		in:       in,
 		out:      out,
-		palette:  term.NewPaletteFor(out),
+		renderer: term.NewRendererFor(out),
 		evaluate: evaluate,
 	}
 }
@@ -65,10 +66,10 @@ func (r *InteractiveResolver) Resolve(input ProjectParameters) (Changes, error) 
 			Choices:       choices,
 			EditableLabel: customLabel,
 			Validate:      validate,
-			Content:       formatParameterPromptContent(parameter, i+1, len(input.Parameters), suggestedErr, pickerErr, r.palette),
+			Content:       formatParameterPromptContent(parameter, i+1, len(input.Parameters), suggestedErr, pickerErr, r.renderer),
 			Hint: func(value string, errorMsg string) string {
 				canSubmit := errorMsg == "" && validate(value) == nil
-				return formatParameterPromptHint(errorMsg, canSubmit, hasChoices, r.palette)
+				return formatParameterPromptHint(errorMsg, canSubmit, hasChoices, r.renderer)
 			},
 		}
 
@@ -102,9 +103,9 @@ func contentfulStringOrNil(value string) *string {
 }
 
 func formatParameterPromptContent(
-	parameter Parameter, number, total int, suggestedErr, pickerErr error, palette term.Palette,
+	parameter Parameter, number, total int, suggestedErr, pickerErr error, renderer term.Renderer,
 ) []string {
-	progress := palette.Color(term.Dim, fmt.Sprintf("%d/%d", number, total))
+	progress := renderer.Style(style.Subtle, fmt.Sprintf("%d/%d", number, total))
 	lines := []string{fmt.Sprintf("   %s %s", progress, parameter.Name), ""}
 	if description := strings.TrimSpace(parameter.Description); description != "" {
 		for line := range strings.SplitSeq(description, "\n") {
@@ -112,12 +113,12 @@ func formatParameterPromptContent(
 		}
 	}
 	if example := strings.TrimSpace(parameter.Example); example != "" {
-		lines = append(lines, fmt.Sprintf("       %s %q", palette.Color(term.Dim, "Example:"), example))
+		lines = append(lines, fmt.Sprintf("       %s %q", renderer.Style(style.Subtle, "Example:"), example))
 	}
 	if len(parameter.References) > 0 {
-		lines = append(lines, "       "+palette.Color(term.Dim, "References:"))
+		lines = append(lines, "       "+renderer.Style(style.Subtle, "References:"))
 		for _, reference := range parameter.References {
-			pathLabel := palette.Color(term.Magenta, reference.Path+":")
+			pathLabel := renderer.Style(style.Accent, reference.Path+":")
 			lines = append(lines, fmt.Sprintf("         %s %q", pathLabel, reference.Expression))
 		}
 	}
@@ -136,13 +137,13 @@ func formatParameterPromptContent(
 		if feedback.err == nil || errors.Is(feedback.err, fact.ErrNoTarget) {
 			continue
 		}
-		lines = append(lines, "   "+palette.Color(term.Yellow, "!")+" "+feedback.message)
+		lines = append(lines, "   "+renderer.Style(style.Warning, "!")+" "+feedback.message)
 		for line := range strings.SplitSeq(feedback.err.Error(), "\n") {
 			lines = append(lines, "       "+line)
 		}
 		lines = append(lines, "")
 	}
-	info := "   " + palette.Color(term.Blue, "i") + " "
+	info := "   " + renderer.Style(style.Info, "i") + " "
 	switch {
 	case noSuggestedTarget && noPickerTarget:
 		lines = append(lines, info+"Select a target to detect a value automatically or use the browser picker.", "")
@@ -157,18 +158,18 @@ func formatParameterPromptContent(
 	return lines
 }
 
-func formatParameterPromptHint(errorMsg string, canSubmit, hasChoices bool, palette term.Palette) string {
+func formatParameterPromptHint(errorMsg string, canSubmit, hasChoices bool, renderer term.Renderer) string {
 	var message string
 	switch {
 	case errorMsg != "":
-		message = palette.Color(term.Red, "✗") + " " + errorMsg
+		message = renderer.Style(style.Failure, "✗") + " " + errorMsg
 	case canSubmit:
-		message = palette.Color(term.Dim, "Enter to confirm")
+		message = renderer.Style(style.Subtle, "Enter to confirm")
 	default:
-		message = palette.Color(term.Dim, "Enter a value to continue")
+		message = renderer.Style(style.Subtle, "Enter a value to continue")
 	}
 	if hasChoices {
-		message += palette.Color(term.Dim, " · ↑/↓ choose")
+		message += renderer.Style(style.Subtle, " · ↑/↓ choose")
 	}
-	return "   " + message + palette.Color(term.Dim, " · Ctrl+C cancel")
+	return "   " + message + renderer.Style(style.Subtle, " · Ctrl+C cancel")
 }

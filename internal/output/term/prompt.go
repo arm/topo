@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"unicode"
 
+	"github.com/arm/topo/internal/output/style"
 	"github.com/chzyer/readline"
 )
 
@@ -81,7 +82,7 @@ func runPicker(ctx context.Context, inputFile, outputFile *os.File, pick func(co
 	// Readline has exited raw mode, so Ctrl+C arrives as SIGINT.
 	// Keep it registered for as long as the cancel hint is visible.
 	pickerCtx, stopWaiting := signal.NotifyContext(ctx, os.Interrupt)
-	frame := pickerWaitFrame(NewPaletteFor(outputFile))
+	frame := pickerWaitFrame(NewRendererFor(outputFile))
 	var result pickerResult
 	_, err := fmt.Fprint(outputFile, frame)
 	if err == nil {
@@ -107,14 +108,14 @@ type pickerResult struct {
 	canceled bool
 }
 
-func pickerWaitFrame(palette Palette) string {
+func pickerWaitFrame(renderer Renderer) string {
 	const (
 		message    = "Waiting for browser selection…"
 		hint       = "Ctrl+C to go back"
 		hintOffset = 2
 	)
 	return hideCursor + disableAutowrap + "   " + message +
-		carriageReturn + fmt.Sprintf(cursorDownRows, hintOffset) + "   " + palette.Color(Dim, hint) +
+		carriageReturn + fmt.Sprintf(cursorDownRows, hintOffset) + "   " + renderer.Style(style.Subtle, hint) +
 		enableAutowrap + carriageReturn + fmt.Sprintf(cursorUpRows, hintOffset)
 }
 
@@ -141,7 +142,7 @@ func readUntilAction(inputFile, outputFile *os.File, prompt Prompt, state prompt
 		choices:       prompt.Choices,
 		editableLabel: prompt.EditableLabel,
 		formatHint:    prompt.Hint,
-		palette:       NewPaletteFor(outputFile),
+		renderer:      NewRendererFor(outputFile),
 	}
 	painter.prefix = painter.rowLabel(prompt.EditableLabel, false)
 	getTerminalWidth := func() int {
@@ -298,7 +299,7 @@ type promptPainter struct {
 	choices       []Choice
 	editableLabel string
 	formatHint    func(value, errorMsg string) string
-	palette       Palette
+	renderer      Renderer
 	prefix        string
 }
 
@@ -384,17 +385,17 @@ func (p *promptPainter) prefixWidth() int {
 
 func (p *promptPainter) rowLabel(label string, selected bool) string {
 	if len(p.choices) == 0 {
-		return "   " + p.palette.Color(Magenta, label) + " "
+		return "   " + p.renderer.Style(style.Accent, label) + " "
 	}
 	if selected {
-		return "   " + p.palette.Color(Magenta, "● "+label) + " "
+		return "   " + p.renderer.Style(style.Accent, "● "+label) + " "
 	}
 	return "   ○ " + label + " "
 }
 
 func (p *promptPainter) hint(state promptState) string {
 	if state.selectedPicker() != nil {
-		return "   " + p.palette.Color(Dim, "Enter to open browser · ↑/↓ choose · Ctrl+C cancel")
+		return "   " + p.renderer.Style(style.Subtle, "Enter to open browser · ↑/↓ choose · Ctrl+C cancel")
 	}
 	var errorMsg string
 	if state.validationError != nil {

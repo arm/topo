@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,7 +38,7 @@ func TestProgress(t *testing.T) {
 
 func TestHeader(t *testing.T) {
 	t.Run("renders header with padding", func(t *testing.T) {
-		got := term.Header("Hello", term.Palette{})
+		got := term.Header("Hello", term.Renderer{})
 
 		want := "── Hello " + strings.Repeat("─", 51)
 		//               ^
@@ -46,7 +47,7 @@ func TestHeader(t *testing.T) {
 	})
 
 	t.Run("correctly pads around unicode symbols", func(t *testing.T) {
-		got := term.Header("✓✓✓", term.Palette{})
+		got := term.Header("✓✓✓", term.Renderer{})
 
 		want := "── ✓✓✓ " + strings.Repeat("─", 53)
 		//             ^
@@ -57,20 +58,20 @@ func TestHeader(t *testing.T) {
 	t.Run("renders without padding when description is too long", func(t *testing.T) {
 		description := strings.Repeat("x", 80)
 
-		got := term.Header(description, term.Palette{})
+		got := term.Header(description, term.Renderer{})
 
 		want := "── " + description
 		assert.Equal(t, want, got)
 	})
 
 	t.Run("dims borders for terminal output", func(t *testing.T) {
-		palette := term.Palette{EnableColors: true}
+		renderer := term.Renderer{EnableColors: true}
 
-		got := term.Header("Hello", palette)
+		got := term.Header("Hello", renderer)
 
-		want := palette.Color(term.Dim, "── ") +
+		want := renderer.Style(style.Subtle, "── ") +
 			"Hello" +
-			palette.Color(term.Dim, " ───────────────────────────────────────────────────")
+			renderer.Style(style.Subtle, " ───────────────────────────────────────────────────")
 		assert.Equal(t, want, got)
 	})
 }

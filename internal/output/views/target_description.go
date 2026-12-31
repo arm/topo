@@ -7,6 +7,7 @@ import (
 
 	"github.com/arm/topo/internal/expression"
 	"github.com/arm/topo/internal/fact/schema"
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 )
 
@@ -42,7 +43,7 @@ const targetDescriptionTemplate = `
 {{- end }}
 
 {{ if eq .VulkanDevice nil }}{{ header "Vulkan devices (unavailable)" }}
- {{ gray "Check that vulkaninfo is installed and working on the target." }}
+ {{ detail "Check that vulkaninfo is installed and working on the target." }}
 {{- else }}{{ header (printf "Vulkan devices (%d)" (len .VulkanDevice)) }}{{ end }}
 {{- range $i, $device := .VulkanDevice }}
   {{- $path := printf "target.vulkan_device[%d]" $i }}
@@ -54,13 +55,13 @@ const targetDescriptionTemplate = `
 {{- end }}
 `
 
-func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
+func (d TargetDescription) AsPlain(renderer term.Renderer) (string, error) {
 	line := func(label, path string, value any) string {
-		return fmt.Sprintf("%s%v  %s", p.Color(term.Gray, label), value, p.Color(term.Dim, path))
+		return fmt.Sprintf("%s%v  %s", renderer.Style(style.Secondary, label), value, renderer.Style(style.Subtle, path))
 	}
 	funcs := template.FuncMap{
-		"header": func(s string) string { return term.Header(s, p) },
-		"gray":   func(s string) string { return p.Color(term.Gray, s) },
+		"header": func(s string) string { return term.Header(s, renderer) },
+		"detail": func(s string) string { return renderer.Style(style.Secondary, s) },
 		"hexIDLine": func(label, path string, id int64) string {
 			return line(label, path, fmt.Sprintf("0x%04x", id))
 		},
@@ -75,7 +76,7 @@ func (d TargetDescription) AsPlain(p term.Palette) (string, error) {
 			return line(label, path, value), nil
 		},
 		"featureLines": func(features []string) []string {
-			return featureLines(p, features, d.AllFeatures)
+			return featureLines(renderer, features, d.AllFeatures)
 		},
 	}
 	tmpl, err := template.New("describe").Funcs(funcs).Parse(targetDescriptionTemplate)
@@ -96,7 +97,7 @@ func itemCount(n int) string {
 	return fmt.Sprintf("%d items", n)
 }
 
-func featureLines(p term.Palette, features []string, all bool) []string {
+func featureLines(renderer term.Renderer, features []string, all bool) []string {
 	width := 0
 	for _, name := range features {
 		if cpuFeatureDocs[name].description != "" {
@@ -110,14 +111,14 @@ func featureLines(p term.Palette, features []string, all bool) []string {
 		if !all && doc.description == "" {
 			continue
 		}
-		label := p.Link(name, doc.url)
+		label := renderer.Link(name, doc.url)
 		if doc.description != "" {
 			label += strings.Repeat(" ", width-len(name)) + " - " + doc.description
 		}
 		lines = append(lines, label)
 	}
 	if hidden := len(features) - len(lines); hidden > 0 {
-		lines = append(lines, p.Color(term.Gray, fmt.Sprintf("… %d more (use -a to show all)", hidden)))
+		lines = append(lines, renderer.Style(style.Secondary, fmt.Sprintf("… %d more (use -a to show all)", hidden)))
 	}
 	return lines
 }

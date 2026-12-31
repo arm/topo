@@ -8,6 +8,7 @@ import (
 
 	"github.com/arm/topo/internal/catalog"
 	"github.com/arm/topo/internal/fact"
+	"github.com/arm/topo/internal/output/style"
 	"github.com/arm/topo/internal/output/term"
 	"github.com/arm/topo/internal/output/views"
 	"github.com/stretchr/testify/assert"
@@ -16,7 +17,7 @@ import (
 
 func TestProjectList(t *testing.T) {
 	t.Run("prints nothing for an empty catalog", func(t *testing.T) {
-		got, err := views.ProjectList{}.AsPlain(term.Palette{})
+		got, err := views.ProjectList{}.AsPlain(term.Renderer{})
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
@@ -32,7 +33,7 @@ func TestProjectList(t *testing.T) {
 			}},
 		}
 
-		got, err := projects.AsPlain(term.Palette{})
+		got, err := projects.AsPlain(term.Renderer{})
 
 		require.NoError(t, err)
 		assert.Equal(t, `Hello World
@@ -109,7 +110,7 @@ Second paragraph.
 - Two`,
 		}}}
 
-		got, err := projects.AsPlain(term.Palette{})
+		got, err := projects.AsPlain(term.Renderer{})
 
 		require.NoError(t, err)
 		assert.Equal(t, `Demo
@@ -128,23 +129,23 @@ Clone:
 
 	t.Run("styles labels and dividers while keeping clone arguments plain", func(t *testing.T) {
 		const url = "https://example.com/demo.git"
-		palette := term.Palette{EnableColors: true, EnableHyperlinks: true}
+		renderer := term.Renderer{EnableColors: true, EnableHyperlinks: true}
 		projects := views.ProjectList{
 			{Project: catalog.Project{Name: "Demo", URL: url, Ref: "main"}},
 			{Project: catalog.Project{Name: "Other", URL: url}},
 		}
 
-		got, err := projects.AsPlain(palette)
+		got, err := projects.AsPlain(renderer)
 
 		require.NoError(t, err)
-		assert.Contains(t, got, palette.Color(term.Bold, "Demo"))
-		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+`
+		assert.Contains(t, got, renderer.Style(style.Emphasis, "Demo"))
+		assert.Contains(t, got, renderer.Style(style.Secondary, "Clone:")+`
   topo clone https://example.com/demo.git#main
 `)
-		assert.Contains(t, got, palette.Color(term.Gray, "Clone:")+`
+		assert.Contains(t, got, renderer.Style(style.Secondary, "Clone:")+`
   topo clone https://example.com/demo.git
 `)
-		assert.Contains(t, got, palette.Color(term.Dim, strings.Repeat("─", 68)))
+		assert.Contains(t, got, renderer.Style(style.Subtle, strings.Repeat("─", 68)))
 	})
 
 	t.Run("uses condition when requirement description is absent", func(t *testing.T) {
@@ -163,7 +164,7 @@ Clone:
 `
 			}
 
-			plain, err := projects.AsPlain(term.Palette{})
+			plain, err := projects.AsPlain(term.Renderer{})
 
 			require.NoError(t, err)
 			assert.Contains(t, plain, want)
@@ -323,7 +324,7 @@ Requirements:`))
 			}},
 		}}
 
-		plain, err := projects.AsPlain(term.Palette{})
+		plain, err := projects.AsPlain(term.Renderer{})
 
 		require.NoError(t, err)
 		assert.Contains(t, plain, `   ? CPU support

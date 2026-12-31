@@ -84,7 +84,7 @@ func TestTargetDescription(t *testing.T) {
 			report := fact.TargetReport{}
 			toPrint := views.TargetDescription{Target: report.AsTarget()}
 
-			out, err := toPrint.AsPlain(term.Palette{})
+			out, err := toPrint.AsPlain(term.Renderer{})
 
 			require.NoError(t, err)
 			assert.Contains(t, out, "Vulkan devices (unavailable)")

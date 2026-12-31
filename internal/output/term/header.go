@@ -5,6 +5,8 @@ import (
 	"io"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/arm/topo/internal/output/style"
 )
 
 type Progress struct {
@@ -34,7 +36,7 @@ func (p *Progress) Output() io.Writer {
 }
 
 func printHeader(w io.Writer, description string, prefix string) error {
-	header := Header(description, NewPaletteFor(w))
+	header := Header(description, NewRendererFor(w))
 	if header == "" {
 		return nil
 	}
@@ -43,7 +45,7 @@ func printHeader(w io.Writer, description string, prefix string) error {
 	return err
 }
 
-func Header(description string, palette Palette) string {
+func Header(description string, renderer Renderer) string {
 	if description == "" {
 		return ""
 	}
@@ -59,5 +61,5 @@ func Header(description string, palette Palette) string {
 	if trailingBarWidth > 0 {
 		trailingBar = barSeparator + strings.Repeat("─", trailingBarWidth)
 	}
-	return palette.Color(Dim, leadingBar) + description + palette.Color(Dim, trailingBar)
+	return renderer.Style(style.Subtle, leadingBar) + description + renderer.Style(style.Subtle, trailingBar)
 }
