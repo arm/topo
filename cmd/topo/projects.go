@@ -18,6 +18,9 @@ var projectsCmd = &cobra.Command{
 	Use:     "projects",
 	Aliases: []string{"templates"},
 	Short:   "List available Topo Projects",
+	Long: `List all Topo Projects in the catalog and their requirements.
+
+With a target, Topo reports whether its hardware meets each project's requirements.`,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		cmd.SilenceUsage = true
 		outputFormat := resolveOutput(cmd)

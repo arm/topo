@@ -18,9 +18,11 @@ const skipVersionChecksEnvVar = "TOPO_SKIP_VERSION_CHECKS"
 
 var healthCmd = &cobra.Command{
 	Use:   "health",
-	Short: "Check the target environment",
-	Long:  "Check the target environment, including container engines and SSH availability.",
-	Args:  cobra.ExactArgs(0),
+	Short: "Check host and target readiness",
+	Long: `Check host and target readiness and suggest fixes.
+
+The command exits with status 0 even if checks fail.`,
+	Args: cobra.ExactArgs(0),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
 		outputFormat := resolveOutput(cmd)
