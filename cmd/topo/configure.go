@@ -15,13 +15,14 @@ const outputFileFlag = "output-file"
 var configureCmd = &cobra.Command{
 	Use:   "configure [PARAMETER=VALUE ...]",
 	Short: "Configure project parameters",
-	Long: `Configure project parameters for the Topo project in the current directory.
+	Long: `Configure parameters for the Topo Project in the current directory.
 
-By default, Topo uses compose.yaml in the current working directory, then compose.yml. Repeat -f to merge multiple Compose files in order.
+Supply parameters as PARAMETER=VALUE arguments or answer interactive prompts.
+In non-interactive mode, Topo tries to resolve unspecified values automatically.
+If any required value is still missing, the command fails without writing changes.
 
-Supply parameters as PARAMETER=VALUE arguments or answer interactive prompts. With --no-prompt or without an interactive terminal, Topo tries to resolve unspecified values automatically. If any required value is still missing, the command fails without writing changes.
-
-By default, Topo saves changes to .env.topo beside the last Compose file. Use --output-file to specify a different location.`,
+Topo merges Compose files in the order supplied.
+By default, it saves changes to .env.topo beside the last Compose file.`,
 	Example: `  # Will prompt for required parameters
   topo configure
 
