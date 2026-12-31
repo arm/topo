@@ -13,7 +13,8 @@ var topoCloneCmd = &cobra.Command{
 	Short: "Clone a Project",
 	Long: `Clone a Project to the specified path.
 
-The project-source argument uses scheme prefixes to specify the source type. The git: prefix is optional for git@host and https:// URLs.
+The project-source argument uses scheme prefixes to specify the source type.
+The git: prefix is optional for git@host and https:// URLs.
 
 Supply parameters as PARAMETER=VALUE arguments or answer interactive prompts. When you specify a target, Topo can use its hardware characteristics to resolve parameters you omit.`,
 	Example: `  # Git repository
