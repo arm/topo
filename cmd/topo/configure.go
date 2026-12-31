@@ -21,7 +21,7 @@ By default, Topo uses compose.yaml in the current working directory, then compos
 
 Supply parameters as PARAMETER=VALUE arguments or answer interactive prompts. With --no-prompt or without an interactive terminal, Topo tries to resolve unspecified values automatically. If any required value is still missing, the command fails without writing changes.
 
-By default, Topo saves changes to .env.topo beside the last Compose file, leaving unrelated entries and the Compose files unchanged.`,
+By default, Topo saves changes to .env.topo beside the last Compose file. Use --output-file to specify a different location.`,
 	Example: `  # Will prompt for required parameters
   topo configure
 
