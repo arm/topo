@@ -19,7 +19,7 @@ const skipVersionChecksEnvVar = "TOPO_SKIP_VERSION_CHECKS"
 var healthCmd = &cobra.Command{
 	Use:   "health",
 	Short: "Check host and target readiness",
-	Long: `Report host and target readiness for deployment and project management. The report includes dependency checks and suggested fixes.
+	Long: `Check host and target readiness and suggest fixes.
 
 The command exits with status 0 even if checks fail.`,
 	Args: cobra.ExactArgs(0),
